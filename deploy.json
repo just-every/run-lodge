@@ -12,10 +12,14 @@
     }
   ],
   "originVar": "AUTH_ORIGIN",
-  "publicSettings": ["MAIL_PROVIDER"],
+  "publicSettings": [
+    "MAIL_PROVIDER",
+    "MAIL_RELAY_URL"
+  ],
   "vars": {
     "AUTH_LOCAL": "false",
-    "MAIL_PROVIDER": "resend"
+    "MAIL_PROVIDER": "resend",
+    "MAIL_RELAY_URL": ""
   },
   "secrets": [
     {
@@ -49,6 +53,11 @@
       "environment": "MAIL_FROM",
       "optional": true,
       "verifyStandIn": "auth@example.test"
+    },
+    {
+      "binding": "MAIL_RELAY_URL",
+      "environment": "MAIL_RELAY_URL",
+      "optional": true
     },
     {
       "binding": "MAIL_API_KEY",
