@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { businessHarness } from "./harness.mjs"
 import { careersJob } from "./careers-driver.mjs"
 import { browserWidths } from "./browser-widths.mjs"
+import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { readDevKey, signInAs } from "../src/modules/operator-auth/dev/sign-in-as.mjs"
 import { session } from "./browser-journey.mjs"
@@ -235,9 +236,9 @@ async function checkReplacementResume({ h, alice, bob, cookie, bobCookie, admin,
     assert.equal(events[0].request, request.id)
     assert.ok(events[0].actor && events[0].at)
   }
+  const after = await rows()
   for (const kind of ['document', 'blob', 'receipt']) {
     const prior = before.filter(r => r.kind === kind)
-    const after = await rows()
     assert.deepEqual(after.filter(r => prior.some(p => p.kind === r.kind && p.id === r.id)), prior, 'preserves original ' + kind + ' rows')
   }
   return { upload, request: request.id, pdf, documentIds: [original.id, submission.document] }
@@ -632,12 +633,36 @@ export async function candidateAccountPage(browser, { evidence }) {
   for (const width of browserWidths) {
     const { h, alice, bob, cookie } = await candidateFixture()
     const context = await browser.newContext({ viewport: { width, height: 1000 } })
+    const employerContext = await browser.newContext({ viewport: { width, height: 1000 } })
     try {
-      await context.addCookies(cookie.split('; ').map(part => ({ name: part.split('=')[0], value: part.slice(part.indexOf('=') + 1), url: h.origin })))
+      for (const [signedIn, identity] of [[context, cookie], [employerContext, h.owner]])
+        await signedIn.addCookies(identity.split('; ').map(part => ({ name: part.split('=')[0], value: part.slice(part.indexOf('=') + 1), url: h.origin })))
       const page = await context.newPage(), path = alice.path + '/account'
+      const employer = await employerContext.newPage()
       await h.command('candidate-progress', { application: alice.app.id, progress: 'Interviewing', message: 'We would like to meet you.', request: 'When could you start?' })
+      const original = await attachResume(h, alice.app, originalScan)
+      await employer.goto(h.origin + '/candidate/employer/' + alice.app.id)
+      await employer.getByLabel('Original resume', { exact: true }).selectOption(original.id)
+      await employer.getByRole('button', { name: 'Request replacement resume', exact: true }).click()
+      await employer.getByRole('heading', { name: 'Awaiting replacement resume', exact: true }).waitFor()
       await page.goto(h.origin + path)
       await page.getByRole('status').getByText('Interviewing', { exact: true }).waitFor()
+      const [pdf] = resumeFiles(alice.person.name, alice.person.email, 'replacement')
+      await page.getByLabel('Resume PDF (up to 1 MB)', { exact: true }).setInputFiles({ name: pdf.name, mimeType: pdf.mediaType, buffer: pdf.bytes })
+      await shot(page, evidence, 'account-replacement-resume', width)
+      await page.getByRole('button', { name: 'Send replacement resume', exact: true }).click()
+      await page.getByRole('status').getByText(/^Replacement resume received/).waitFor()
+      assert.equal(await page.getByRole('button', { name: 'Send replacement resume', exact: true }).count(), 0)
+      await employer.reload()
+      await employer.getByRole('heading', { name: 'Replacement resume received', exact: true }).waitFor()
+      for (const [label, file] of [['Download original resume', originalScan], ['Download replacement resume', pdf]]) {
+        const [download] = await Promise.all([
+          employer.waitForEvent('download'),
+          employer.getByRole('link', { name: label + ' · ' + file.name, exact: true }).click(),
+        ])
+        assert.deepEqual(await readFile(await download.path()), file.bytes)
+      }
+      await shot(employer, evidence, 'employer-replacement-resume-received', width)
       await page.getByLabel('Your answer', { exact: true }).fill('Two weeks after notice.')
       await shot(page, evidence, 'account-answer', width)
       await page.getByRole('button', { name: 'Send answer', exact: true }).focus()
@@ -678,7 +703,7 @@ export async function candidateAccountPage(browser, { evidence }) {
       await page.getByRole('status').getByText('Withdrawn', { exact: true }).waitFor()
       assert.equal(await page.getByRole('button', { name: 'Send answer', exact: true }).count(), 0)
       await shot(page, evidence, 'withdrawn', width)
-    } finally { await context.close(); await h.close() }
+    } finally { await employerContext.close(); await context.close(); await h.close() }
   }
 }
 

@@ -9,6 +9,7 @@ import { beginEmail, confirmEmail } from '../candidate/email'
 import { actorFor } from '../core/store'
 import { canSeeDocument, requireAdmin, requireApplication } from '../core/access'
 import { Hono, type Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { operatorAuth, runtimeBindings, type Bindings } from '../../auth.server'
 import { candidateActor, ownReceipt, ownReceipts } from '../candidate/access'
 import { recoveryUi } from '../careers/recovery-copy'
@@ -115,10 +116,14 @@ function candidateResumeSection(app: Data, path: string) {
       : '<p>This request is closed.</p>'}</section>`).join('')
 }
 
-candidatePages.post('/candidate/receipts/:receipt/account' + resumeAction, async c => {
+const limitResumeUpload = bodyLimit({
+  maxSize: MAX_DOCUMENT_BYTES * 1.5,
+  onError: () => { throw new Fault(413, 'Files may be at most 1 MB in this release') },
+})
+
+candidatePages.post('/candidate/receipts/:receipt/account' + resumeAction, limitResumeUpload, async c => {
   const { state, actor } = await context(c)
   const { receipt, app } = ownApplication(state, actor, c.req.param('receipt') ?? '')
-  requireThat(Number(c.req.header('content-length') ?? 0) <= MAX_DOCUMENT_BYTES * 1.5, 'Files may be at most 1 MB in this release', 413)
   const data = await formBody(c)
   await submitReplacementResume(state, actor, app, data.get('request'), data.get('resume'))
   await save(c.env.DB, state, actor)
@@ -176,8 +181,7 @@ async function employerContext(c: C) {
 
 function employerResumeSection(state: Awaited<ReturnType<typeof load>>, actor: Actor, app: Data) {
   const requests = resumeRequests(app)
-  if (!requests.length && (app.status !== 'active' || !accountReceipt(state, app))) return ''
-  const available = app.status === 'active' ? requestableResumes(state, actor, app) : []
+  const available = app.status === 'active' && accountReceipt(state, app) ? requestableResumes(state, actor, app) : []
   const download = (id: string, label: string) => {
     const doc = state.find('document', id)
     return doc && canSeeDocument(state, actor, doc) ? `<p><a href="/api/lodge/download/document/${encodeURIComponent(doc.id)}">${label} · ${esc(doc.name)}</a></p>` : ''
@@ -185,7 +189,9 @@ function employerResumeSection(state: Awaited<ReturnType<typeof load>>, actor: A
   const history = requests.map(r => `<section><h3>${r.submission ? 'Replacement resume received' : app.status === 'active' ? 'Awaiting replacement resume' : 'Replacement request closed'}</h3>
     <p>Requested ${esc(r.at)}</p>${download(r.original, 'Download original resume')}${r.submission ? download(r.submission.document, 'Download replacement resume') : ''}</section>`).join('')
   if (!available.length && !history) return ''
-  const form = available.length ? `<form method="post" action="/candidate/employer/${encodeURIComponent(app.id) + resumeAction}"><label>Original resume<select name="original" required>${available.map(doc => `<option value="${esc(doc.id)}">${esc(doc.name)}</option>`).join('')}</select></label><p>The candidate will see a request for a readable PDF in their account. Lodge keeps the original file.</p><button type="submit">Request replacement resume</button></form>` : ''
+  const form = available.length ? `<form method="post" action="/candidate/employer/${encodeURIComponent(app.id) + resumeAction}">
+    <label for="original-resume">Original resume</label><select id="original-resume" name="original" required>${available.map(doc => `<option value="${esc(doc.id)}">${esc(doc.name)}</option>`).join('')}</select>
+    <p>The candidate will see a request for a readable PDF in their account. Lodge keeps the original file.</p><button type="submit">Request replacement resume</button></form>` : ''
   return '<h2>Replacement resume</h2>' + form + history
 }
 
