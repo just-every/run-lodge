@@ -125,7 +125,7 @@ export const can = (s: State, a: Actor, vacancy: Data, p: Permission) => permiss
 
 export function canReviewRejection(s: State, a: Actor, app: Data) {
   const job = s.get('vacancy', app.vacancy)
-  return !a.agent && managesVacancy(a, job) && can(s, a, job, 'contact') && !blindFor(s, a, app)
+  return !a.agent && managesVacancy(a, job) && canSeeApplication(s, a, app) && can(s, a, job, 'contact') && !blindFor(s, a, app)
 }
 
 const NEEDS: Record<Permission, string> = { contact: 'see contact details', scorecards: 'read and release scorecards', move: 'move stages', reject: 'reject', offers: 'create and see offers', approve: 'approve', private: 'see private candidates', export: 'export', settings: 'edit job settings' }
@@ -288,9 +288,9 @@ export function canSeeApproval(s: State, a: Actor, approval: Data) {
   if (approval.subjectKind === 'message') {
     const m = s.find('message', approval.subjectId), app = m?.templateDraft && s.find('application', m.application), job = app && s.find('vacancy', app.vacancy)
     if (m?.templateDraft && (!app || !job || !canSeeApplication(s, a, app) || !managesVacancy(a, job) || !can(s, a, job, 'contact'))) return false
-    if (m?.rejection) {
-      const app = s.find('application', m.application)
-      if (!app || !canSeeApplication(s, a, app) || !canReviewRejection(s, a, app)) return false
+    if (approval.terms?.rejection || m?.rejection) {
+      const app = m && s.find('application', m.application)
+      if (!app || !canReviewRejection(s, a, app)) return false
     }
   }
   if (isAdmin(a)) {

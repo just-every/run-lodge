@@ -1,5 +1,6 @@
 import type { State } from '../core/state'
-import { canReviewRejection, managesVacancy, requireAdmin } from '../core/access'
+import { canReviewRejection, has, managesVacancy, requireAdmin } from '../core/access'
+import { currentHuman } from '../core/store'
 import { businessZone, fromWall, toWall } from '../core/time'
 import { integer, list, now, oneOf, optionalText, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { languageTag } from '../languages/posts'
@@ -100,6 +101,8 @@ export function addBusinessDays(iso: string, days: number, zone: string) {
 
 export const fill = (template: string, values: Record<string, string>) => template.replace(/\{(candidate_name|job_title|business_name)\}/g, (_, k) => values[k])
 
+export const rejectionSubject = (subject: string) => subject.replace(/[\r\n]+/g, ' ')
+
 /** What a close asks for: a reason from the list, an optional note, and for a rejection the email choice. */
 export interface CloseChoice { to: 'rejected' | 'withdrawn'; reason: Data; note: string; email: null | { template: Data; send: 'now' | 'delay'; businessDays: number } }
 
@@ -134,7 +137,7 @@ export function closeApplication(s: State, app: Data, choice: CloseChoice, actor
     const { template, send, businessDays } = choice.email
     s.put('rejection-email', uid(), {
       application: app.id, vacancy: app.vacancy, candidate: candidate.id, to: candidate.email, template: template.id, templateName: template.name,
-      subject: fill(template.subject, values), body: fill(template.body, values), language: template.language ?? 'en', send, businessDays,
+      subject: rejectionSubject(fill(template.subject, values)), body: fill(template.body, values), language: template.language ?? 'en', send, businessDays,
       sendAt: send === 'now' ? at : addBusinessDays(at, businessDays, businessZone(business)), status: 'scheduled', scheduledBy: actor, scheduledAt: at,
     })
   }
@@ -153,14 +156,25 @@ export function emailState(m: Data, at = now()) {
   return m.sendAt > at ? 'scheduled' : 'due-not-sent'
 }
 
+export function rejectionLanguageMismatch(app: Data, language = 'en') {
+  const applicationLanguage = app.language ?? 'en'
+  if (language !== applicationLanguage) return `This rejection needs a template in the application language (${applicationLanguage})`
+}
+
 /** Check the saved rejection and current contact permission at review and download. */
 export function rejectionUnavailable(s: State, app: Data, m: Data): string | undefined {
   if (m.status !== 'scheduled' || app.status !== 'rejected' || app.candidateWithdrawnAt) return 'This rejection email was canceled'
-  const language = app.language ?? 'en'
-  if ((m.language ?? 'en') !== language) return `This rejection needs a template in the application language (${language})`
+  if (app.activated && app.contactBasis?.basis !== 'application') return 'Record a basis for contacting people moved in from another system before reviewing a rejection email'
+  const languageMismatch = rejectionLanguageMismatch(app, m.language)
+  if (languageMismatch) return languageMismatch
   const candidate = s.get('candidate', app.candidate)
   if (candidate.contactPreference && candidate.contactPreference.preference !== 'email') return 'The candidate has withdrawn email contact permission'
   if (m.candidate !== candidate.id || m.to !== candidate.email) return 'The candidate’s email address changed after this rejection was scheduled'
+}
+
+export function canAssignRejectionApproval(s: State, requester: Actor, app: Data, email: string) {
+  const reviewer = currentHuman(s, email)
+  return !!reviewer && has(reviewer, 'manager') && (reviewer.owner || reviewer.email !== requester.email) && canReviewRejection(s, reviewer, app)
 }
 
 /** Reasons for everyone; templates and the jobs' rejection emails for the people who run those jobs, each recipient only with "see contact details" there (OPS-004). */
@@ -173,7 +187,11 @@ export function rejectionsView(s: State, a: Actor, visibleApps: Set<string>) {
     rejectionEmails: s.all('rejection-email').filter(m => visibleApps.has(m.application) && runs(m.vacancy)).sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt)).map((m): Data => {
       const app = s.get('application', m.application)
       const canReview = canReviewRejection(s, a, app)
-      return { ...m, language: m.language ?? 'en', ...(!canReview && { to: undefined, subject: undefined, body: undefined }), state: emailState(m), canReview, blockedReason: canReview ? rejectionUnavailable(s, app, m) : undefined }
+      const blockedReason = canReview ? rejectionUnavailable(s, app, m) : undefined
+      const approvers = canReview && !blockedReason
+        ? s.all('member').filter(member => canAssignRejectionApproval(s, a, app, member.email)).map(member => member.email) : []
+      const text = canReview ? { subject: rejectionSubject(m.subject) } : { to: undefined, subject: undefined, body: undefined }
+      return { ...m, ...text, language: m.language ?? 'en', state: emailState(m), canReview, blockedReason, approvers }
     }),
   }
 }

@@ -5,7 +5,7 @@ import { blindFor } from '../core/blind'
 import { email, now, oneOf, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { approvedNow, requestApproval } from './approvals'
 import { requireCurrentTemplateRecipient } from './message-templates'
-import { emailState, rejectionUnavailable } from './rejections'
+import { emailState, rejectionSubject, rejectionUnavailable } from './rejections'
 
 // Flow 10: candidate messages are drafted, approved as exact text, then
 // downloaded as an .eml file to send from the business's own mailbox. Lodge
@@ -64,10 +64,13 @@ export async function requestRejectionApproval(s: State, a: Actor, b: Data) {
   const app = requireApplication(s, a, scheduled.application)
   requireReviewableRejection(s, a, app, scheduled)
   const existing = s.find('message', scheduled.id)
-  if (existing) return requestMessageApproval(s, a, b)
+  if (existing) {
+    requireThat(existing.rejection?.id === scheduled.id, 'The rejection no longer matches the scheduled text', 409)
+    return requestMessageApproval(s, a, b)
+  }
   const { to, subject, body } = scheduled
   const record = s.put('message', scheduled.id, {
-    application: app.id, purpose: 'rejection', to, subject, body, rejection: { id: scheduled.id, language: scheduled.language ?? 'en' },
+    application: app.id, purpose: 'rejection', to, subject: rejectionSubject(subject), body, rejection: { id: scheduled.id, language: scheduled.language ?? 'en' },
     draftedBy: a.email, draftedAt: now(), downloads: [],
   })
   s.audit(a, 'message-drafted', 'message:' + record.id, { purpose: record.purpose })
@@ -78,7 +81,7 @@ export function requireCurrentRejection(s: State, a: Actor, m: Data, app: Data, 
   if (!m.rejection) return
   const scheduled = s.get('rejection-email', m.rejection.id)
   requireReviewableRejection(s, a, app, scheduled)
-  requireThat(scheduled.application === app.id && m.to === scheduled.to && m.subject === scheduled.subject && m.body === scheduled.body
+  requireThat(scheduled.application === app.id && m.to === scheduled.to && rejectionSubject(m.subject) === rejectionSubject(scheduled.subject) && m.body === scheduled.body
     && m.rejection.language === (scheduled.language ?? 'en'), 'The rejection no longer matches the scheduled text', 409)
   if (download) requireThat(emailState(scheduled) === 'due-not-sent', 'The rejection email is not due yet', 409)
 }
@@ -97,7 +100,25 @@ export async function requestMessageApproval(s: State, a: Actor, b: Data) {
 }
 
 const header = (v: string) => v.replace(/[\r\n]+/g, ' ')
-const encodeWord = (v: string) => /^[\x20-\x7e]*$/.test(v) ? header(v) : `=?UTF-8?B?${btoa(String.fromCharCode(...new TextEncoder().encode(header(v))))}?=`
+function subjectHeader(subject: string) {
+  const value = header(subject)
+  if (value.length <= 69 && /^[\x20-\x7e]*$/.test(value)) return value
+  const encoder = new TextEncoder()
+  const words: string[] = []
+  let bytes: number[] = []
+  // An encoded word stays within 75 characters and never splits a UTF-8 character.
+  const word = () => `=?UTF-8?B?${btoa(String.fromCharCode(...bytes))}?=`
+  for (const character of value) {
+    const encoded = encoder.encode(character)
+    if (bytes.length + encoded.length > 42) {
+      words.push(word())
+      bytes = []
+    }
+    bytes.push(...encoded)
+  }
+  words.push(word())
+  return words.join('\r\n ')
+}
 
 /** The approved message as RFC 5322 text for the business's mail client. */
 export async function emlFile(s: State, a: Actor, m: Data, from: string) {
@@ -115,5 +136,5 @@ export async function emlFile(s: State, a: Actor, m: Data, from: string) {
   const body = new TextEncoder().encode(m.body.replace(/\r?\n/g, '\r\n'))
   let raw = ''
   for (const byte of body) raw += String.fromCharCode(byte)
-  return ['From: ' + header(from), 'To: ' + m.to, 'Subject: ' + encodeWord(m.subject), 'X-Unsent: 1', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', btoa(raw).match(/.{1,76}/g)!.join('\r\n'), ''].join('\r\n')
+  return ['From: ' + header(from), 'To: ' + m.to, 'Subject: ' + subjectHeader(m.subject), 'X-Unsent: 1', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', btoa(raw).match(/.{1,76}/g)!.join('\r\n'), ''].join('\r\n')
 }

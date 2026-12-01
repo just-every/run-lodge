@@ -5,6 +5,7 @@ import { requireApplication, requireCan, requireMember, requireRole } from '../c
 import { blindFor } from '../core/blind'
 import { requireCurrentRejection, requireMessageContact } from './messages'
 import { requireCurrentTemplateRecipient } from './message-templates'
+import { canAssignRejectionApproval } from './rejections'
 import { canonical, now, oneOf, requireThat, sha256, text, uid, type Actor, type Data } from '../core/types'
 import { kickoffTerms } from './kickoffs'
 import { settleOpenings } from './openings'
@@ -44,7 +45,8 @@ export async function approvedNow(s: State, kind: Subject, record: Data) {
 
 export async function requestApproval(s: State, a: Actor, kind: Subject, record: Data, approverEmail: unknown, purpose?: 'extra-opening') {
   // A reviewed single-approver route selects a person; all existing role and exact-term checks still apply.
-  const job = kind === 'vacancy' ? record : record.application ? s.get('vacancy', s.get('application', record.application).vacancy) : null
+  const app = kind !== 'vacancy' && record.application ? s.get('application', record.application) : null
+  const job = kind === 'vacancy' ? record : app && s.get('vacancy', app.vacancy)
   // OFFER-001 binds its reviewed document's normal/exception approver, ahead of a general job route.
   const chain = kind === 'vacancy' ? record.approvalChain : null
   if (chain) {
@@ -58,6 +60,10 @@ export async function requestApproval(s: State, a: Actor, kind: Subject, record:
   approverEmail = routed ?? approverEmail
   // Messages are approved by a hiring manager; vacancies and offers by someone holding the approver role.
   const approver = requireMember(s, text(approverEmail, 'Approver').toLowerCase(), kind === 'message' ? 'manager' : 'approver')
+  if (kind === 'message' && record.rejection && app) {
+    requireThat(canAssignRejectionApproval(s, a, app, approver.email),
+      'Choose another hiring manager with contact access to this application, or the owner', 409)
+  }
   const pending = latestApproval(s, kind, record.id)
   if (pending?.status === 'pending') s.put('approval', pending.id, { ...s.get('approval', pending.id), status: 'superseded', decidedAt: now() })
   const approval = s.put('approval', uid(), { subjectKind: kind, subjectId: record.id, version: await versionOf(s, kind, record), terms: terms(s, kind, record), requestedBy: a.email, approver: approver.email, ...(chain ? { chain: structuredClone(chain), decisions: [] } : {}), sequence: (pending?.sequence ?? 0) + 1, status: 'pending', requestedAt: now(), purpose })

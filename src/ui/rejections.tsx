@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { PageProps } from './app'
 import { when } from './format'
 import { person } from './names'
-import { call, Field, Form, memberOptions, Status, Table, type D } from './shared'
+import { call, Field, Form, Status, Table, type D } from './shared'
 
 // DISP-001: the reason list and rejection templates (admins), the close form every
 // rejection or withdrawal goes through, and the state of each scheduled rejection email.
@@ -45,13 +45,16 @@ export function CloseForm({ app, w, mutate }: { app: D; w: D; mutate: PageProps[
 const STATE: D = { scheduled: ['neutral', 'scheduled'], 'due-not-sent': ['warn', 'due, not sent'], canceled: ['neutral', 'canceled'] }
 
 /** Review the scheduled text here and use the existing Approvals page to decide. */
-export function RejectionEmails({ app, w, mutate }: { app: D } & Pick<PageProps, 'w' | 'mutate'>) {
+export function RejectionEmails({ app, w, mutate, reload }: { app: D } & Pick<PageProps, 'w' | 'mutate' | 'reload'>) {
   const emails = (w.rejectionEmails ?? []).filter((m: D) => m.application === app.id)
   if (!emails.length) return null
   const routed = w.vacancies.find((v: D) => v.id === app.vacancy)?.approvalRouting?.message
-  const approvers = memberOptions(w.members, 'manager').filter(o => w.actor.owner || o.value !== w.actor.email)
-  return <section aria-label="Rejection emails"><h3>Rejection emails</h3><ul className="plain">{emails.map((m: D) => {
+  return <section aria-label="Rejection emails"><h3>Rejection emails</h3>
+    {emails.some((m: D) => m.canReview && m.state !== 'canceled') && <Form label="Refresh rejection emails" compact onSubmit={reload} />}
+    <ul className="plain">{emails.map((m: D) => {
     const draft = w.messages.find((d: D) => d.rejection?.id === m.id)
+    const approvers = m.approvers.map((email: string) => ({ value: email, label: `${person(w, email)} (${email})` }))
+    const canRequest = routed ? m.approvers.includes(routed) : approvers.length > 0
     return <li key={m.id}>
       <Status tone={STATE[m.state][0]}>{STATE[m.state][1]}</Status> “{m.templateName}”{m.to && ` to ${m.to}`} · {m.state === 'canceled' ? `${m.canceledReason}, ${when(m.canceledAt)}` : `due ${when(m.sendAt)}`}
       {m.canReview && <details><summary>{m.subject}</summary>
@@ -63,11 +66,13 @@ export function RejectionEmails({ app, w, mutate }: { app: D } & Pick<PageProps,
             : <p>Approved. The download is available when the email is due.</p>)
           : <>
             {draft?.approval?.status === 'pending' && <p>Awaiting approval from {person(w, draft.approval.approver)}.</p>}
-            <Form label={draft?.approval?.status === 'pending' ? 'Request approval again' : 'Request approval for this text'} compact
+            {canRequest ? <Form label={draft?.approval?.status === 'pending' ? 'Request approval again' : 'Request approval for this text'} compact
               onSubmit={x => mutate('request-rejection-approval', { id: m.id, approver: x.approver })}>
               {routed ? <p>Approval is routed to {person(w, routed)}.</p>
                 : <Field label="Approver" name="approver" options={approvers} />}
-            </Form>
+            </Form> : <p className="warn">{routed
+              ? 'The configured approver cannot review this application. Ask an admin to update the job’s message approval route.'
+              : 'No eligible hiring manager is available to review this application.'}</p>}
           </>)}
       </details>}
     </li>
