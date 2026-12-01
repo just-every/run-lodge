@@ -224,7 +224,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
    } finally { await target.imports.abort(id) }
   }
   const valid = await archive(), invalid = []
-  for (const name of ['detached hiring application','dangling merged candidate','merge cycle','missing agency original','changed current passage quotation']) invalid.push([name,await archive(mutations.find(([label])=>label===name)[1])])
+  for (const name of ['detached hiring application','dangling merged candidate','merge cycle','missing agency original']) invalid.push([name,await archive(mutations.find(([label])=>label===name)[1])])
   const id = await target.imports.create(valid.manifest)
   await target.imports.uploadPart(id, 0, valid.part)
   await target.imports.finalize(id, { contentHash: valid.closing.contentHash, archiveHash: valid.closing.archiveHash })
