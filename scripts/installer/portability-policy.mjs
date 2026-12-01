@@ -97,7 +97,6 @@ export async function validateStaged({ read }) {
    refuse(Number.isSafeInteger(value.amountCents) && value.amountCents > 0 && value.amountCents <= 100_000_000_00);
   }
   if (row.kind === 'application') { reference('candidate', value.candidate); reference('vacancy', value.vacancy); }
-  if (['interview-day', 'crm-reply', 'crm-enrollment', 'hiring-reminder', 'interview', 'scorecard', 'interview-note', 'stage-event', 'application-email', 'application-submission', 'message', 'offer', 'receipt', 'monitoring'].includes(row.kind)) reference('application', value.application);
   if (row.kind === 'offer' && value.replaces !== undefined) {
    const previous = reference('offer', value.replaces);
    refuse(previous.application === value.application && previous.opening === value.opening && previous.signature?.kind === 'native');
@@ -156,6 +155,16 @@ export async function validateStaged({ read }) {
    const session = { ...draft.request.sessions[0], starts: choice.starts, required: choice.participants };
    refuse(session.planItem === value.planItem && session.durationMinutes === value.durationMinutes && replacement.location === value.location &&
     isDeepStrictEqual(request, { ...draft.request, sessions: [session] }));
+  }
+  if (['interview-day', 'crm-reply', 'crm-enrollment', 'hiring-reminder', 'interview', 'interview-transcript', 'scorecard', 'interview-note', 'stage-event', 'application-email', 'application-submission', 'message', 'offer', 'receipt', 'monitoring'].includes(row.kind)) reference('application', value.application);
+  if (row.kind === 'interview-transcript') {
+   const interview = reference('interview', value.interview);
+   refuse(row.id === interview.id && value.application === interview.application);
+  }
+  if (row.kind === 'interview-note' && value.citation) {
+   const record = reference('interview-transcript', value.interview);
+   const citation = value.citation;
+   refuse(value.application === record.application && Number.isSafeInteger(citation.transcriptVersion) && citation.transcriptVersion > 0 && citation.transcriptVersion <= record.transcript?.version);
   }
   if (row.kind === 'coordination-case') {
    const app = reference('application', value.application), interview = reference('interview', value.interview);

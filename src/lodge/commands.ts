@@ -56,6 +56,7 @@ import { reviewAuthorization } from './background-checks/authorization'
 import { fairChancePlaces, fairChanceStep } from './records/fair-chance'
 import { assignReviewers, clearSpamFlag, markSpam, move, reopen, unmarkSpam } from './records/pipeline'
 import { availability, cancel, interview, reply, schedule } from './records/interviews'
+import { recordTranscriptConsent, saveTranscript } from './records/interview-transcripts'
 import { correct, note, releaseFeedback, scorecard } from './records/scorecards'
 import { message, requestMessageApproval } from './records/messages'
 import { messageTemplate } from './records/message-templates'
@@ -131,6 +132,7 @@ export const commands: Record<string, Command> = {
   'interview-self-scheduling': selfScheduling, 'candidate-itinerary-review': reviewItinerary,
   'interviewer-pool': savePool, 'interview-day': planDay, 'interview-day-review': reviewDay, 'interview-day-apply-substitute': applySubstitute,
   interview, availability, schedule, 'cancel-interview': cancel, 'interview-reply': reply,
+  'transcript-consent': recordTranscriptConsent, 'save-transcript': saveTranscript,
   scorecard, 'correct-scorecard': correct, 'release-feedback': releaseFeedback, note, 'team-note': teamNote, task, 'complete-task': completeTask,
   message, 'request-message-approval': requestMessageApproval, 'message-template': messageTemplate,
   'offer-template': offerTemplate, 'job-offer-template': jobOfferTemplate, offer, 'request-offer-approval': requestOfferApproval, 'offer-outcome': outcome, 'offer-signed-outside': signedOutside,

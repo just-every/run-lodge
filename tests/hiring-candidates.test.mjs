@@ -508,6 +508,75 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     assert.equal((await state(ian)).scorecards[0].recommendation, 'strong-yes')
   })
 
+  await t.test('NOTE-001 the interview kit gates transcript review on consent and keeps rubric citations private', async () => {
+    const { application: app } = await cmd('candidate', { name: 'Synthetic transcript candidate', source: 'Referral', consentBasis: 'referral', vacancy: vacancy.id }, manager)
+    const v = (await state(manager)).vacancies.find(x => x.id === vacancy.id)
+    const iv = await cmd('interview', { application: app.id, planItem: v.plan[0].id, participants: ['ivy@example.test', 'ian@example.test'], slots: ['2026-11-04T15:00:00.000Z'] }, manager)
+    await cmd('schedule', { interview: iv.id, slot: 0 }, manager)
+    const path = '/api/lodge/kit/' + iv.id
+    const kit = async who => {
+      const response = await send(path + '?review=transcript', undefined, who)
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+      return response.value
+    }
+    const input = { interview: iv.id, text: '00:12 Candidate: I ran 15 toolbox talks.\n01:10 Candidate: I reviewed the incident log.', version: 0 }
+    const consent = (who, participant, decision, policyConfirmed, status = 200) =>
+      cmd('transcript-consent', { interview: iv.id, participant, decision, policyConfirmed }, who, status)
+    assert.equal((await kit(ivy)).transcriptReview.consented, false)
+    await cmd('save-transcript', input, ivy, 409)
+    await consent(ivy, 'candidate', 'agreed', true, 403)
+    await consent(manager, 'candidate', 'agreed', false, 400)
+    await consent(manager, 'candidate', 'declined')
+    await consent(ivy, 'self', 'agreed')
+    await consent(ian, 'self', 'agreed')
+    assert.equal((await kit(ivy)).transcriptReview.candidateDecision, 'declined')
+    assert.match((await cmd('save-transcript', input, ivy, 409)).error, /must consent/)
+    const ordinary = await cmd('note', { application: app.id, interview: iv.id, text: 'Ordinary note while recording was declined.' }, ivy)
+    assert.deepEqual((await kit(ivy)).notes.map(note => note.id), [ordinary.id])
+
+    await consent(manager, 'candidate', 'agreed', true)
+    assert.equal((await kit(ivy)).transcriptReview.consented, true)
+    await cmd('save-transcript', { ...input, text: 'Candidate: A passage without a timestamp' }, ivy, 400)
+    await cmd('save-transcript', input, manager, 403)
+    await cmd('save-transcript', input, ivy)
+    assert.equal((await kit(ian)).transcriptReview.transcript.passages[0].text, 'Candidate: I ran 15 toolbox talks.')
+    const corrected = await cmd('save-transcript', { ...input, version: 1, text: input.text.replace('15 toolbox', '50 toolbox') }, ivy)
+    assert.equal(corrected.version, 2)
+    await cmd('save-transcript', { ...input, version: 1 }, ian, 409)
+    assert.equal((await kit(manager)).transcriptReview.transcript, null)
+    assert.equal((await send(path + '?review=transcript', undefined, approver)).status, 404)
+    assert.equal((await send(path, undefined, ivy)).value.transcriptReview, undefined, 'offline kit omits the transcript')
+
+    const [criterion] = (await kit(ivy)).focus
+    const privateText = 'Private observation about leading safety discussions.'
+    const cited = { application: app.id, interview: iv.id, text: privateText, citation: { version: 2, passage: 0, criterion: criterion.id, quote: 'Client-supplied quote' } }
+    await cmd('note', { ...cited, citation: { ...cited.citation, version: 1 } }, ivy, 409)
+    await cmd('note', { ...cited, citation: { ...cited.citation, criterion: 'outside-rubric' } }, ivy, 400)
+    const saved = await cmd('note', cited, ivy)
+    assert.deepEqual(saved.citation, { rubricVersion: app.rubricVersion, criterion: criterion.id, criterionName: criterion.name, transcriptVersion: 2, passage: 0, timestamp: '00:12', quote: 'Candidate: I ran 50 toolbox talks.' })
+    assert.equal((await kit(ivy)).scorecard, null, 'accepting a note saves no scorecard')
+    await cmd('save-transcript', { ...input, version: 2, text: input.text.replace('15 toolbox', '51 toolbox') }, ian)
+    await cmd('scorecard', { application: app.id, interview: iv.id, recommendation: 'yes', takeaways: 'Independent submitted feedback', submit: true }, ivy)
+    await cmd('release-feedback', { application: app.id, reason: 'Synthetic debrief' }, manager)
+    assert.equal((await kit(ian)).feedback.counts.yes, 1)
+    assert.deepEqual((await kit(ivy)).notes.find(n => n.id === saved.id).citation, saved.citation, 'corrections preserve the exact cited passage')
+    const agent = await h.member('transcript-agent@example.test', [], 'Ivy’s agent', { agent: true, actsFor: 'ivy@example.test' })
+    assert.equal((await kit(agent)).transcriptReview, null)
+    for (const who of [ian, manager, owner, agent]) {
+      assert.ok(!(await state(who)).notes.some(n => n.id === saved.id))
+      const visible = JSON.stringify(await kit(who))
+      assert.ok(!visible.includes(privateText) && !visible.includes(saved.citation.quote))
+    }
+    assert.ok(!(await send('/api/lodge/download/vacancy/' + vacancy.id, undefined, manager)).text.includes(saved.citation.quote))
+    await consent(ian, 'self', 'declined')
+    const revoked = await kit(ivy)
+    assert.equal(revoked.transcriptReview.transcript, null)
+    assert.deepEqual(revoked.notes.map(note => note.id), [ordinary.id])
+    await cmd('note', { ...cited, citation: { ...cited.citation, version: 3 } }, ivy, 409)
+    await cmd('move', { application: app.id, to: 'withdrawn', closeReason: 'other-offer', reason: 'Synthetic interview finished' }, manager)
+  })
+
   await t.test('SCORE-001 recommendations and take-aways stay blind until release, then summarize by interview', async () => {
     const una = await h.member('una@example.test', ['interviewer'], 'Una Diaz')
     const ivyAgent = await h.member('ivy-agent@example.test', [], 'Ivy’s coding agent', { agent: true, actsFor: 'ivy@example.test' })

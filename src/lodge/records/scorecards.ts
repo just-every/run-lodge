@@ -1,6 +1,6 @@
 import type { State } from '../core/state'
-import { assignedTo, canSeeScorecard, hiringManagers, managesVacancy, requireApplication, requireCan, requireManages } from '../core/access'
-import { now, oneOf, optionalText, requireThat, text, uid, sha256, canonical, type Actor, type Data } from '../core/types'
+import { assignedTo, canSeeScorecard, hasTranscriptConsent, hiringManagers, managesVacancy, requireApplication, requireCan, requireManages, transcriptPermissions } from '../core/access'
+import { integer, now, oneOf, optionalText, requireThat, text, uid, sha256, canonical, type Actor, type Data } from '../core/types'
 import { notifyFeedback, notifyScorecard } from '../notify/emit'
 
 // Flow 9: each interviewer writes their own scorecard against the rubric
@@ -169,11 +169,39 @@ export function releaseFeedback(s: State, a: Actor, b: Data) {
   return record
 }
 
-/** Interviewer-supplied notes, private to their author; feedback-packet drafts cite them. */
+/** A citation snapshots a passage from the current consented transcript without touching a scorecard. */
+function citeTranscript(s: State, a: Actor, app: Data, interview: Data, b: Data) {
+  const rights = transcriptPermissions(s, a, app, interview)
+  requireThat(rights.panel, 'Only this interview’s panel can cite its transcript', 403)
+  requireThat(rights.editable, 'This application or vacancy is closed', 409)
+  const record = s.find('interview-transcript', interview.id)
+  requireThat(hasTranscriptConsent(interview, record), 'Every participant must consent before you can cite a transcript', 409)
+  const transcript = record?.transcript
+  requireThat(transcript && b.version === transcript.version, 'The transcript changed. Reopen the kit before saving', 409)
+  const index = integer(b.passage, 'Passage', 0, transcript.passages.length - 1)
+  const rubric = focusOf(rubricFor(s, app), s.get('vacancy', app.vacancy), interview)
+  const criterion = rubric.criteria.find((c: Data) => c.id === b.criterion)
+  requireThat(criterion, 'Choose a criterion this interview assesses')
+  const passage = transcript.passages[index]
+  return { rubricVersion: rubric.version, criterion: criterion.id, criterionName: criterion.name, transcriptVersion: transcript.version, passage: index, timestamp: passage.timestamp, quote: passage.text }
+}
+
+/** Interviewer-supplied notes and cited rubric observations stay with their author. */
 export function note(s: State, a: Actor, b: Data) {
   const app = requireApplication(s, a, b.application)
   requireThat(assignedTo(s, a, app) || managesVacancy(a, s.get('vacancy', app.vacancy)), 'Only the panel keeps interview notes', 403)
-  const record = s.put('interview-note', uid(), { application: app.id, interview: b.interview ? s.get('interview', b.interview).id : null, author: a.email, text: text(b.text, 'Notes', 20000), at: now() })
+  const interview = b.interview ? s.find('interview', b.interview) : undefined
+  if (b.interview) requireThat(interview?.application === app.id, 'Interview not found', 404)
+  let citation
+  if (b.citation !== undefined) {
+    requireThat(interview && b.citation && typeof b.citation === 'object' && !Array.isArray(b.citation), 'Choose an interview transcript passage')
+    citation = citeTranscript(s, a, app, interview, b.citation)
+  }
+  const record = s.put('interview-note', uid(), {
+    application: app.id, interview: interview?.id ?? null, author: a.email, at: now(),
+    text: citation ? optionalText(b.text, 'Notes', 20000) : text(b.text, 'Notes', 20000),
+    ...(citation ? { citation } : {}),
+  })
   s.audit(a, 'interview-note', 'application:' + app.id)
   return record
 }

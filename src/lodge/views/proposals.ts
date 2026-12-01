@@ -14,7 +14,7 @@ export const sourceKinds = ['vacancy', 'application', 'candidate', 'interview', 
 
 export function sourceRecord(view: WorkspaceRecords, kind: string, id: unknown): Data | undefined {
   const records: Record<string, Data[]> = { vacancy: view.vacancies, application: view.applications, candidate: view.candidates, interview: view.interviews, 'interview-note': view.notes, scorecard: view.scorecards, document: view.documents }
-  return records[kind]?.find(row => row.id === id)
+  return records[kind]?.find(row => row.id === id && (kind !== 'interview-note' || !row.citation))
 }
 
 export const sourceFields = (record: Data) => Object.keys(record).filter(key => record[key] !== undefined)

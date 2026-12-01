@@ -259,10 +259,29 @@ export function requireMember(s: State, emailAddress: string, role?: Role) {
   return member
 }
 
+export function transcriptPermissions(s: State, a: Actor, app: Data, interview: Data) {
+  const vacancy = s.get('vacancy', app.vacancy)
+  const eligible = !a.agent && !app.imported && interview.application === app.id && interview.status === 'scheduled' && !blindFor(s, a, app)
+  return {
+    panel: eligible && onPanel(a, interview) && can(s, a, vacancy, 'scorecards'),
+    candidate: eligible && managesVacancy(a, vacancy) && can(s, a, vacancy, 'contact'),
+    editable: app.status === 'active' && vacancy.status !== 'closed',
+  }
+}
+
+/** The candidate and every invited interviewer must have agreed to this interview. */
+export function hasTranscriptConsent(interview: Data, record?: Data) {
+  return record?.candidate?.decision === 'agreed' && record.candidate.policyConfirmed === true
+    && interview.participants.length > 0 && interview.participants.every((p: string) => record.panel?.[p]?.decision === 'agreed')
+}
+
 /** Notes and their quoted drafts remain private even after submitted feedback is released. */
 export function canSeeNote(s: State, a: Actor, note: Data) {
   const app = s.find('application', note.application)
-  return note.author === scope(a) && !!app && canSeeApplication(s, a, app)
+  if (note.author !== scope(a) || !app || !canSeeApplication(s, a, app)) return false
+  if (!note.citation) return true
+  const interview = s.find('interview', note.interview)
+  return !!interview && transcriptPermissions(s, a, app, interview).panel && hasTranscriptConsent(interview, s.find('interview-transcript', interview.id))
 }
 
 /**

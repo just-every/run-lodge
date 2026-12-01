@@ -75,7 +75,7 @@ export function candidateRecords(s: State, candidateId: string) {
     'handoff-exception': byApp('handoff-exception'), 'handoff-packet': byApp('handoff-packet'), 'handoff-mapping': byApp('handoff-mapping'),
     'background-authorization': byApp('background-authorization'),
     'take-home': byApp('take-home'), 'take-home-submission': byApp('take-home-submission'), 'take-home-grade': byApp('take-home-grade'),
-    application: apps, 'stage-event': byApp('stage-event'), interview: byApp('interview'), scorecard: byApp('scorecard'),
+    application: apps, 'stage-event': byApp('stage-event'), interview: byApp('interview'), 'interview-transcript': byApp('interview-transcript'), scorecard: byApp('scorecard'),
     'interview-note': byApp('interview-note'), notification: byApp('notification'), alert: byApp('alert'), 'team-note': byApp('team-note'), task: byApp('task'), debrief: byApp('debrief'), 'rule-match': byApp('rule-match'), 'rejection-email': byApp('rejection-email'), review: byApp('review'), 'fair-chance-record': byApp('fair-chance-record'), 'event-capture': byApp('event-capture'), message: messages, offer: offers, receipt: byApp('receipt'), monitoring: byApp('monitoring'),
     approval: s.scan('approval').filter(x => subjects.has(x.subjectId)),
     // OFFER-005: signing envelopes (consent, IPs, user agents, code counts) and their queued notices are candidate offer records.

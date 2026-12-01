@@ -282,7 +282,9 @@ api.get('/api/lodge/views/:vacancy/:viewId', async c => {
 
 api.get('/api/lodge/kit/:id', async c => {
   const { state, actor } = await context(c)
-  const kit = kitView(await workspace(state, actor), c.req.param('id'))
+  // The default kit also serves offline clients. Transcript review is online only.
+  const kit = kitView(state, actor, await workspace(state, actor), c.req.param('id'), c.req.query('review') === 'transcript')
+  c.header('Cache-Control', 'no-store')
   return c.json({ ...kit, ...(!actor.agent && kit.interview.participants.includes(actor.email) ? { offlineContext: await offlineScorecardContext(state, actor, kit.application, kit.interview.id) } : {}) })
 })
 

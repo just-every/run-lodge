@@ -1,5 +1,7 @@
+import { hasTranscriptConsent, transcriptPermissions } from '../core/access'
+import type { State } from '../core/state'
+import { Fault, type Actor, type Data } from '../core/types'
 import type { Workspace } from './workspace'
-import { Fault, type Data } from '../core/types'
 
 /**
  * One interview's kit as the reader may see it: purpose, the rubric criteria it
@@ -7,7 +9,7 @@ import { Fault, type Data } from '../core/types'
  * already released and the reader's own scorecard for it. Built from the
  * workspace projection, so only the panel and the job's managers reach it.
  */
-export function kitView(w: Workspace, id: string) {
+export function kitView(s: State, a: Actor, w: Workspace, id: string, withReview: boolean) {
   const iv = w.interviews.find(i => i.id === id)
   const app = iv && w.applications.find(x => x.id === iv.application)
   const me = w.actor.actsFor ?? w.actor.email
@@ -23,5 +25,24 @@ export function kitView(w: Workspace, id: string) {
     resume: w.documents.filter(d => !d.restricted && (d.application === app.id || (d.candidate === app.candidate && !d.application))).map(d => ({ id: d.id, name: d.name, kind: d.kind })),
     feedback: app.scorecardSummary.released ? app.scorecardSummary : null,
     scorecard: w.scorecards.find(c => c.interview === iv.id && c.author === me && !c.supersededBy) ?? null,
+    ...(withReview ? {
+      notes: w.notes.filter(n => n.interview === iv.id),
+      canWriteNotes: !a.agent && !app.imported,
+      transcriptReview: reviewView(s, a, app.id, iv.id),
+    } : {}),
+  }
+}
+
+function reviewView(s: State, a: Actor, application: string, id: string) {
+  const iv = s.get('interview', id)
+  const rights = transcriptPermissions(s, a, s.get('application', application), iv)
+  if (!rights.panel && !rights.candidate) return null
+  const record = s.find('interview-transcript', id)
+  const consented = hasTranscriptConsent(iv, record)
+  return {
+    ...rights, consented,
+    candidateDecision: record?.candidate?.decision ?? null,
+    panelDecisions: iv.participants.map((email: string) => ({ email, decision: record?.panel?.[email]?.decision ?? null })),
+    transcript: rights.panel && consented ? record?.transcript ?? null : null,
   }
 }
