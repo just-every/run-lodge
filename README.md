@@ -19,18 +19,21 @@ rer dev just-every/run-lodge
 ```
 
 Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-lodge` does both steps in one line.
-To start it again later, run `cd run-lodge && rer dev`. To choose the owner mailbox yourself, run `rer install just-every/run-lodge`, then from the checkout:
+To start it again later, run `cd run-lodge && rer dev`. If you already cloned
+Lodge, stay in your checkout and run the following commands. The owner mailbox
+can be a placeholder for local development.
 
 ```sh
+rer install
 rer setup --owner-email you@example.com
 rer dev
 ```
 
-Commands select the exact Node version the project declares (22.20.0), using a
-matching installed runtime or a checksum-verified copy under `~/.rer/node`; set
-`RER_NODE_AUTO=0` to turn that off. pnpm 10.12.4 runs through Corepack.
+Lodge pins Node 22.20.0 and pnpm 10.12.4. rer can provision the pinned tools.
+See [Run Lodge locally](RUN-LOCALLY.md) for the npm fallback if the automatic
+downloads fail.
 
-After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. Open
+When ready, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. Open
 that URL on this computer: Lodge opens signed in as the owner (finish first-run
 setup at `/setup`, then `/app`; the Lobby at `/` links to sign-in). Treat the line as a credential. Local mail is silently suppressed.
 
@@ -58,9 +61,10 @@ rer describe
 
 Full flags, local state and deployment inputs: [RUN-LOCALLY.md](RUN-LOCALLY.md).
 
-The owner guides are in [docs/](docs/getting-started.md); `rer dev` also prints
-`RER_SITE`, the run site with the landing, `/run` and those guides, and
-`rer build --site` writes it to `dist/site`.
+The owner guides are in [docs/](docs/getting-started.md). `rer build --site`
+writes the run site, including the landing, `/run` and the guides, to
+`dist/site`. When a dev launch serves that site, it prints its separate URL as
+`RER_SITE`.
 
 ## What Lodge does in this release
 
