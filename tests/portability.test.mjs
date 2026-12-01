@@ -106,6 +106,8 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await src.command('move', { application: application.id, to: vacancy.stages[1].id, reason: 'Archive stage change' })
   const delivered = (await src.send('/api/lodge/integrations', undefined, src.owner)).value.webhooks.find(x => x.id === webhookId).deliveries[0]
   assert.equal(delivered.attempts[0].httpStatus, 204)
+  await src.command('business', { ...BUSINESS, retentionDays: 180, privacyNotice: 'https://archive-employer.example.test/applicant-privacy' })
+  const sourceBusiness = (await src.state()).business
   // OPS-001: the complete audit round-trips through the archive unchanged, with no erased person's text in it.
   const audit = (await src.send('/api/lodge/audit', undefined, src.owner)).value
   assert.ok(audit.total > 20 && audit.events.some(e => e.action === 'candidate-deleted' && e.record === 'candidate:' + deleted.id) && !JSON.stringify(audit).includes('Deleted person'))
@@ -137,7 +139,11 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await service.exports.abort(exportId)
   // Stop the source before opening the destination: a single live Worker at a time.
   await src.close(); sourceClosed = true
-  dst = await harness({ claim: false })
+  dst = await harness({ claim: false, bindings: {
+   APPLICANT_PRIVACY_NOTICE: 'https://destination.example.test/unconfirmed-privacy',
+   ACCOMMODATION_CONTACT: 'destination@example.test',
+   APPLICANT_RETENTION_DAYS: '90',
+  } })
   const target = await createPortability({ db: dst.db, policy })
   const changePerson = (items,id,changes) => {
    const row=items.find(i=>i.kind==='row'&&i.table==='l_records'&&i.row.kind==='candidate'&&i.row.id===id).row
@@ -259,16 +265,19 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal((await target.imports.status(id)).phase, 'complete')
   // The restored owner is the same person and signs in with an ordinary emailed link.
   const owner = await dst.signIn('owner@example.test')
-  const restoredProspect = (await dst.state(owner)).applications.find(app => app.id === prospectApplication)
+  const restoredState = await dst.state(owner)
+  const restoredProspect = restoredState.applications.find(app => app.id === prospectApplication)
   assert.deepEqual(restoredProspect.prospectCapture, capture)
   assert.equal(restoredProspect.source, 'Sourced: extension')
   assert.equal(restoredProspect.credit.who, 'owner@example.test')
-  const restoredVacancy = (await dst.state(owner)).vacancies.find(v => v.id === vacancy.id)
+  const restoredVacancy = restoredState.vacancies.find(v => v.id === vacancy.id)
   const restoredPost = restoredVacancy.posts.find(p => p.id === listingPost.id)
   assert.deepEqual(restoredPost.feeds, feeds)
   assert.deepEqual(restoredPost.destinations, listingPost.destinations)
   assert.equal(restoredPost.slug, listingPost.slug)
   const restoredListing = restoredVacancy.jobPostingSettings.find(x => x.post === listingPost.id)
+  assert.deepEqual(restoredState.business, sourceBusiness, 'all saved business settings and notice versions are restored')
+  assert.equal(restoredState.businessSetup, undefined, 'restored settings take precedence over destination setup inputs')
   assert.equal(restoredListing.review.enabled, false, 'restored metadata is historical until fresh human review')
   assert.equal(restoredListing.review.metadata.addresses[0].streetAddress, '100 Synthetic Street')
   const restoredListingPage = await dst.send('/jobs/' + listingPost.slug)

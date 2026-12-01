@@ -19,6 +19,12 @@ test('the run site builds, links to /run and every published guide, and resolves
   assert.ok(attrs(home, 'href').includes('/run'), 'a visitor can follow the homepage link to /run')
   assert.doesNotMatch(home, /localhost|127\.0\.0\.1|RER_[A-Z]/, 'the homepage shows no local address or rer output line')
   assert.ok(served('run'), '/run is built')
+  const run = readFileSync(join(site, 'run.html'), 'utf8')
+  for (const html of [home, run]) {
+    assert.match(html, /rer install just-every\/run-lodge[\s\S]*rer setup[\s\S]*rer dev/)
+    assert.doesNotMatch(html, /dev just-every\/run-lodge/)
+  }
+  assert.match(run, /applicant privacy notice, accommodation contact and applicant\s+data retention period/)
   const all = pages(site)
   const guides = JSON.parse(readFileSync(join(root, 'docs/site.json'), 'utf8')).sections.flatMap(section => section.pages)
   for (const { slug } of guides) assert.ok(served('docs/' + slug), `the published guide ${slug} is built`)

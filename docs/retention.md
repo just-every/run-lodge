@@ -5,7 +5,7 @@ you delete.
 
 ## Past their retention date
 
-**Retention** lists candidates past the date in **Keep candidate records for
+**Retention** lists candidates past the date in **Applicant data retention period
 (days)**. To delete one, type their name exactly, give a reason and press
 **Delete**. Deletion needs every application closed. It removes their records
 and files and leaves a receipt with counts, but no personal details.

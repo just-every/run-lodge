@@ -10,6 +10,7 @@ import { approvedNow } from './approvals'
 import { US_STATE_NAMES } from './fair-chance'
 import { publicPosting } from './intake'
 import { attachable } from './questions'
+import { requireApplicantSettings } from './people'
 
 // ATTR-012: one job carries several job posts. Each post has its own title,
 // description, locations (drawn from the job's approved offices), extra
@@ -120,6 +121,7 @@ export async function postStatus(s: State, a: Actor, b: Data) {
     requireThat(await approvedNow(s, 'vacancy', v), 'Going live needs a current approval of this job’s terms', 409)
     const problems = payProblems(s, v)
     requireThat(!problems.length, problems.join('; '), 409)
+    requireApplicantSettings(s)
     locations(s, v, post.locations)
     feedSettings(s, v, post, post.feeds ?? {})
     requireTranslation(s, v, post)

@@ -206,7 +206,7 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
   const { command: cmd, send, state, owner } = h
   let manager, approver, ivy, ian, vacancy, publicApp, staffApp, staffCandidate, slug, carpenter, declineTemplate
 
-  await cmd('business', BUSINESS)
+  await cmd('business', { name: BUSINESS.name, jurisdiction: BUSINESS.jurisdiction, timeZone: BUSINESS.timeZone })
   manager = await h.member('morgan@example.test', ['manager'], 'Morgan Lee')
   approver = await h.member('parker@example.test', ['approver'], 'Parker Jones')
   ivy = await h.member('ivy@example.test', ['interviewer'], 'Ivy Chen')
@@ -232,11 +232,28 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     const stale = await send('/api/lodge/command/decide-approval', { id: request.id, decision: 'approved', reason: 'ok', version: request.version }, approver)
     assert.equal(stale.status, 409)
     await approve((await cmd('request-vacancy-approval', { id: vacancy.id, approver: 'parker@example.test' }, manager)).id)
+    const refusedForSettings = async fields => {
+      const result = await send('/api/lodge/command/publish', { id: vacancy.id }, manager)
+      assert.equal(result.status, 409)
+      assert.deepEqual(result.value, { error: 'Ask the owner to set the following under People → Business before publishing: ' + fields + '.' })
+      assert.equal((await state(manager)).vacancies.find(v => v.id === vacancy.id).status, 'draft')
+    }
+    await refusedForSettings('applicant privacy notice, accommodation contact, applicant data retention period')
+    const invalid = await cmd('business', { ...BUSINESS, retentionDays: 29 }, owner, 400)
+    assert.match(invalid.error, /Applicant data retention period.*whole number from 30 to 3650/)
+    await refusedForSettings('applicant privacy notice, accommodation contact, applicant data retention period')
+    await cmd('business', { ...BUSINESS, privacyNotice: '', accommodationContact: '' })
+    await refusedForSettings('applicant privacy notice, accommodation contact')
+    await cmd('business', { ...BUSINESS, privacyNotice: '' })
+    await refusedForSettings('applicant privacy notice')
+    await cmd('business', BUSINESS)
     // Raising headcount after approval makes the approval stale again: publishing is refused.
     const current = (await state(manager)).vacancies.find(x => x.id === vacancy.id)
     assert.equal(current.approvedNow, true)
     await cmd('vacancy', { ...current, headcount: 2 }, manager)
-    assert.equal((await send('/api/lodge/command/publish', { id: vacancy.id }, manager)).status, 409)
+    const stalePublish = await send('/api/lodge/command/publish', { id: vacancy.id }, manager)
+    assert.equal(stalePublish.status, 409)
+    assert.match(stalePublish.value.error, /current approval/)
     await cmd('vacancy', { ...current, headcount: 1 }, manager)
     assert.equal((await state(manager)).vacancies.find(x => x.id === vacancy.id).approvedNow, true, 'the approved terms are current again')
     vacancy = await cmd('publish', { id: vacancy.id }, manager)
@@ -261,6 +278,7 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     const page = await send('/jobs/' + slug)
     assert.equal(page.status, 200)
     assert.match(page.text, /<label>Full name<input name="name"/)
+    assert.ok(page.text.includes(BUSINESS.privacyNotice))
     assert.match(page.text, /adjustments@example\.test/)
     assert.match(page.text, /name="noticeVersion" value="1"/)
     const form = (fields, file) => { const f = new FormData(); for (const [k, v] of Object.entries(fields)) f.append(k, v); if (file) f.append('resume', new Blob([file], { type: 'text/plain' }), 'resume.txt'); return f }
@@ -268,7 +286,7 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     const unconfirmed = await send('/jobs/' + slug, form({ ...fields, consent: '' }))
     assert.equal(unconfirmed.status, 400, unconfirmed.text.slice(0, 600))
     // A changed notice is never silently accepted for a page showing the old one.
-    await cmd('business', { ...BUSINESS, privacyNotice: BUSINESS.privacyNotice + ' We do not sell data.' })
+    await cmd('business', { ...BUSINESS, retentionDays: 180, privacyNotice: BUSINESS.privacyNotice + ' We do not sell data.' })
     const stale = await send('/jobs/' + slug, form(fields))
     assert.equal(stale.status, 409)
     assert.equal((await send('/jobs/' + slug, form({ ...fields, noticeVersion: '2' }), '', { origin: 'https://elsewhere.example' })).status, 403)
@@ -281,7 +299,10 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     publicApp = s.applications.find(a => a.candidateName === 'Dana Whitfield')
     const receipt = (await h.db.prepare("SELECT value FROM l_records WHERE kind='receipt' AND id=?").bind(code).first()).value
     assert.equal(JSON.parse(receipt).noticeVersion, 2)
-    assert.equal(s.candidates.find(c => c.id === publicApp.candidate).consent.noticeVersion, 2)
+    const applicant = s.candidates.find(c => c.id === publicApp.candidate)
+    assert.equal(applicant.consent.noticeVersion, 2)
+    const retainedUntil = new Date(Date.parse(publicApp.submittedAt) + 180 * 86400000).toISOString().slice(0, 10)
+    assert.equal(applicant.retainUntil, retainedUntil)
     assert.equal((await send('/jobs/not-a-role')).status, 404)
   })
 

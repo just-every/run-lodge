@@ -28,6 +28,9 @@ import { departmentPath, subtree } from '../records/org'
 import { cpraNotice, inCalifornia } from '../records/privacy'
 import type { Listing } from '../records/posts'
 import { feedResponse, freeFeed } from './free-feeds'
+import { esc, paragraphs, privacyNoticeHtml } from './html'
+
+export { esc } from './html'
 
 // The pages applicants see: open roles, the application form (plain HTML that
 // works without JavaScript, every field labelled), the receipt, and the private
@@ -49,9 +52,6 @@ export async function careersDocument(c: C, next: () => Promise<void>) {
 publicPages.use('*', careersDocument)
 
 const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
-export const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
-const paragraphs = (v: string) => esc(v).split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('')
-
 /**
  * An applicant page. Hosted pages refuse every frame; an ATTR-008 embedded page
  * may be framed only by the origins the admin listed, and loads the one script
@@ -161,7 +161,7 @@ ${questions.length ? `<fieldset><legend>Questions from the employer</legend>${qu
 <label>Cover note (optional)<textarea name="coverNote" rows="5" maxlength="8000">${esc(values.coverNote)}</textarea></label>
 <label>Adjustments you need (optional)<textarea name="accommodation" rows="3" maxlength="4000">${esc(values.accommodation)}</textarea></label>
 <fieldset><legend>Voluntary equal-opportunity question (optional)</legend><p>How do you describe your gender? Your answer is kept apart from your application and never shown to the people assessing it.</p><label>Answer<select name="monitoring">${MONITORING_OPTIONS.map(o => `<option${values.monitoring === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label></fieldset>
-<details><summary>Privacy notice (version ${esc(notice.version)})</summary>${paragraphs(notice.text)}</details>
+<details><summary>Privacy notice (version ${esc(notice.version)})</summary>${privacyNoticeHtml(notice.text)}</details>
 <input type="hidden" name="noticeVersion" value="${esc(notice.version)}">
 ${cpra ? cpraSection(cpra) : ''}
 <label><input type="checkbox" name="consent" value="yes" required> I have read privacy notice version ${esc(notice.version)}${cpra ? ` and California notice version ${esc(cpra.version)}` : ''}.</label>

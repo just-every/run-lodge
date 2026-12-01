@@ -45,7 +45,7 @@ import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { command, freePort, fresh, report, start } from './browser-runtime.mjs'
+import { command, setup, freePort, fresh, report, start } from './browser-runtime.mjs'
 import { api, current, journey, screens, session } from './browser-journey.mjs'
 import { careersPage, careersSite, embedFallback, embedPage, embedRefused } from './board-page.mjs'
 import { offersPage } from './offer-driver.mjs'
@@ -79,7 +79,7 @@ try {
   const root = first.root
   await command(root, ['install'])
   const port = await freePort()
-  await command(root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--non-interactive'])
+  await setup(root, port)
   await command(root, ['check', '--profile', 'first-party'])
   await command(root, ['describe'])
   server = await start(root, port)
@@ -101,6 +101,7 @@ try {
   await owner.page.getByLabel('Business name').fill('Example Builders')
   await owner.page.getByLabel('Accommodation contact', { exact: false }).fill('adjustments@example.test')
   await owner.page.getByLabel('Applicant privacy notice', { exact: false }).fill('We use your application only to assess you for this role and keep it for one year.')
+  await owner.page.getByLabel('Applicant data retention period', { exact: false }).fill('365')
   await owner.page.getByRole('button', { name: 'Save business settings' }).click()
   await owner.page.getByRole('heading', { name: 'Example Builders' }).waitFor()
   await owner.page.screenshot({ path: join(evidence, 'owner-overview-1440.png'), fullPage: true })
@@ -211,7 +212,7 @@ try {
   await server.close(); server = undefined
 
   // Setup again keeps everything; the production build serves with the same boundary.
-  await command(root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--non-interactive'])
+  await setup(root, port)
   await command(root, ['build'])
   server = await start(root, port, 'preview')
   assert.equal((await fetch(server.origin + '/health')).status, 200)
@@ -224,15 +225,24 @@ try {
   const deployEnv = '.cache/browser-deploy.env'
   await mkdir(join(root, '.cache'), { recursive: true })
   const noCredentials = 'CLOUDFLARE_ACCOUNT_ID=\nCLOUDFLARE_API_TOKEN=\n'
-  await writeFile(join(root, deployEnv), noCredentials + 'MAIL_PROVIDER=none\nMAIL_FROM=\nMAIL_API_KEY=\n', { mode: 0o600 })
+  const applicantInputs = {
+    APPLICANT_PRIVACY_NOTICE: 'https://employer.example.test/applicant-privacy',
+    ACCOMMODATION_CONTACT: 'adjustments@example.test',
+    APPLICANT_RETENTION_DAYS: '180',
+  }
+  const settings = values => Object.entries(values).map(([key, value]) => `${key}=${value}\n`).join('')
+  const missingInputs = settings(Object.fromEntries(Object.keys(applicantInputs).map(key => [key, ''])))
+  await writeFile(join(root, deployEnv), noCredentials + missingInputs + 'MAIL_PROVIDER=none\nMAIL_FROM=\nMAIL_API_KEY=\n', { mode: 0o600 })
   const mailOff = await command(root, ['deploy', '--dry-run', '--env-file', deployEnv])
   assert.match(mailOff, /MAIL_PROVIDER=none[^\n]*rer signin/)
   assert.doesNotMatch(mailOff, /production sign-in mail:/)
   for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']) assert.ok(mailOff.includes(name), mailOff)
-  await writeFile(join(root, deployEnv), noCredentials + 'MAIL_PROVIDER=resend\nMAIL_FROM=auth@example.test\nMAIL_API_KEY=test-only-offline-plan\n', { mode: 0o600 })
+  for (const name of Object.keys(applicantInputs)) assert.match(mailOff, new RegExp(`^\\s*- ${name}$`, 'm'))
+  await writeFile(join(root, deployEnv), noCredentials + settings(applicantInputs) + 'MAIL_PROVIDER=resend\nMAIL_FROM=auth@example.test\nMAIL_API_KEY=test-only-offline-plan\n', { mode: 0o600 })
   const configured = await command(root, ['deploy', '--dry-run', '--env-file', deployEnv])
   for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']) assert.ok(configured.includes(name), configured)
   assert.doesNotMatch(configured, /production sign-in mail:[^\n]*MAIL_API_KEY/, 'the configured mail input satisfies the sign-in prerequisite')
+  for (const name of Object.keys(applicantInputs)) assert.doesNotMatch(configured, new RegExp(`^\\s*- ${name}$`, 'm'))
   await assert.rejects(readFile(join(root, '.rer/deploy/production.json')), { code: 'ENOENT' })
 
   // Whole-installation archive: refused into a non-empty checkout, restored into a fresh one.
@@ -249,11 +259,12 @@ try {
   await command(second.root, ['import', '--input', 'exports/damaged.rer', '--yes'], { expected: 2 })
   await copyFile(join(root, 'exports/lodge.rer'), join(second.root, 'exports/lodge.rer'))
   await command(second.root, ['import', '--input', 'exports/lodge.rer', '--yes'])
-  await command(second.root, ['setup', '--owner-email', 'owner@example.test', '--port', String(secondPort), '--non-interactive'])
+  await setup(second.root, secondPort)
   server = await start(second.root, secondPort)
   browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] })
   const restored = await session(browser, second.root, server.origin, 'owner', 1440)
   const after = await current(restored.context, server.origin)
+  assert.deepEqual(after.business, before.business, 'saved business settings survive the archive restore')
   for (const key of ['vacancies', 'applications', 'candidates', 'documents', 'scorecards', 'offers', 'approvals'])
     assert.deepEqual(sortById(after[key]), sortById(before[key]), `${key} survive the archive restore`)
   // Import batches and their journal survive, still bound to the same restored owner who ran them.

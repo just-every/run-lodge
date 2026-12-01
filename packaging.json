@@ -45,7 +45,10 @@
       "secretNames": [
         "SESSION_SECRET",
         "INSTALLATION_KEY",
-        "SETUP_TOKEN"
+        "SETUP_TOKEN",
+        "APPLICANT_PRIVACY_NOTICE",
+        "ACCOMMODATION_CONTACT",
+        "APPLICANT_RETENTION_DAYS"
       ],
       "optionalSecretNames": [
         "INSTALLATION_KEY_PREVIOUS",
