@@ -17,7 +17,7 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
   const { command: cmd, send, state, owner } = h
   let manager, approver, ivy, ian, vacancy, publicApp, staffApp, staffCandidate, slug, carpenter, declineTemplate
 
-  await cmd('business', BUSINESS)
+  await cmd('business', { name: BUSINESS.name, jurisdiction: BUSINESS.jurisdiction, timeZone: BUSINESS.timeZone })
   manager = await h.member('morgan@example.test', ['manager'], 'Morgan Lee')
   approver = await h.member('parker@example.test', ['approver'], 'Parker Jones')
   ivy = await h.member('ivy@example.test', ['interviewer'], 'Ivy Chen')
@@ -43,11 +43,25 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     const stale = await send('/api/lodge/command/decide-approval', { id: request.id, decision: 'approved', reason: 'ok', version: request.version }, approver)
     assert.equal(stale.status, 409)
     await approve((await cmd('request-vacancy-approval', { id: vacancy.id, approver: 'parker@example.test' }, manager)).id)
+    const refusedForSettings = async fields => {
+      const result = await send('/api/lodge/command/publish', { id: vacancy.id }, manager)
+      assert.equal(result.status, 409)
+      assert.deepEqual(result.value, { error: 'Ask the owner to set the following under People → Business before publishing: ' + fields + '.' })
+      assert.equal((await state(manager)).vacancies.find(v => v.id === vacancy.id).status, 'draft')
+    }
+    await refusedForSettings('applicant privacy notice, accommodation contact, applicant data retention period')
+    await cmd('business', { ...BUSINESS, privacyNotice: '', accommodationContact: '' })
+    await refusedForSettings('applicant privacy notice, accommodation contact')
+    await cmd('business', { ...BUSINESS, privacyNotice: '' })
+    await refusedForSettings('applicant privacy notice')
+    await cmd('business', BUSINESS)
     // Raising headcount after approval makes the approval stale again: publishing is refused.
     const current = (await state(manager)).vacancies.find(x => x.id === vacancy.id)
     assert.equal(current.approvedNow, true)
     await cmd('vacancy', { ...current, headcount: 2 }, manager)
-    assert.equal((await send('/api/lodge/command/publish', { id: vacancy.id }, manager)).status, 409)
+    const stalePublish = await send('/api/lodge/command/publish', { id: vacancy.id }, manager)
+    assert.equal(stalePublish.status, 409)
+    assert.match(stalePublish.value.error, /current approval/)
     await cmd('vacancy', { ...current, headcount: 1 }, manager)
     assert.equal((await state(manager)).vacancies.find(x => x.id === vacancy.id).approvedNow, true, 'the approved terms are current again')
     vacancy = await cmd('publish', { id: vacancy.id }, manager)
