@@ -451,7 +451,7 @@
       "executable": false
     },
     "native/android/app/src/androidTest/java/com/runeditrun/lodge/OfflineJourney.java": {
-      "sha256": "6a62d200aab9e3a01048898c19843d9f9749fd7cac9c4b1d455a97083293395f",
+      "sha256": "e4ced4be34a1bde029073e06415d95bad3dc4f562d34805e421af5195d49377f",
       "executable": false
     },
     "native/android/app/src/debug/AndroidManifest.xml": {
@@ -471,7 +471,7 @@
       "executable": false
     },
     "native/android/app/src/main/java/com/runeditrun/lodge/MainActivity.java": {
-      "sha256": "44268c1dc3f5748c2bccd110aa8129f6cb12b09b4a477348b4e94fc191e0504e",
+      "sha256": "874107264c828eedee4faa07324c8185933cba835562e135aec6b812038de23b",
       "executable": false
     },
     "native/android/build.gradle": {

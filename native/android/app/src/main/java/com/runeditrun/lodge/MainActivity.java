@@ -281,7 +281,8 @@ public final class MainActivity extends Activity {
         } else if (workspaceLink) {
             String kit = target.getQueryParameter("kit");
             button(title, () -> {
-                if (kit != null && !kit.isEmpty()) selectKit(kit);
+                if (kit != null && kit.equals(cachedInterviewId())) checkAccess();
+                else if (kit != null && !kit.isEmpty()) selectKit(kit);
                 else openWorkLink(heading, link);
             });
         } else label(title);
@@ -336,7 +337,6 @@ public final class MainActivity extends Activity {
         return false;
     }
     private void selectKit(String id) {
-        if (id.equals(cachedInterviewId())) { checkAccess(); return; }
         if (saved == null) { openKit(id); return; }
         start("Replace private draft?");
         label("Discard the cached kit and its private draft before opening this kit?");

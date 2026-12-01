@@ -62,10 +62,11 @@ public final class OfflineJourney extends InstrumentationTestCase {
         return false;
     }
     private void click(String text) throws Exception {
-        until(() -> has(text));
-        getInstrumentation().runOnMainSync(() -> {
-            for (TextView v : texts()) if (v instanceof Button && v.getText().toString().equals(text)) { v.performClick(); return; }
-            fail("Missing button: " + text);
+        until(() -> {
+            for (TextView v : texts()) {
+                if (v instanceof Button && v.getText().toString().equals(text)) return v.performClick();
+            }
+            return false;
         });
         SystemClock.sleep(500);
     }
