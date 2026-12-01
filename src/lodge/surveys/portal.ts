@@ -1,11 +1,10 @@
 import type { State } from '../core/state'
 import { requireThat, sha256, type Data } from '../core/types'
-import { contactable, countSurveyInvitation, recordSurveyResponse, surveyExpiryBucket, surveyTriggerCutoff } from './records'
+import { contactable, countSurveyInvitation, recordSurveyResponse, surveyContactDeclined, surveyExpiryBucket, surveyTriggerCutoff } from './records'
 
 /** Candidate pages have already authorized the current receipt and candidate. */
 export function portalSurvey(s: State, app: Data, candidate: Data) {
-  if (app.imported || candidate.imported || candidate.surveyContactDeclined || candidate.contactPreference?.preference === 'none'
-    || s.find('survey-consent', candidate.id)?.enabled === false) return
+  if (app.imported || candidate.imported || surveyContactDeclined(s, candidate)) return
   const active = app.status === 'active'
   if (!active && !['withdrawn', 'rejected', 'hired'].includes(app.status)) return
   const trigger = active ? app.stage : app.status

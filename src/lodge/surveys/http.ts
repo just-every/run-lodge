@@ -42,7 +42,7 @@ surveyPages.post('/surveys/send', async c => {
   const origin = runtimeBindings(c.env).AUTH_ORIGIN
   const result = await deliver(c.env, invite.to, invite.survey.subject, `${invite.survey.invitation}\n\n${origin}/surveys/respond/${invite.token}\n\n${invite.survey.language === 'es' ? 'Dejar de recibir contacto' : 'Stop further contact'}: ${origin}/surveys/stop/${invite.stop}\n`, 'survey')
   const after = await load(c.env.DB), current = after.find('survey-invitation', row.id)
-  if (current) after.put('survey-invitation', row.id, { ...current, status: result.outcome, provider: result.provider })
+  if (current?.hash === row.hash) after.put('survey-invitation', row.id, { ...current, status: result.outcome, provider: result.provider })
   if (result.outcome === 'handed') countSurveyInvitation(after, row, 'email')
   after.audit(live.a, 'survey-invitation-' + result.outcome, 'application:' + row.application, { provider: result.provider })
   await save(c.env.DB, after, null)

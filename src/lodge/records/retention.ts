@@ -66,7 +66,7 @@ export function candidateRecords(s: State, candidateId: string) {
   const offers = byApp('offer'), messages = byApp('message')
   const subjects = new Set([...offers, ...messages].map(r => r.id))
   const records: Record<string, Data[]> = {
-    'survey-response': byApp('survey-response'), 'survey-invitation': byApp('survey-invitation'), 'survey-consent': byApp('survey-consent'), 'survey-stop': byApp('survey-stop'), 'survey-receipt': byApp('survey-receipt'),
+    'survey-response': byApp('survey-response'), 'survey-invitation': byApp('survey-invitation'), 'survey-consent': byApp('survey-consent'), 'survey-stop': byApp('survey-stop'), 'survey-receipt': byApp('survey-receipt'), 'survey-contact-refusal': byApp('survey-contact-refusal'),
     'crm-enrollment': byApp('crm-enrollment'), 'crm-reply': byApp('crm-reply'), 'crm-pool': s.scan('crm-pool').filter(p => p.candidates?.some((id: string) => candidateIds.has(id))), 'hiring-reminder': byApp('hiring-reminder'), 'capture-mail': byApp('capture-mail'), 'application-email': byApp('application-email'), 'application-submission': byApp('application-submission'),
     'candidate-email-change': byApp('candidate-email-change'),
     'reference-questionnaire': byApp('reference-questionnaire'), 'reference-record': byApp('reference-record'),

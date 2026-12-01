@@ -7,6 +7,7 @@ import { storeDocument } from './documents'
 import { cancelTasks } from './tasks'
 import { initialCredit } from './sources'
 import { notifyApplication } from '../notify/emit'
+import { preserveSurveyRefusalOnMerge } from '../surveys/records'
 
 // Flows 4 and 5: candidates with source, consent and retention metadata; one
 // candidate linked to several applications; possible duplicates surfaced for a
@@ -165,6 +166,7 @@ export function reviewDuplicate(s: State, a: Actor, b: Data) {
     }
     for (const kind of ['background-authorization', 'take-home', 'take-home-submission', 'take-home-grade', 'capture-mail', 'application', 'document', 'data-request', 'hold', 'team-note', 'event-capture', 'resume-extraction', 'resume-intake', 'blind-identity'])
       for (const row of s.all(kind).filter(r => r.candidate === other.id)) s.put(kind, row.id, { ...s.get(kind, row.id), candidate: keep.id, mergedFrom: other.id })
+    preserveSurveyRefusalOnMerge(s, keep, other)
     s.put('candidate', keep.id, { ...keep, mergedFrom: [...(keep.mergedFrom ?? []), other.id], consent: { ...keep.consent, talentPool: keep.consent.talentPool && other.consent.talentPool } })
     s.put('candidate', other.id, { ...other, mergedInto: keep.id, mergedAt: now() })
   }

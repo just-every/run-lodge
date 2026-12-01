@@ -26,11 +26,12 @@ export function surveyConsent(s: State, a: Actor, b: Data) {
   const enabled = b.enabled === true
   requireThat(!enabled || c.contactPreference?.preference !== 'none', 'The candidate declined contact', 409)
   const row = s.put('survey-consent', c.id, { candidate: c.id, enabled, expiresAt: surveyDeadline(c), basis: text(b.basis, 'Explicit candidate consent or refusal', 1000), by: a.email, at: now() })
-  if (Boolean(c.surveyContactDeclined) !== !enabled) {
-    const { surveyContactDeclined: _, ...candidate } = c
-    s.put('candidate', c.id, enabled ? candidate : { ...candidate, surveyContactDeclined: true })
+  if (!enabled) {
+    s.put('survey-contact-refusal', c.id, { candidate: c.id })
+    removeIdentifiedSurveyRecords(s, c.id)
+  } else if (s.find('survey-contact-refusal', c.id)) {
+    s.remove('survey-contact-refusal', c.id)
   }
-  if (!enabled) removeIdentifiedSurveyRecords(s, c.id)
   s.audit(a, 'survey-consent-recorded', 'candidate:' + c.id, { enabled })
   return { enabled: row.enabled }
 }
@@ -60,6 +61,11 @@ function currentExpiry(s: State, row: Data) {
 }
 const readable = (s: State, row: Data) => currentExpiry(s, row) > Date.now()
 
+export function surveyContactDeclined(s: State, c: Data) {
+  return c.contactPreference?.preference === 'none' || !!s.find('survey-contact-refusal', c.id)
+    || s.find('survey-consent', c.id)?.enabled === false
+}
+
 function removeIdentifiedSurveyRecords(s: State, candidate: string) {
   for (const row of s.scan('survey-invitation').filter(x => x.candidate === candidate)) {
     if (row.status === 'portal') s.put('survey-invitation', row.id, { ...row, status: 'portal-declined' })
@@ -71,8 +77,16 @@ export function declineSurveyContact(s: State, candidate: string) {
   s.put('survey-consent', candidate, { candidate, enabled: false, expiresAt: surveyDeadline(s.get('candidate', candidate)), at: now(), by: 'candidate' })
   removeIdentifiedSurveyRecords(s, candidate)
 }
+export function preserveSurveyRefusalOnMerge(s: State, keep: Data, other: Data) {
+  if (!surveyContactDeclined(s, keep) && !surveyContactDeclined(s, other)) return
+  s.put('survey-contact-refusal', keep.id, { candidate: keep.id })
+  removeIdentifiedSurveyRecords(s, keep.id)
+  removeIdentifiedSurveyRecords(s, other.id)
+}
+
 export function contactable(s: State, c: Data) {
-  return !c.deleted && !c.mergedInto && !c.surveyContactDeclined && !!c.email && (!c.retainUntil || c.retainUntil >= now().slice(0, 10)) && c.contactPreference?.preference !== 'none' && s.find('survey-consent', c.id)?.enabled === true && retained(s.get('survey-consent', c.id))
+  return !c.deleted && !c.mergedInto && !!c.email && (!c.retainUntil || c.retainUntil >= now().slice(0, 10))
+    && !surveyContactDeclined(s, c) && s.find('survey-consent', c.id)?.enabled === true && retained(s.get('survey-consent', c.id))
 }
 export async function prepareInvitation(s: State, a: Actor, b: Data) {
   requireAdmin(a)
@@ -170,8 +184,8 @@ export function expireSurveys(s: State) {
       // Keep the preference when old external refusal evidence expires.
       if (kind === 'survey-consent' && row.enabled === false && row.by !== 'candidate') {
         const candidate = s.find('candidate', row.candidate)
-        if (candidate && !candidate.deleted && !candidate.surveyContactDeclined) {
-          s.put('candidate', candidate.id, { ...candidate, surveyContactDeclined: true })
+        if (candidate && !candidate.deleted && !s.find('survey-contact-refusal', candidate.id)) {
+          s.put('survey-contact-refusal', candidate.id, { candidate: candidate.id })
         }
       }
       s.remove(kind, row.id)
