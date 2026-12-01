@@ -80,6 +80,7 @@ function requireManager(actor: Actor) {
 
 export async function subscribeStageWebhook(state: State, actor: Actor, env: Bindings, input: Record<string, unknown>) {
   requireManager(actor)
+  requireThat(env.RER_DEMO !== '1', 'Stage webhooks require a private Lodge installation', 403)
   const name = text(input.name, 'Webhook name', 100)
   const endpoint = webhookEndpoint(input.endpoint, env.AUTH_ORIGIN)
   const jobs = [...new Set(list(input.jobs, 'Jobs', 100, job => text(job, 'Job', 200)))]
@@ -112,20 +113,21 @@ function ownWebhook(state: State, actor: Actor, id: string) {
   return webhook
 }
 
-export function revokeStageWebhook(state: State, actor: Actor, id: string) {
-  const webhook = ownWebhook(state, actor, id)
-  if (webhook.revokedAt) return webhookMetadata(webhook)
+function revoke(state: State, actor: Actor, webhook: Subscription) {
+  if (webhook.revokedAt) return webhook
   const revoked = { ...webhook, endpoint: '', keyDigest: '', authorSession: '', revokedAt: now() }
-  state.put(SUBSCRIPTION, id, revoked)
-  state.audit(actor, 'stage-webhook-revoked', 'stage-webhook:' + id)
-  return webhookMetadata(revoked)
+  state.put(SUBSCRIPTION, webhook.id, revoked)
+  state.audit(actor, 'stage-webhook-revoked', 'stage-webhook:' + webhook.id)
+  return revoked
+}
+
+export function revokeStageWebhook(state: State, actor: Actor, id: string) {
+  return webhookMetadata(revoke(state, actor, ownWebhook(state, actor, id)))
 }
 
 export function revokeMemberWebhooks(state: State, actor: Actor, email: string) {
   for (const webhook of state.scan(SUBSCRIPTION) as Subscription[]) {
-    if (webhook.author !== email || webhook.revokedAt) continue
-    state.put(SUBSCRIPTION, webhook.id, { ...webhook, endpoint: '', keyDigest: '', authorSession: '', revokedAt: now() })
-    state.audit(actor, 'stage-webhook-revoked', 'stage-webhook:' + webhook.id)
+    if (webhook.author === email) revoke(state, actor, webhook)
   }
 }
 

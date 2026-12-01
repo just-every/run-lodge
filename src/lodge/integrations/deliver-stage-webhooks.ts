@@ -14,7 +14,7 @@ function updateAttempt(state: State, delivery: Delivery, attempt: Attempt) {
 
 async function authorFor(state: State, env: Bindings, sessionId: string, authorId: string) {
   const session = await authorizingSession(env.DB, sessionId, authorId)
-  if (!session) return
+  if (!session || (session.kind === 'dev' && (env.AUTH_LOCAL !== 'true' || !env.RER_DEV_KEY || env.RER_DEV_IDENTITY === 'off'))) return
   try { return actorFor(session, state) } catch (error) {
     if (!(error instanceof Fault)) throw error
   }

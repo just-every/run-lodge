@@ -1,5 +1,6 @@
 import { checkAgentAttribution } from './agent-attribution-flow.mjs'
 import { checkIntegrationApi, checkEnterpriseIntegration } from './integration-api-flow.mjs'
+import { checkStageWebhooks } from './stage-webhooks-flow.mjs'
 import { checkEnterpriseSaml } from './enterprise-saml-flow.mjs'
 import { checkEnterprise } from './enterprise-flow.mjs'
 import { checkBulkInvitations } from './bulk-invitations-flow.mjs'
@@ -244,3 +245,4 @@ test('signed SAML sign-in binds the provisioned subject and refuses replay, stal
 
 test('INT-001 scoped read-only applications honor current authority and installation credential lifecycle', checkIntegrationApi)
 test('INT-001 employer deprovisioning immediately refuses app credentials without resurrection', checkEnterpriseIntegration)
+test('INT-001 approved job-scoped webhooks sign committed stage changes and replay the same event ID', checkStageWebhooks)

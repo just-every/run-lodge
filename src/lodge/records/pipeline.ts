@@ -153,6 +153,9 @@ export function history(s: State, applicationId: string) {
 
 /** A live stage change begins with an existing application and a new history event in this save. */
 export function newStageChanges(s: State) {
-  return s.all('stage-event').filter(event => event.from && event.from !== event.to &&
-    !event.imported && !s.original('stage-event', event.id) && s.original('application', event.application))
+  return s.pending().writes.flatMap(({ kind, id, value: event }) => {
+    if (kind !== 'stage-event' || !event?.from || event.from === event.to || event.imported ||
+      s.original('stage-event', id) || !s.original('application', event.application)) return []
+    return [event]
+  })
 }
