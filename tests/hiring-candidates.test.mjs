@@ -1286,7 +1286,7 @@ test('Candidate intake, job setup and reviewed bulk flows through real HTTP and 
 })
 
 test('ATTR-002 tracked job-board applications keep their campaign through form errors and replay', async t => {
-  const { h, cmd, send, state, manager, ivy, approve } = await hiringScenario(t)
+  const { h, cmd, send, state, owner, manager, ivy, approve } = await hiringScenario(t)
   const office = await cmd('office', { name: 'Milwaukee, WI' })
   const job = await cmd('vacancy', { title: 'Warehouse lead', officeId: office.id, headcount: 1, manager: 'morgan@example.test', compensation: RANGE }, manager)
   await cmd('rubric', { id: job.id, criteria: RUBRIC }, manager)
@@ -1328,11 +1328,16 @@ test('ATTR-002 tracked job-board applications keep their campaign through form e
   assert.equal(actionFrom(invalid.text), link.path)
   assert.deepEqual(fieldsFrom(invalid.text), fieldsFrom(page.text))
   const submitPath = actionFrom(invalid.text), submission = body(fieldsFrom(invalid.text))
-  const receipt = await send(submitPath, submission)
+  const [receipt, concurrentReplay] = await Promise.all([
+    send(submitPath, submission),
+    send(submitPath, submission, '', { 'cf-connecting-ip': '192.0.2.17' }),
+  ])
   const replay = await send(submitPath, submission)
+  assert.equal(concurrentReplay.status, 200)
   assert.deepEqual([receipt.status, replay.status], [200, 200])
   const receiptCode = html => html.match(/LDG-[0-9A-F]{8}/)?.[0]
   assert.ok(receiptCode(receipt.text))
+  assert.equal(receiptCode(concurrentReplay.text), receiptCode(receipt.text))
   assert.equal(receiptCode(replay.text), receiptCode(receipt.text))
   assert.equal((await send(other.path, submission)).status, 409, 'a replay cannot switch campaigns')
   const secondPost = (await cmd('job-post', { vacancy: job.id, title: 'Warehouse lead — Nights', locations: [office.id], destinations: ['careers'] }, manager)).posts[1]
@@ -1353,7 +1358,7 @@ test('ATTR-002 tracked job-board applications keep their campaign through form e
   assert.ok(sources.some(x => x.name === 'ZipRecruiter' && x.type === 'job-board' && x.automatic))
   const report = await send('/api/lodge/reports/sources', undefined, manager)
   assert.equal(report.status, 200)
-  const campaignRow = { source: apps[0].sourceEntry.id, name: 'ZipRecruiter', type: 'job-board', campaign, applications: 1, hires: 0 }
+  const campaignRow = { source: apps[0].sourceEntry.id, name: 'ZipRecruiter', type: 'job-board', board: 'ZipRecruiter', campaign, applications: 1, hires: 0 }
   assert.deepEqual(report.value.byCampaign, [campaignRow])
   const outsider = await h.member('other-recruiter@example.test', ['manager'], 'Other Recruiter')
   assert.deepEqual((await send('/api/lodge/reports/sources', undefined, outsider)).value.byCampaign, [])
@@ -1361,6 +1366,32 @@ test('ATTR-002 tracked job-board applications keep their campaign through form e
   await approve((await cmd('request-offer-approval', { id: offer.id, approver: 'parker@example.test' }, manager)).id)
   await cmd('offer-outcome', { id: offer.id, outcome: 'accepted', reason: 'Signed' }, manager)
   assert.deepEqual((await send('/api/lodge/reports/sources', undefined, manager)).value.byCampaign, [{ ...campaignRow, hires: 1 }])
+
+  await cmd('source', { id: campaignRow.source, name: 'Sponsored boards', type: 'job-board', aliases: ['ZipRecruiter', 'Indeed'] })
+  const indeed = await cmd('post-application-link', { ...linkInput, post: secondPost.id, board: 'Indeed' }, manager)
+  const indeedForm = body(fieldsFrom((await send(indeed.path)).text))
+  indeedForm.set('email', 'lee.indeed@example.test')
+  assert.equal((await send(indeed.path, indeedForm)).status, 200)
+  const indeedApp = (await state(manager)).applications.find(app => app.applicationLink === indeed.id)
+  const target = await cmd('vacancy', { title: 'Day shift lead', officeId: office.id, headcount: 1, manager: 'other-recruiter@example.test', compensation: RANGE }, outsider)
+  await cmd('rubric', { id: target.id, criteria: RUBRIC }, outsider)
+  await cmd('interview-plan', { id: target.id, plan: [{ name: 'Floor walk', stageName: 'Interview', durationMinutes: 30 }] }, outsider)
+  await approve((await cmd('request-vacancy-approval', { id: target.id, approver: 'parker@example.test' }, outsider)).id)
+  const targetJob = await cmd('publish', { id: target.id }, outsider)
+  const transferred = await cmd('transfer', { application: indeedApp.id, vacancy: target.id }, owner)
+  const targetOffer = await cmd('offer', { application: transferred.id, title: target.title, salary: { currency: 'USD', amount: 9500000, period: 'year' }, startDate: '2027-04-01', opening: targetJob.openings[0].id }, outsider)
+  await approve((await cmd('request-offer-approval', { id: targetOffer.id, approver: 'parker@example.test' }, outsider)).id)
+  await cmd('offer-outcome', { id: targetOffer.id, outcome: 'accepted', reason: 'Signed' }, outsider)
+  const mergedSource = { ...campaignRow, name: 'Sponsored boards', hires: 1 }
+  const expected = [{ ...mergedSource, board: 'Indeed' }, mergedSource]
+  for (const onMerge of ['own', 'first-touch']) {
+    await cmd('source-settings', { onMerge })
+    assert.deepEqual((await send('/api/lodge/reports/sources', undefined, owner)).value.byCampaign, expected)
+    const scoped = (await send('/api/lodge/reports/sources', undefined, outsider)).value
+    assert.equal(scoped.hires.length, 1)
+    assert.equal(scoped.hires[0].campaign, undefined, 'the hire does not reveal a campaign from an inaccessible job')
+    assert.deepEqual(scoped.byCampaign, [])
+  }
 })
 
 test('DATA-001 typed hiring fields, scoped discovery, imports and reviewed configuration', async t => {

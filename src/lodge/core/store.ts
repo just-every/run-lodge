@@ -43,6 +43,10 @@ export async function readBlob(db: D1Database, id: string): Promise<{ base64: st
   return row ? JSON.parse(row.value) : null
 }
 
+export class RecordConflict extends Fault {
+  constructor() { super(409, 'These records or your access changed since you opened them; reload and try again') }
+}
+
 /**
  * Commit a command's changes in one D1 batch. Each record the command read is
  * fenced at the revision it saw, and a signed-in actor's session is checked at
@@ -77,7 +81,7 @@ export async function save(db: D1Database, state: State, actor: Actor | null, ex
   try {
     await db.batch(statements)
   } catch (error) {
-    if (String(error).includes('CHECK constraint')) throw new Fault(409, 'These records or your access changed since you opened them; reload and try again')
+    if (String(error).includes('CHECK constraint')) throw new RecordConflict()
     throw error
   }
 }

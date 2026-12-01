@@ -26,7 +26,10 @@ export function sourceOf(s: State, value: string | undefined) {
 
 /** An intake door Lodge runs keeps its own entry on the list, created the first time it is used. */
 export function ensureSource(s: State, name: string, type: typeof SOURCE_TYPES[number]) {
-  if (!sourceOf(s, name)) s.put('source', uid(), { name, type, aliases: [], automatic: true, createdAt: now() })
+  if (sourceOf(s, name)) return
+  // Another intake or a manual source edit may claim the same name before save.
+  s.scan('source')
+  s.put('source', uid(), { name, type, aliases: [], automatic: true, createdAt: now() })
 }
 
 /** Admins add, rename, retype, map aliases onto, or retire a source; names and aliases stay unique. */
@@ -35,6 +38,7 @@ export function source(s: State, a: Actor, b: Data) {
   const current = b.id ? s.get('source', b.id, 'Source') : null
   const name = text(b.name, 'Source name', 120), type = oneOf(b.type, SOURCE_TYPES, 'Source type')
   const aliases = [...new Set(list(b.aliases ?? [], 'Mapped source texts', 50, x => text(x, 'Mapped source text', 200)))]
+  s.scan('source')
   for (const label of [name, ...aliases]) {
     const taken = sourceOf(s, label)
     requireThat(!taken || taken.id === current?.id, `"${label}" already names the source ${taken?.name}`, 409)

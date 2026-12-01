@@ -57,6 +57,16 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   const listingJob = await src.command('job-post', { vacancy: vacancy.id, title: 'Synthetic archive listing', description: 'Synthetic approved operations.', locations: [listingOffice.id], destinations: ['careers'] })
   const listingPost = listingJob.posts.at(-1)
   await src.command('post-status', { vacancy: vacancy.id, post: listingPost.id, status: 'live' })
+  const trackedLink = await src.command('post-application-link', { vacancy: vacancy.id, post: listingPost.id, board: 'Indeed', campaign: 'Archive hiring' })
+  const trackedPage = await src.send(trackedLink.path)
+  assert.equal(trackedPage.status, 200)
+  const trackedForm = new FormData()
+  for (const [key, value] of Object.entries({
+   name: 'Tracked archive applicant', email: 'tracked@example.test', consent: 'yes', noticeVersion: '1',
+   submissionKey: trackedPage.text.match(/name="submissionKey" value="([^"]+)"/)[1],
+  })) trackedForm.set(key, value)
+  const trackedReceipt = (await src.send(trackedLink.path, trackedForm)).text.match(/LDG-[0-9A-F]{8}/)[0]
+  const trackedApp = (await src.state()).applications.find(app => app.applicationLink === trackedLink.id)
   const listingSettings = (await src.state()).vacancies.find(v => v.id === vacancy.id).jobPostingSettings[0]
   const listingReview = await src.command('review-job-posting', { vacancy: vacancy.id, post: listingPost.id, source: listingSettings.source, reviewed: true, metadata: { employerName: BUSINESS.name, employerUrl: 'https://employer.example.test/', datePosted: '2026-01-01', validThrough: '2099-12-31', employmentType: 'full-time', addresses: [{ officeId: listingOffice.id, streetAddress: '100 Synthetic Street', addressLocality: 'New York', addressRegion: 'NY', postalCode: '10001', addressCountry: 'US' }] } })
   assert.equal(structuredListings((await src.send('/jobs/' + listingPost.slug)).text).length, 1)
@@ -117,6 +127,12 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   }
   const removeAgency = (items, kind, id) => items.splice(items.findIndex(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === kind && i.row.id === id), 1)
   const mutations = [
+   ['mismatched tracked link path', (_d, _b, items) => {
+    const row = agencyRow(items, 'vacancy', vacancy.id), value = JSON.parse(row.value)
+    value.posts.find(post => post.id === listingPost.id).applicationLinks[0].path = '/jobs/wrong-post'
+    row.value = JSON.stringify(value)
+   }],
+   ['detached tracked application', (_d, _b, items) => changeAgency(items, 'application', trackedApp.id, { applicationLink: 'missing-link' })],
    ['missing listing post', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { post: 'missing-post' })],
    ['missing listing reviewer', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { reviewedBy: 'missing-reviewer' })],
    ['active restored listing review', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { enabled: true })],
@@ -221,6 +237,13 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   const restoredListingPage = await dst.send('/jobs/' + listingPost.slug)
   assert.equal(restoredListingPage.status, 200)
   assert.deepEqual(structuredListings(restoredListingPage.text), [])
+  const restoredState = await dst.state(owner)
+  assert.deepEqual(restoredState.vacancies.find(v => v.id === vacancy.id).posts.find(p => p.id === listingPost.id).applicationLinks, [trackedLink])
+  const restoredTracked = restoredState.applications.filter(app => app.applicationLink === trackedLink.id)
+  assert.deepEqual(restoredTracked.map(app => [app.id, app.source, app.post, app.campaign]), [[trackedApp.id, trackedApp.source, trackedApp.post, trackedApp.campaign]])
+  const trackedReplay = await dst.send(trackedLink.path, trackedForm)
+  assert.equal(trackedReplay.status, 200)
+  assert.equal(trackedReplay.text.match(/LDG-[0-9A-F]{8}/)[0], trackedReceipt)
   assert.equal((await dst.db.prepare('SELECT COUNT(*) AS n FROM l_app_credentials').first()).n, 0)
   assert.equal((await dst.send('/api/integrations/v1/applications', undefined, '', { authorization: 'Bearer ' + appToken })).status, 401)
   assert.deepEqual((await dst.send('/api/lodge/integrations', undefined, owner)).value.credentials, [])

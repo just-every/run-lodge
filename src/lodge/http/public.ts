@@ -14,7 +14,7 @@ import { themeFrame } from '../../base/theme-frame'
 import branding from '../../branding.json'
 import { pay as payRange, vacancyFacts } from '../core/labels'
 import { businessZone, isZone, times } from '../core/time'
-import { load, save } from '../core/store'
+import { load, RecordConflict, save } from '../core/store'
 import type { State } from '../core/state'
 import { Fault, bytesToBase64, requireThat, type Data } from '../core/types'
 import { MAX_DOCUMENT_BYTES } from '../records/documents'
@@ -32,6 +32,7 @@ import type { Listing } from '../records/posts'
 // link where a candidate picks interview times. No sign-in is involved.
 
 type C = Context<{ Bindings: Bindings }>
+type EmbedApplication = { ancestors: string[]; action: string; hidden: Record<string, string> }
 export const publicPages = new Hono<{ Bindings: Bindings }>()
 publicPages.onError(async error => error instanceof Fault ? page('Not accepted', `<h1>That did not go through</h1><p role="alert">${esc(error.message)}</p>`, error.status) : page('Error', '<h1>Something went wrong</h1><p>Nothing was saved. Please try again.</p>', 500))
 export async function careersDocument(c: C, next: () => Promise<void>) {
@@ -216,14 +217,31 @@ publicPages.post('/jobs/:slug', c => apply(c, APPLICATION_PAGE))
  * its own door, action and frame), and answer with the receipt or the form again
  * with the refusal.
  */
-export async function apply(c: C, door: Door, embed?: { ancestors: string[]; action: string; hidden: Record<string, string> }) {
+export async function apply(c: C, door: Door, embed?: EmbedApplication) {
   await sameOrigin(c)
   if (Number(c.req.header('content-length') ?? 0) > MAX_DOCUMENT_BYTES * 1.5) return page('Too large', '<h1>That upload is too large</h1><p>Files may be at most 1 MB. Go back and choose a smaller file.</p>', 413, embed)
   // The attempt counts before the form is read, and is kept even when the application is refused.
-  const counted = await load(c.env.DB)
-  const within = await countAttempt(counted, runtimeBindings(c.env).SESSION_SECRET, c.req.header('cf-connecting-ip') ?? '', new Date(), 'application-attempts', APPLICATIONS_PER_HOUR)
-  await save(c.env.DB, counted, null)
+  const within = await retryApplicationWrite(async () => {
+    const counted = await load(c.env.DB)
+    const within = await countAttempt(counted, runtimeBindings(c.env).SESSION_SECRET, c.req.header('cf-connecting-ip') ?? '', new Date(), 'application-attempts', APPLICATIONS_PER_HOUR)
+    await save(c.env.DB, counted, null)
+    return within
+  })
   if (!within) return page('Too many applications', '<h1>Too many applications from this connection</h1><p>Please try again in an hour.</p>', 429, embed)
+  let parsed: Promise<FormData> | undefined
+  return retryApplicationWrite(() => submitForm(c, door, embed, () => parsed ??= formBody(c)))
+}
+
+/** After a competing write, reload the post and let intake check for its saved receipt. */
+async function retryApplicationWrite<T>(work: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try { return await work() } catch (error) {
+      if (!(error instanceof RecordConflict) || attempt === 3) throw error
+    }
+  }
+}
+
+async function submitForm(c: C, door: Door, embed: EmbedApplication | undefined, readBody: () => Promise<FormData>) {
   const s = await load(c.env.DB)
   // ATTR-012: the slug names the job's own page or one of its live posts on this destination.
   const l = listingBySlug(s, embed ? 'embed' : 'careers', c.req.param('slug') ?? '')
@@ -233,7 +251,7 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
   if (via !== undefined && !link) return notFound()
   const action = embed?.action ?? link?.path
   const v = s.get('vacancy', l.v.id)
-  const data = await formBody(c)
+  const data = await readBody()
   const values: Data = Object.fromEntries([...data.entries()].filter(([, x]) => typeof x === 'string'))
   const upload = async (file: FormDataEntryValue | null) => file && typeof file !== 'string' && file.size > 0 ? { name: file.name, mediaType: file.type, base64: bytesToBase64(new Uint8Array(await file.arrayBuffer())) } : null
   const questions = jobForm(s, v, l.post), given: Data = {}
@@ -252,7 +270,7 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
     await save(c.env.DB, s, null)
     return receiptPage(receipt, accommodationContact, businessZone(s.find('business', 'main')), copy, embed, code)
   } catch (error) {
-    if (!(error instanceof Fault)) throw error
+    if (!(error instanceof Fault) || error instanceof RecordConflict) throw error
     const shown: Data = { ...shownJob(s, l), customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }
     return page(shown.title, form(shown, s.get('business', 'main'), error.message, values, questions, action, embed?.hidden, cpraFor(s, l)), error.status, embed, shown.language ?? 'en')
   }

@@ -1,6 +1,7 @@
 import type { State } from '../core/state'
 import { has, isAdmin } from '../core/access'
 import type { Actor, Data } from '../core/types'
+import { transferredFrom } from '../records/candidates'
 import { mergeRule, sourceOf } from '../records/sources'
 import type { WorkspaceRecords } from './workspace'
 
@@ -21,16 +22,20 @@ export function sourcesReport(s: State, a: Actor, w: WorkspaceRecords) {
     return entry ? { source: entry.id, name: entry.name, type: entry.type } : { source: null, name: app.source || 'Not recorded', type: null }
   }
   const campaignOf = (app: Data): string | undefined => app.applicationLink ? app.campaign?.utm_campaign : undefined
+  const managedIds = new Set(apps.map(app => app.id))
   const firstTouch = (app: Data) => s.all('application').filter(x => x.candidate === app.candidate && x.status !== 'spam').sort((x, y) => x.submittedAt.localeCompare(y.submittedAt))[0] ?? app
+  const campaignOrigin = (app: Data) => [app, ...transferredFrom(s, app)]
+    .find(origin => managedIds.has(origin.id) && campaignOf(origin))
   const hires = apps.filter(x => x.status === 'hired').map(app => {
     const from = rule === 'first-touch' ? firstTouch(app) : app
-    return { application: app.id, candidateName: app.candidateName, vacancy: app.vacancy, attributedTo: from.id, ...label(from), campaign: campaignOf(from), credit: from.credit ? { kind: from.credit.kind, who: from.credit.who } : null }
+    const origin = managedIds.has(from.id) ? campaignOrigin(from) : undefined
+    return { application: app.id, candidateName: app.candidateName, vacancy: app.vacancy, attributedTo: from.id, ...label(from), ...(origin ? { board: origin.source as string, campaign: campaignOf(origin) } : {}), credit: from.credit ? { kind: from.credit.kind, who: from.credit.who } : null }
   })
   const byCampaign = new Map<string, Data>()
-  const countCampaign = ({ source, name, type }: ReturnType<typeof label>, campaign: string | undefined, count: 'applications' | 'hires') => {
-    if (!campaign) return
-    const key = JSON.stringify([source, name, campaign])
-    const row = byCampaign.get(key) ?? { source, name, type, campaign, applications: 0, hires: 0 }
+  const countCampaign = ({ source, name, type }: ReturnType<typeof label>, board: string | undefined, campaign: string | undefined, count: 'applications' | 'hires') => {
+    if (!board || !campaign) return
+    const key = JSON.stringify([board, campaign])
+    const row = byCampaign.get(key) ?? { source, name, type, board, campaign, applications: 0, hires: 0 }
     row[count]++
     byCampaign.set(key, row)
   }
@@ -38,12 +43,12 @@ export function sourcesReport(s: State, a: Actor, w: WorkspaceRecords) {
   for (const app of apps) {
     const l = label(app), k = l.source ?? 'text:' + l.name
     bySource.set(k, { ...l, applications: (bySource.get(k)?.applications ?? 0) + 1, hires: 0 })
-    countCampaign(l, campaignOf(app), 'applications')
+    countCampaign(l, app.source, campaignOf(app), 'applications')
   }
   for (const h of hires) {
     const k = h.source ?? 'text:' + h.name
     bySource.set(k, { ...(bySource.get(k) ?? { source: h.source, name: h.name, type: h.type, applications: 0 }), hires: (bySource.get(k)?.hires ?? 0) + 1 })
-    countCampaign(h, h.campaign, 'hires')
+    countCampaign(h, h.board, h.campaign, 'hires')
   }
   const byCredit = new Map<string, Data>()
   for (const h of hires.filter(x => x.credit)) {
@@ -66,7 +71,7 @@ export function sourcesReport(s: State, a: Actor, w: WorkspaceRecords) {
     rule,
     byPost: [...byPost.values()].map((r): Data => ({ ...r, conversion: r.applications ? Math.round(r.advanced / r.applications * 100) : 0, sources: Object.entries(r.sources).map(([name, applications]) => ({ name, applications })).sort((x, y) => (y.applications as number) - (x.applications as number) || x.name.localeCompare(y.name)) })).sort((x, y) => x.title.localeCompare(y.title)),
     bySource: [...bySource.values()].sort((x, y) => y.hires - x.hires || y.applications - x.applications || x.name.localeCompare(y.name)),
-    byCampaign: [...byCampaign.values()].sort((x, y) => x.name.localeCompare(y.name) || x.campaign.localeCompare(y.campaign)),
+    byCampaign: [...byCampaign.values()].sort((x, y) => x.board.localeCompare(y.board) || x.campaign.localeCompare(y.campaign)),
     byCredit: [...byCredit.values()].sort((x, y) => y.hires - x.hires || x.kind.localeCompare(y.kind) || x.who.localeCompare(y.who)),
     hires,
   }

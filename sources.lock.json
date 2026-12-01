@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6246a0497bbd0c3ce354371b89f5bdae7e812611d6389554e75b1e81b60d8a93",
+      "sha256": "7aad911c4519a0bc54d668e47ffbd3ebebaeb0438891f124818151488280aba7",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d10bdcb7288355b2a96ffd473725d50ba34ebe39eaafab998b23c69ab040e57b",
+      "sha256": "db483f62dd9fa880938276aa5814cecc7d43ef5b17e33f67d8b163e6482c02e1",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e16d77d6982e86e75f3c576ce6d3a36eafbb4208d1a3049130f0ee1f4df81bf6",
+      "sha256": "f0f1bc2e2ee16db6fc22f00e35a0f7886aed9d33a97277e901ae24008896b6a0",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "7f8871f34f18f854b753bae3286c64b48f4279d9a5f0fefe4fb1512e22540a44",
+      "sha256": "23ff903effcf61addf0902257ec2bab6e7a0fd77d34c2088fb7322128a0ce5cc",
       "executable": false
     },
     "scripts/installer/referral-policy.mjs": {
@@ -1427,7 +1427,7 @@
       "executable": false
     },
     "src/lodge/core/store.ts": {
-      "sha256": "a9bb011ceaa43a14382a2922100da87be8415cbc5c6b2fff433ac587884dd86b",
+      "sha256": "cdd38b600bffff1f3c6d9917b952fcd82392248b516e63381f9b91d92a6012e1",
       "executable": false
     },
     "src/lodge/core/time.ts": {
@@ -1615,7 +1615,7 @@
       "executable": false
     },
     "src/lodge/http/public.ts": {
-      "sha256": "2741a9e10e012929138564e470bd35d7ad71da17f41d33d03a6e00de304c3791",
+      "sha256": "cc8c448e082c3ff39fdeec8918f433649b9735450dfb39ada5f37a2513f44093",
       "executable": false
     },
     "src/lodge/http/sign-pages.ts": {
@@ -1879,7 +1879,7 @@
       "executable": false
     },
     "src/lodge/records/sources.ts": {
-      "sha256": "08e6ae2052ad3285787832a28fb2773e3ef0d12dbdf2ac2b72e4a64be74e44d5",
+      "sha256": "3f77ff407821103a3d0a1e2970c0d6c29dbbc330efd136da959b87ad00fff6d3",
       "executable": false
     },
     "src/lodge/records/tasks.ts": {
@@ -2075,7 +2075,7 @@
       "executable": false
     },
     "src/lodge/views/sources-report.ts": {
-      "sha256": "be8ab380dcf5b151bd0e00271d4e1887987ebc7dcf79cf2779a24a13ee6a53dc",
+      "sha256": "c0ac6af8a0a7587606e950b7656ea7bbbd6a55d32351c63ca011aae859c5cc61",
       "executable": false
     },
     "src/lodge/views/workspace.ts": {
@@ -4711,7 +4711,7 @@
       "executable": false
     },
     "src/ui/sources.tsx": {
-      "sha256": "78878025e55a22bbc1f333f6ed338882dd6d62c1c9ded77101b6a99311a06460",
+      "sha256": "f1272be1cd73f46f30c4529ec3b7dd852a26f10019a8df4ecaeaf25b4b09a129",
       "executable": false
     },
     "src/ui/sourcing-proposals.tsx": {
@@ -4943,7 +4943,7 @@
       "executable": false
     },
     "tests/clause-browser.mjs": {
-      "sha256": "d16070cb1f01cd7516e2c60ce79f8801e9591d09d38ea8df245f45a8c8056dec",
+      "sha256": "057c93cbd94bc58c455f96ecf7912153eea2481993e6f94c03ebf4816d9d7df9",
       "executable": false
     },
     "tests/cohort-report-browser.mjs": {
@@ -5091,7 +5091,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "0e80bd3983db67237b119b87f2538e4191f761e3ee4a852091562ab937b5c6ab",
+      "sha256": "d6efd3ad682ce436937de287b58005369fc1bf9f6217774fd7ecee58cb9efc90",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {
@@ -5223,11 +5223,11 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "a13a68b803fc890c821d8b41b8e277378980edb0f150a31cf06aac5a9349b2ac",
+      "sha256": "0944a8a1e59b4c2e90276d34ae098fb1a994315c09994210a1d44de9cf7c7876",
       "executable": false
     },
     "tests/posts-page.mjs": {
-      "sha256": "d09ef66b0304c051e67b0bd27cc7dc69433903e637f6257079e0489184079dbe",
+      "sha256": "a08d9bbad7a04aa5a64289526dda6dd96a438b3ac34976bf2b7237ee6816c78a",
       "executable": false
     },
     "tests/README.md": {

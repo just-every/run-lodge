@@ -7,6 +7,7 @@ import { validateCandidateLineage } from './candidate-lineage.mjs';
 import { validateAgencyRecords } from './agency-policy.mjs';
 
 const refuse = condition => { if (!condition) throw new PortabilityError('lodge_staged_validation', 409); };
+const jobBoards = ['Indeed', 'LinkedIn Jobs', 'ZipRecruiter'];
 
 /** Validate the staged copy before Base publishes any installation records. */
 export async function validateStaged({ read }) {
@@ -52,6 +53,23 @@ export async function validateStaged({ read }) {
 
  for (const row of rows) {
   const value = get(row.kind, row.id);
+  if (row.kind === 'vacancy') {
+   const linkIds = new Set();
+   for (const post of value.posts ?? []) {
+    if (post.applicationLinks === undefined) continue;
+    refuse(typeof post.slug === 'string' && /^[a-z0-9-]+$/.test(post.slug) && Array.isArray(post.applicationLinks));
+    const campaigns = new Set();
+    for (const link of post.applicationLinks) {
+     refuse(link && typeof link.id === 'string' && /^[a-f0-9-]{36}$/.test(link.id) && !linkIds.has(link.id));
+     refuse(jobBoards.includes(link.board) && typeof link.campaign === 'string' && link.campaign.length > 0 && link.campaign.length <= 120 && link.campaign === link.campaign.trim());
+     refuse(link.path === `/jobs/${post.slug}?via=${link.id}`);
+     const key = JSON.stringify([link.board, link.campaign]);
+     refuse(!campaigns.has(key));
+     campaigns.add(key);
+     linkIds.add(link.id);
+    }
+   }
+  }
   if (row.kind === 'job-posting-review') {
    const job = reference('vacancy', value.vacancy);
    refuse(row.id === value.vacancy + ':' + value.post && job.posts?.some(post => post.id === value.post));
@@ -61,7 +79,16 @@ export async function validateStaged({ read }) {
   if (row.kind === 'weekly-report') refuse(value.enabled === false && value.status === 'withheld');
   if (row.kind === 'weekly-report-attempt') reference('weekly-report', value.schedule);
   if (row.kind === 'analysis-schedule') reference('analysis-chart', value.chart);
-  if (row.kind === 'application') { reference('candidate', value.candidate); reference('vacancy', value.vacancy); }
+  if (row.kind === 'application') {
+   reference('candidate', value.candidate);
+   const job = reference('vacancy', value.vacancy);
+   if (value.applicationLink !== undefined) {
+    const post = job.posts?.find(post => post.id === value.post);
+    const link = post?.applicationLinks?.find(link => link.id === value.applicationLink);
+    refuse(link && value.source === link.board && value.campaign?.utm_campaign === link.campaign
+      && value.campaign?.utm_source === link.board.toLowerCase().replaceAll(' ', '-'));
+   }
+  }
   if (['interview-day', 'crm-reply', 'crm-enrollment', 'hiring-reminder', 'interview', 'scorecard', 'interview-note', 'stage-event', 'application-email', 'application-submission', 'message', 'offer', 'receipt', 'monitoring'].includes(row.kind)) reference('application', value.application);
   if (row.kind === 'coordination-case') {
    const app = reference('application', value.application), interview = reference('interview', value.interview);

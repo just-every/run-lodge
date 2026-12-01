@@ -33,7 +33,7 @@ export function SourceSettings({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {
     {report && <><h3>Source of hire</h3>
       <Table heads={['Source', 'Type', 'Applications', 'Hires']} empty="No applications yet.">{report.bySource.map((r: D) => <tr key={r.source ?? r.name}><td>{r.name}{!r.source && <small> · not on the list</small>}</td><td>{r.type ? TYPE[r.type] : ''}</td><td>{r.applications}</td><td>{r.hires}</td></tr>)}</Table>
       {report.byCampaign?.length > 0 && <><h3>Tracked job-board campaigns</h3>
-      <Table heads={['Source', 'Campaign', 'Applications', 'Hires']}>{report.byCampaign.map((r: D) => <tr key={JSON.stringify([r.source, r.name, r.campaign])}><td>{r.name}</td><td>{r.campaign}</td><td>{r.applications}</td><td>{r.hires}</td></tr>)}</Table></>}
+      <Table heads={['Job board', 'Campaign', 'Applications', 'Hires']}>{report.byCampaign.map((r: D) => <tr key={JSON.stringify([r.board, r.campaign])}><td>{r.board}</td><td>{r.campaign}</td><td>{r.applications}</td><td>{r.hires}</td></tr>)}</Table></>}
       {report.byPost?.length > 0 && <><h3>By job post</h3>
       <Table heads={['Post', 'Applications', 'Reached a later stage', 'Hires', 'Sources']}>{report.byPost.map((r: D) => <tr key={r.post}><td>{r.title}</td><td>{r.applications}</td><td>{r.advanced} ({r.conversion}%)</td><td>{r.hires}</td><td>{r.sources.map((x: D) => `${x.name} ${x.applications}`).join(', ')}</td></tr>)}</Table></>}
       <h3>Hires by credit</h3>

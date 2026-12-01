@@ -44,7 +44,7 @@ try {
       if (clause === 'ATTR-002') {
         const offices = [await run('office', { name: 'Denver, CO' }), await run('office', { name: 'Aurora, CO' })]
         await (await import('./posts-page.mjs')).postsPage(browser, { ...options, offices })
-        console.log(clause + ': tracked application links copied and opened at 1440 and 390')
+        console.log(clause + ': tracked application links copied and applications submitted at 1440 and 390')
         continue
       }
       const [file, fn] = ({ 'CAL-004': ['candidate-itinerary-browser', 'candidateItineraryPage'], 'ASSESS-001': ['take-home-browser', 'takeHomePage'], 'COORD-001': ['coordination-case-browser', 'coordinationCasePage'], 'COORD-004': ['sourcing-proposal-browser', 'sourcingProposalPage'], 'CAL-002': ['interview-day-browser', 'interviewDayPage'], 'AUTO-001': ['workflow-chain-browser', 'workflowChainPage'], 'COORD-002': ['delay-analysis-browser', 'delayAnalysisPage'], 'INT-001': ['integrations-browser', 'integrationsPage'], 'REPORT-001': ['cohort-report-browser', 'cohortReportPage'], 'REPORT-005': ['analysis-workspace', 'analysisWorkspace'], 'CRM-004': ['crm-browser', 'crmWorkspace'], 'AUTO-002': ['reminders-browser', 'reminderWorkspace'], 'REPORT-004': ['surveys-driver', 'surveysWorkspacePage'], 'ATTR-001': ['careers-driver', 'careersPage'], 'ATTR-007': ['languages-driver', 'languagesPage'], 'ATTR-014': ['careers-draft-page', 'careersDraftPage'], 'CRM-003': ['referrals-driver', 'referralsPage'], 'INT-002': ['connectors-driver', 'connectorsPage'], 'CRM-001': ['talent-page', 'talentPage'], 'CAND-001': ['candidate-driver', 'candidatePage'], 'CAND-002': ['candidate-driver', 'candidateAccountPage'], 'CAND-003': ['candidate-driver', 'candidateBookingPage'] })[clause] ?? []

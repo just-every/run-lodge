@@ -62,6 +62,11 @@ export async function postsPage(browser, { root, origin, run, offices, evidence 
       await page.goto(shareUrl)
       await page.getByRole('heading', { name: title }).waitFor()
       assert.equal(await page.locator('form').getAttribute('action'), shareUrl.slice(origin.length))
+      await page.getByLabel('Full name').fill(`Tracked applicant ${width}`)
+      await page.getByLabel('Email', { exact: true }).fill(`tracked-${width}@example.test`)
+      await page.getByLabel('I have read privacy notice version', { exact: false }).check()
+      await page.getByRole('button', { name: 'Submit application' }).click()
+      await page.getByText(/LDG-[0-9A-F]{8}/).waitFor()
     } finally { await visitor.close() }
   }
   return job
