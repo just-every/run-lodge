@@ -26,7 +26,7 @@ export function kitView(s: State, a: Actor, w: Workspace, id: string, withReview
     feedback: app.scorecardSummary.released ? app.scorecardSummary : null,
     scorecard: w.scorecards.find(c => c.interview === iv.id && c.author === me && !c.supersededBy) ?? null,
     ...(withReview ? {
-      notes: w.notes.filter(n => n.interview === iv.id),
+      notes: w.notes.filter(n => n.interview === iv.id).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id)),
       canWriteNotes: !a.agent && !app.imported,
       transcriptReview: reviewView(s, a, app.id, iv.id),
     } : {}),
