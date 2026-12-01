@@ -28,7 +28,7 @@ import type { Bindings } from '../../auth.server'
 import { runtimeBindings } from '../../auth.server'
 import { actorFor, load, readBlob, save, signedIn } from '../core/store'
 import { isAgency, can, canSeeApplication, isAdmin, managesVacancy, onPanel, requireApplication, requireDocument } from '../core/access'
-import { Fault, requireThat, type Actor, type Data } from '../core/types'
+import { base64ToBytes, Fault, requireThat, sha256, type Actor, type Data } from '../core/types'
 import type { State } from '../core/state'
 import { run } from '../commands'
 import { nativeRefusalCode } from '../core/refusals'
@@ -39,6 +39,7 @@ import { candidateActivity, candidateExport, vacancyHistory } from '../views/exp
 import { calendarFile } from '../records/interviews'
 import { emlFile } from '../records/messages'
 import { handoff, packet } from '../views/offer-exports'
+import { handoffReview } from '../views/handoff-review'
 import { approvedNow } from '../records/approvals'
 import { kitView } from '../views/kits'
 import { board } from '../views/board'
@@ -168,6 +169,10 @@ api.get('/api/lodge/handoff-preflight/:id', async c => {
   const { state, actor } = await context(c)
   return c.json(await handoffEvidence(state, actor, c.req.param('id')))
 })
+api.get('/api/lodge/handoff-review/:id', async c => {
+  const { state, actor } = await context(c)
+  return c.json(await handoffReview(state, actor, c.req.param('id')))
+})
 api.get('/api/lodge/candidate-updates', async c => {
   const { state, actor } = await context(c)
   return c.json(candidateUpdatesView(state, actor))
@@ -208,7 +213,16 @@ api.post('/api/lodge/command/:op', async c => {
   if (['careers-domain-verify', 'careers-domain-connect', 'careers-domain-disconnect'].includes(op)) return c.json(await careersDomainOperation(runtimeBindings(c.env), actor, op.slice('careers-domain-'.length) as 'verify' | 'connect' | 'disconnect', input))
   try {
     const result = op === 'careers-domain-challenge' ? careersDomainChallenge(state, actor, input, runtimeBindings(c.env)) : await run(state, actor, op, input)
-    await save(c.env.DB, state, actor)
+    try { await save(c.env.DB, state, actor) }
+    catch (error) {
+      if (op !== 'handoff-authorize' || !(error instanceof Fault) || error.status !== 409) throw error
+      // Two authorizations of the same preview can race for the same packet id.
+      // Recheck live access and the exact preview before returning the committed packet.
+      const current = await context(c)
+      const { packet } = await handoffReview(current.state, current.actor, input.id)
+      if (!packet || packet.version !== input.version) throw error
+      return c.json(packet)
+    }
     return c.json(fieldResult(state, actor, blindResult(state, actor, result)))
   } catch (error) {
     // Admission and request parsing above keep their own errors. Only the two
@@ -498,6 +512,20 @@ api.get('/api/lodge/download/handoff/:id', async c => {
   const result = handoff(await workspace(state, actor), c.req.param('id'))
   state.audit(actor, 'handoff-exported', 'offer:' + c.req.param('id'))
   return recorded(c, state, actor, json(result, 'hr-handoff.json'))
+})
+
+api.get('/api/lodge/download/hr-packet/:id/:version', async c => {
+  const { state, actor } = await context(c)
+  const review = await handoffReview(state, actor, c.req.param('id'))
+  const packet = review.packet
+  requireThat(packet && packet.version === c.req.param('version'), 'Review and authorize the current HR packet before downloading', 409)
+  const artifacts = await Promise.all(review.signature.artifacts.map(async artifact => {
+    const blob = await readBlob(c.env.DB, artifact.document)
+    requireThat(blob && await sha256(base64ToBytes(blob.base64)) === artifact.sha256, 'Signed document changed; review the HR packet again', 409)
+    return { ...artifact, base64: blob.base64 }
+  }))
+  state.audit(actor, 'handoff-packet-downloaded', 'offer:' + review.offer, { application: review.application, version: packet.version })
+  return recorded(c, state, actor, json({ ...packet, signature: { ...packet.signature, artifacts } }, 'ready-for-hr-' + packet.version.slice(0, 12) + '.json'))
 })
 
 api.get('/api/lodge/download/take-home/:id', async c => {

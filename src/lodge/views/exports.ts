@@ -34,6 +34,7 @@ export function vacancyHistory(w: Workspace, id: string) {
     references: { questionnaires: forApp(w.references.questionnaires), records: forApp(w.references.records) },
     interviewDays: forApp(w.scheduling.drafts), coordinationCases: forApp(w.coordination.cases),
     handoffExceptions: forApp(w.handoffExceptions.cases),
+    handoffPackets: forApp(w.handoffReviews.packets),
     takeHomes: { assignments: forApp(w.takeHomes.assignments), submissions: forApp(w.takeHomes.submissions), grades: forApp(w.takeHomes.grades) },
     interviews: forApp(w.interviews), scorecards: forApp(w.scorecards), debriefs: forApp(w.debriefs), applicationEmails: forApp(w.applicationEmails), messages: forApp(w.messages), offers: forApp(w.offers),
     teamNotes: w.teamNotes.filter(n => appIds.has(n.application) || (candidateIds.has(n.candidate) && !n.application)),
@@ -72,14 +73,14 @@ export async function candidateExport(db: D1Database, s: State, a: Actor, id: st
     requireThat(blob, 'The file bytes are missing', 409)
     documents.push({ ...d, base64: blob.base64 })
   }
-  const agencySubmissions = []
-  for (const sub of candidateRecords(s, id)['agency-submission'].filter(sub => staffSeesSubmission(s, a, sub))) {
+  const records = candidateRecords(s, id), agencySubmissions = []
+  for (const sub of records['agency-submission'].filter(sub => staffSeesSubmission(s, a, sub))) {
     const files = []
     for (const file of sub.files) { const blob = await readBlob(db, file.id); requireThat(blob, 'The agency original bytes are missing', 409); files.push({ ...file, base64: blob.base64 }) }
     agencySubmissions.push({ ...sub, files })
   }
   const referrals = []
-  for (const row of candidateRecords(s, id).referral.filter(r => staffSeesReferral(s, a, r))) {
+  for (const row of records.referral.filter(r => staffSeesReferral(s, a, r))) {
     const files = []
     for (const file of row.files) { const blob = await readBlob(db, file.id); requireThat(blob, 'The referral original bytes are missing', 409); files.push({ ...file, base64: blob.base64 }) }
     referrals.push({ ...row, files })
@@ -109,6 +110,8 @@ export async function candidateExport(db: D1Database, s: State, a: Actor, id: st
     application: applications, 'stage-event': applications.flatMap(app => app.history),
     'interview-day': byApp(view.scheduling.drafts), 'coordination-case': byApp(view.coordination.cases),
     'handoff-exception': byApp(view.handoffExceptions.cases),
+    'handoff-packet': byApp(view.handoffReviews.packets),
+    'handoff-mapping': byApp(records['handoff-mapping']).filter(row => view.handoffReviews.offers.includes(row.offer)),
     interview: byApp(view.interviews), scorecard: byApp(view.scorecards), debrief: byApp(view.debriefs), 'interview-note': byApp(view.notes),
     'team-note': view.teamNotes.filter(n => n.candidate === id), activity: view.activity.filter(e => e.candidate === id),
     'application-email': byApp(view.applicationEmails), message: messages, offer: offers, receipt: byApp(view.receipts), monitoring: byApp(view.restricted), 'fair-chance-record': byApp(view.fairChance?.records ?? []),

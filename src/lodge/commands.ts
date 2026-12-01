@@ -1,6 +1,7 @@
 import { reviewJobPosting } from './careers/job-posting'
 import { reviewItinerary } from './candidate/itinerary'
 import { configureHandoff, updateHandoff } from './agents/handoff-exceptions'
+import { authorizeHandoff, saveHandoffMappings } from './views/handoff-review'
 import { configureCandidateUpdates } from './agents/candidate-updates'
 import { sourcingBrief } from './agents/sourcing'
 import { discoverCoordinationCase, coordinationCaseAction } from './agents/coordination-cases'
@@ -88,6 +89,7 @@ export type Command = (s: State, a: Actor, b: Data) => Data | Promise<Data>
 export const commands: Record<string, Command> = {
   'review-job-posting': reviewJobPosting,
   'handoff-policy': configureHandoff, 'handoff-progress': updateHandoff,
+  'handoff-mappings': saveHandoffMappings, 'handoff-authorize': authorizeHandoff,
   'candidate-update-policy': configureCandidateUpdates,
   'sourcing-brief': sourcingBrief,
   'coordination-discover': discoverCoordinationCase, 'coordination-case': coordinationCaseAction,

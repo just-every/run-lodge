@@ -1,9 +1,10 @@
+import { Fragment, useState } from 'react'
 import { EsignPanel } from './esign'
 import { OfferDocument, OfferForm } from './offer-form'
 import type { PageProps } from './app'
-import { day, money } from './format'
+import { amount, day, money } from './format'
 import { person, sentence, tone } from './names'
-import { Field, fileFrom, Form, memberOptions, readFile, Status, type D } from './shared'
+import { call, Field, fileFrom, Form, memberOptions, readFile, Status, type D } from './shared'
 
 const purpose = (p: string) => sentence(p.replace(/-/g, ' '))
 
@@ -35,6 +36,64 @@ export function Messages({ app, w, mutate }: { app: D; w: D; mutate: PageProps['
   </section>
 }
 
+function HandoffReview({ offer, mutate }: { offer: D; mutate: PageProps['mutate'] }) {
+  const [review, setReview] = useState<D>(), [error, setError] = useState(''), [loading, setLoading] = useState(false)
+  async function load() {
+    setLoading(true)
+    setError('')
+    try { setReview(await call('handoff-review/' + offer.id)) }
+    catch (e) { setReview(undefined); setError((e as Error).message) }
+    finally { setLoading(false) }
+  }
+  const employee = review?.employee, terms = review?.offerTerms
+  const editable = review?.mappings.filter((field: D) => field.missing) ?? []
+  const fields = review ? [
+    ['Name', employee.name], ['Email', employee.email], ['Job title', employee.title],
+    ['Department', employee.department], ['Manager', employee.manager], ['Work location', employee.location],
+    ['Work mode', employee.workMode], ['Employment type', employee.employmentType],
+    ...(Object.hasOwn(employee, 'phone') ? [['Candidate phone', employee.phone]] : []),
+    ...(Object.hasOwn(employee, 'candidateLocation') ? [['Candidate location', employee.candidateLocation]] : []),
+    ['Pay', money(employee.pay)], ['Start date', employee.startDate], ['Opening ID', review.opening?.id ?? 'Unassigned'],
+  ] : []
+  return <section className="card" aria-label="Signed-offer handoff">
+    <h5>Signed-offer handoff {review?.packet && <Status tone="good">Ready for HR</Status>}</h5>
+    <button type="button" disabled={loading} onClick={load}>{review ? 'Refresh handoff preview' : 'Review HR handoff'}</button>
+    {error && <p role="alert">{error}</p>}
+    {review && <div key={review.version}>
+      <p className="hint">Download the authorized packet to use in your HR system. Employee creation and confirmation happen there.</p>
+      <h6>Employee fields</h6>
+      <dl className="terms">{fields.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value ? <code>{value}</code> : 'Missing'}</dd></Fragment>)}</dl>
+      <h6>Approved offer terms</h6>
+      <p className="pre">{terms.terms || 'No additional terms.'}</p>
+      {terms.bonus > 0 && <p>Bonus {amount(terms.bonus, employee.pay.currency)}</p>}
+      {terms.equity && <p className="pre">Equity {terms.equity}</p>}
+      {terms.contingencies && <p className="pre">Contingencies {terms.contingencies}</p>}
+      {terms.conditional && <p>Conditional offer</p>}
+      <h6>Signed documents</h6>
+      <p>{sentence(review.signature.label)}</p>
+      {review.signature.attestedBy && <p>Attested by {review.signature.attestedBy}{review.signature.differences && <span className="pre"> · Differences {review.signature.differences}</span>}</p>}
+      {review.signature.artifacts.length > 0 && <ul>{review.signature.artifacts.map((artifact: D) => <li key={artifact.document}>
+        <a href={`/api/lodge/download/document/${artifact.document}`}>{artifact.name}</a>
+        <small> · {artifact.intact ? <>SHA-256 <code>{artifact.sha256}</code></> : 'Document verification failed'}</small>
+      </li>)}</ul>}
+      {editable.length > 0 && <Form label="Save employee mappings" onSubmit={async mappings => {
+        await mutate('handoff-mappings', { id: offer.id, version: review.version, mappings })
+        await load()
+      }}>
+        {editable.map((field: D) => <Field key={field.key} label={field.label} name={field.key} defaultValue={field.value} required={false} />)}
+      </Form>}
+      {review.blockers.length > 0 ? <ul className="warn">{review.blockers.map((blocker: string) => <li key={blocker}>{blocker}</li>)}</ul>
+        : review.packet ? <p>Authorized by {review.packet.authorizedBy} · Version <code>{review.version.slice(0, 12)}</code> · <a href={`/api/lodge/download/hr-packet/${offer.id}/${review.version}`}>Download Ready for HR packet (JSON)</a></p>
+          : <Form label="Authorize Ready for HR packet" compact onSubmit={async x => {
+            await mutate('handoff-authorize', { id: offer.id, version: review.version, confirmContingencies: x.confirmContingencies })
+            await load()
+          }}>
+            {(terms.conditional || terms.contingencies) && <label className="check"><input type="checkbox" name="confirmContingencies" required /> I confirm the employer cleared the offer contingencies</label>}
+          </Form>}
+    </div>}
+  </section>
+}
+
 export function Offers({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate: PageProps['mutate'] }) {
   const list = w.offers.filter((o: D) => o.application === app.id)
   return <section className="card">
@@ -47,7 +106,8 @@ export function Offers({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate: Pag
       {o.terms && <p className="pre">{o.terms}</p>}
       <OfferDocument offer={o} app={app} v={v} w={w} mutate={mutate} />
       <EsignPanel offer={o} app={app} w={w} mutate={mutate} />
-      <p><a href={`/api/lodge/download/packet/${o.id}`}>Approval packet (JSON)</a>{o.status === 'accepted' && <> · <a href={`/api/lodge/download/handoff/${o.id}`}>HR handoff (JSON)</a></>}</p>
+      <p><a href={`/api/lodge/download/packet/${o.id}`}>Approval packet (JSON)</a>{o.status === 'accepted' && <> · <a href={`/api/lodge/download/handoff/${o.id}`}>Recorded acceptance (JSON)</a></>}</p>
+      {w.handoffReviews?.offers.includes(o.id) && <HandoffReview offer={o} mutate={mutate} />}
       {o.status === 'draft' && <>
         {!o.approvedNow && o.document && <Form label="Request document approval" compact onSubmit={() => mutate('request-offer-approval', { id: o.id })}><p>Routed to {person(w, o.rangeWarning ? o.document.exceptionApprover : o.document.normalApprover)}{o.rangeWarning ? ' for the compensation exception' : ''}.</p></Form>}
         {!o.approvedNow && !o.document && <Form label="Request offer approval" compact onSubmit={x => mutate('request-offer-approval', { id: o.id, approver: x.approver })}><Field label="Approver" name="approver" options={memberOptions(w.members, 'approver')} /></Form>}

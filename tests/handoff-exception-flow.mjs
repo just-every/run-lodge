@@ -4,14 +4,15 @@ import { pathToFileURL } from 'node:url'
 import { businessHarness } from './harness.mjs'
 
 export const handoffAddress = n => ['synthetic-lodge-handoff-' + n, 'example.test'].join('@')
-export async function handoffJob(run, ownerEmail, manager = ownerEmail, suffix = '', offerApprover = ownerEmail, approve = run) {
+export async function handoffJob(run, ownerEmail, manager = ownerEmail, suffix = '', offerApprover = ownerEmail, approve = run, contingencies) {
   let job = await run('vacancy', { title: 'Synthetic Lodge handoff' + suffix, location: 'Denver, CO', manager, headcount: 3, compensation: { currency: 'USD', min: 6000000, max: 8000000, period: 'year' } })
   await run('rubric', { id: job.id, criteria: [{ name: 'Planning', description: 'Describes a safe work plan' }] })
   await run('interview-plan', { id: job.id, plan: [{ name: 'Work review', stageName: 'Interview' }] })
   const approval = await run('request-vacancy-approval', { id: job.id, approver: ownerEmail })
   await run('decide-approval', { id: approval.id, version: approval.version, decision: 'approved', reason: 'Headcount reviewed' })
   job = await run('publish', { id: job.id })
-  const template = await run('offer-template', { name: 'Synthetic Lodge handoff terms' + suffix, reviewed: true, native: true, body: 'Dear {{candidateName}}, {{title}}. {{pay}}. {{startDate}}. {{terms}}', normalApprover: offerApprover, exceptionApprover: offerApprover })
+  const body = 'Dear {{candidateName}}, {{title}}. {{pay}}. {{startDate}}. {{terms}}'
+  const template = await run('offer-template', { name: 'Synthetic Lodge handoff terms' + suffix, reviewed: true, native: true, body: contingencies ? body + ' {{contingencies}}' : body, normalApprover: offerApprover, exceptionApprover: offerApprover, contingencies })
   const offers = [], people = []
   for (let index = 0; index < 3; index++) {
     const person = await run('candidate', { name: 'Synthetic Lodge hire ' + index + suffix, email: handoffAddress(index + suffix), source: 'Direct', consentBasis: 'manual', vacancy: job.id })
@@ -28,6 +29,19 @@ export async function handoffJob(run, ownerEmail, manager = ownerEmail, suffix =
 export const handoffProposal = (row, approver, owner = approver) => ({ workflow: 'handoff-exception', offer: row.offer, sources: row.sources,
   comparison: { termsVersion: row.termsVersion, signature: row.signature, issues: row.issues }, approver, owner, deadline: '2037-01-10T17:00:00.000Z', nextAction: 'Collect the missing administrative field using the existing candidate controls; inspect destination separately.' })
 const form = fields => { const f = new FormData(); for (const [key, value] of Object.entries(fields)) f.set(key, value); return f }
+
+export async function signHandoffOffer(h, offer, candidate) {
+  const { command, send } = h
+  await command('esign-disclosure', { reviewed: true })
+  assert.equal((await send('/api/lodge/esign/send', { offer: offer.id }, h.owner)).status, 200)
+  const mails = async () => (await h.db.prepare('SELECT message FROM rer_mail_development_outbox ORDER BY sequence').all()).results.map(r => JSON.parse(r.message)).filter(m => m.to.includes(candidate.email))
+  const path = (await mails()).find(m => m.text.includes('/sign/')).text.match(/\/sign\/[0-9a-f]{64}/)[0]
+  assert.equal((await send(path + '/code', form({}))).status, 200)
+  const code = (await mails()).at(-1).text.match(/code is (\d{6})/)[1]
+  const verified = await send(path + '/verify', form({ code })); assert.equal(verified.status, 303)
+  assert.equal((await send(path + '/agree', form({ version: '1', box: 'yes' }), verified.cookie)).status, 303)
+  assert.equal((await send(path + '/sign', form({ name: candidate.name, hash: offer.document.sha256 }), verified.cookie)).status, 303)
+}
 
 export async function checkHandoffExceptions() {
   let outbound = 0
@@ -60,15 +74,7 @@ export async function checkHandoffExceptions() {
     assert.equal((await evidence(f.offers[1])).signature.kind, 'unsigned')
     assert.ok((await evidence(f.offers[1])).issues.includes('Recorded acceptance is unsigned'))
     // Complete an actual native signature through its candidate HTTP doors, then compare saved bytes.
-    await run('esign-disclosure', { reviewed: true })
-    assert.equal((await send('/api/lodge/esign/send', { offer: f.offers[2].id }, h.owner)).status, 200)
-    const mails = async () => (await h.db.prepare('SELECT message FROM rer_mail_development_outbox ORDER BY sequence').all()).results.map(r => JSON.parse(r.message)).filter(m => m.to.includes(f.people[2].candidate.email))
-    const path = (await mails()).find(m => m.text.includes('/sign/')).text.match(/\/sign\/[0-9a-f]{64}/)[0]
-    assert.equal((await send(path + '/code', form({}))).status, 200)
-    const code = (await mails()).at(-1).text.match(/code is (\d{6})/)[1]
-    const verified = await send(path + '/verify', form({ code })); assert.equal(verified.status, 303)
-    assert.equal((await send(path + '/agree', form({ version: '1', box: 'yes' }), verified.cookie)).status, 303)
-    assert.equal((await send(path + '/sign', form({ name: f.people[2].candidate.name, hash: f.offers[2].document.sha256 }), verified.cookie)).status, 303)
+    await signHandoffOffer(h, f.offers[2], f.people[2].candidate)
     const native = await evidence(f.offers[2])
     assert.equal(native.signature.kind, 'native'); assert.equal(native.signature.artifacts.length, 2)
     assert.ok(native.signature.artifacts.every(a => a.intact))

@@ -187,7 +187,7 @@ export async function journey(browser, root, origin, width, evidence) {
     await manager.page.getByLabel('Outcome').selectOption('accepted')
     await manager.page.getByLabel('Note', { exact: true }).fill('Accepted by phone')
     await manager.page.getByRole('button', { name: 'Record outcome' }).click()
-    await manager.page.getByRole('link', { name: 'HR handoff (JSON)' }).waitFor()
+    await manager.page.getByRole('link', { name: 'Recorded acceptance (JSON)' }).waitFor()
     await shot(manager.page, evidence, 'offer-accepted', width)
 
     const state = await current(manager.context, origin)

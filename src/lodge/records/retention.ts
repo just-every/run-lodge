@@ -71,7 +71,7 @@ export function candidateRecords(s: State, candidateId: string) {
     'candidate-email-change': byApp('candidate-email-change'), 'prospect-capture': byApp('prospect-capture'),
     'reference-questionnaire': byApp('reference-questionnaire'), 'reference-record': byApp('reference-record'),
     'interview-day': byApp('interview-day'), 'coordination-case': byApp('coordination-case'),
-    'handoff-exception': byApp('handoff-exception'),
+    'handoff-exception': byApp('handoff-exception'), 'handoff-packet': byApp('handoff-packet'), 'handoff-mapping': byApp('handoff-mapping'),
     'background-authorization': byApp('background-authorization'),
     'take-home': byApp('take-home'), 'take-home-submission': byApp('take-home-submission'), 'take-home-grade': byApp('take-home-grade'),
     application: apps, 'stage-event': byApp('stage-event'), interview: byApp('interview'), scorecard: byApp('scorecard'),

@@ -1,6 +1,7 @@
 import { jobPostingSettings } from '../careers/job-posting'
 import { itinerarySettings } from '../candidate/itinerary'
 import { handoffView } from '../agents/handoff-exceptions'
+import { handoffReviewIndex } from './handoff-review'
 import { candidateUpdatesView, canSeeCandidateUpdate } from '../agents/candidate-updates'
 import { sourcingBriefs, staleSourcing } from '../agents/sourcing'
 import { assessmentView } from '../assessments/records'
@@ -256,6 +257,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     cutovers: a.owner && !a.agent ? s.all('cutover').sort((x, y) => y.at.localeCompare(x.at)) : [],
     applicationEmails: s.all('application-email').filter(m => applications.some(app => app.id === m.application && canSeeContact(s, a, s.get('candidate', app.candidate)))),
     handoffExceptions: await handoffView(s, a),
+    handoffReviews: handoffReviewIndex(s, a, offers),
     candidateUpdates: candidateUpdatesView(s, a),
     sourcingBriefs: sourcingBriefs(s, a),
     messages, messageTemplates: messageTemplatesView(s, a), offers, approvals,
