@@ -9,7 +9,7 @@ export function TakeHomeSettings({ w, mutate, nav }: PageProps) {
   if (!app || !w.takeHomes.editable.includes(app.id)) return null
   const record = w.takeHomes.assignments.find((r: D) => r.application === app.id), v = record?.versions.at(-1)
   const graders = w.members.filter((m: D) => w.takeHomes.graderOptions[app.id]?.includes(m.email)).map((m: D) => ({ value: m.email, label: m.name }))
-  return <section className="card" aria-label="Take-home settings"><h2>Take-home settings</h2><p>For {app.candidateName}. Choose two people who already have application and scorecard access. Lodge does not deliver these instructions or send reminders.</p>
+  return <section className="card" aria-label="Take-home settings"><h2>Take-home settings</h2><p>For {app.candidateName}. Choose two people who already have application and scorecard access. Candidates see the instructions and a reminder in their portal.</p>
     <Form key={app.id + ':' + (v?.version ?? 0)} label="Save take-home assignment" onSubmit={async (x, form) => {
       const file = fileFrom(form, 'attachment')
       return mutate('take-home-assign', { application: app.id, version: v?.version ?? 0, instructions: x.instructions, timeZone: x.zone, deadline: instantOf(x.deadline, x.zone), graders: [x.grader1, x.grader2], ...(file ? { attachment: await readFile(file) } : {}) })
@@ -47,14 +47,14 @@ export function TakeHome({ app, w, mutate }: { app: D; w: D; mutate: PageProps['
 function TakeHomeFeedback({ app, w, record, v, mutate }: D) {
   const submission = w.takeHomes.submissions.find((s: D) => s.assessment === record.id && s.version === v.version)
   const cards = w.takeHomes.grades.filter((g: D) => g.assessment === record.id && g.version === v.version)
-  const mine = cards.find((g: D) => g.author === w.actor.email)
+  const canGrade = w.takeHomes.grading.some((g: D) => g.id === submission?.id)
   const rubric = w.vacancies.find((j: D) => j.id === app.vacancy)?.rubrics.find((r: D) => r.version === v.rubricVersion)
   return <>
     <h4>{submission ? 'Submission received' : 'Awaiting submission'}</h4>
     {submission && <><p>Received {times(v.timeZone).stamped(submission.receivedAt)}</p>{submission.originalsWithheld && <p>Originals and links are withheld during name-blind review.</p>}{submission.files.map((id: string) => w.documents.some((d: D) => d.id === id) && <p key={id}><a href={'/api/lodge/download/document/' + id}>Download submission file</a></p>)}{submission.link && <p>Recorded link: {submission.link}. Lodge has not fetched this link.</p>}</>}
     <p>{v.released ? 'Take-home feedback released.' : 'Each grader’s scorecard stays private until manager release.'}</p>
     {cards.map((g: D) => <article key={g.id} className="card"><h4>{person(w, g.author)} · {g.recommendation}</h4><p>{g.takeaways}</p><ul>{rubric?.criteria.map((c: D) => <li key={c.id}>{c.name}: {g.ratings[c.id] ?? 'Not rated'} · {g.evidence[c.id]}</li>)}</ul></article>)}
-    {submission && !mine && v.graders.includes(w.actor.email) && app.status === 'active' && rubric && <details><summary>Write your take-home scorecard</summary><Form label="Submit take-home scorecard" onSubmit={x => mutate('take-home-grade', { application: app.id, version: v.version, rubricVersion: v.rubricVersion, ratings: Object.fromEntries(rubric.criteria.map((c: D) => [c.id, x['rating-' + c.id] || null])), evidence: Object.fromEntries(rubric.criteria.map((c: D) => [c.id, x['evidence-' + c.id]])), recommendation: x.recommendation, takeaways: x.takeaways })}>
+    {canGrade && rubric && <details><summary>Write your take-home scorecard</summary><Form label="Submit take-home scorecard" onSubmit={x => mutate('take-home-grade', { application: app.id, version: v.version, rubricVersion: v.rubricVersion, ratings: Object.fromEntries(rubric.criteria.map((c: D) => [c.id, x['rating-' + c.id] || null])), evidence: Object.fromEntries(rubric.criteria.map((c: D) => [c.id, x['evidence-' + c.id]])), recommendation: x.recommendation, takeaways: x.takeaways })}>
       {rubric.criteria.map((c: D) => <fieldset key={c.id} className="wide"><legend>{c.name}</legend><Field label={'Rating for ' + c.name} name={'rating-' + c.id} required={false} options={['1','2','3','4'].map(n => ({ value: n, label: n }))} /><Field label={'Evidence for ' + c.name} name={'evidence-' + c.id} type="textarea" required={false} /></fieldset>)}
       <Field label="Take-home recommendation" name="recommendation" options={['strong-no','no','yes','strong-yes'].map(value => ({ value, label: value }))} /><Field label="Take-home key take-aways" name="takeaways" type="textarea" />
     </Form></details>}
