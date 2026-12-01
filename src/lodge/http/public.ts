@@ -30,6 +30,7 @@ import type { Listing } from '../records/posts'
 // works without JavaScript, every field labelled), the receipt, and the private
 // link where a candidate picks interview times. No sign-in is involved.
 
+const employerBrandSlot = '<!--employer-brand-->'
 type C = Context<{ Bindings: Bindings }>
 export const publicPages = new Hono<{ Bindings: Bindings }>()
 publicPages.onError(async error => error instanceof Fault ? page('Not accepted', `<h1>That did not go through</h1><p role="alert">${esc(error.message)}</p>`, error.status) : page('Error', '<h1>Something went wrong</h1><p>Nothing was saved. Please try again.</p>', 500))
@@ -44,7 +45,8 @@ async function brandedDocument(s: State, response: Response) {
   if (!brand) return response
   let html = await response.text()
   html = html.replace('class="rer-themed"', 'class="rer-themed employer-careers"').replace('class="lodge-public', 'class="employer-careers lodge-public')
-    .replace('</head>', '<link rel="stylesheet" href="/careers/brand.css"></head>').replace(/(<main[^>]*>)/, '$1' + brandHtml(brand, s.find('business', 'main')?.name ?? 'Employer'))
+    .replace('</head>', '<link rel="stylesheet" href="/careers/brand.css"></head>')
+    .replace(employerBrandSlot, () => brandHtml(brand, s.find('business', 'main')?.name ?? 'Employer'))
   return new Response(html, { status: response.status, headers: response.headers })
 }
 publicPages.use('*', careersDocument)
@@ -61,7 +63,7 @@ const paragraphs = (v: string) => esc(v).split(/\n{2,}/).map(p => `<p>${p.replac
 export async function page(title: string, body: string, status = 200, embed?: { ancestors: string[] }, language = 'en') {
   const frame = await themeFrame(theme)
   const ancestors = embed?.ancestors.length ? embed.ancestors.join(' ') : "'none'"
-  return new Response(`<!doctype html><html lang="${esc(language)}"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · ${esc(branding.name)}</title>${fontHead}${frame.head}<link rel="stylesheet" href="/lodge-public.css">${embed ? '<script src="/embed/frame.js" defer></script>' : ''}<script src="/careers-form.js" defer></script></head><body><main class="lodge-public${embed ? ' embedded' : ''}">${embed ? '' : frame.brand}${body}</main></body></html>`, {
+  return new Response(`<!doctype html><html lang="${esc(language)}"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · ${esc(branding.name)}</title>${fontHead}${frame.head}<link rel="stylesheet" href="/lodge-public.css">${embed ? '<script src="/embed/frame.js" defer></script>' : ''}<script src="/careers-form.js" defer></script></head><body><main class="lodge-public${embed ? ' embedded' : ''}">${embed ? '' : frame.brand}${employerBrandSlot}${body}</main></body></html>`, {
     status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'strict-origin', 'x-content-type-options': 'nosniff', 'content-security-policy': `default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors ${ancestors}; script-src 'self'; ${frame.policy}` },
   })
 }

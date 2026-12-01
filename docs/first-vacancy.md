@@ -18,7 +18,9 @@ Open **Vacancies** and choose **New vacancy**. Fill in **Job title**,
 **Create vacancy**.
 
 The vacancy opens below the list. Until you are ready, **Edit terms** changes
-any of it.
+any of it. Choose **Preview application page** to see the saved draft with
+your careers branding, pay and screening questions. Only people who manage
+the vacancy can open the preview. Applicants can apply once you publish.
 
 ## Agree how you will judge it
 

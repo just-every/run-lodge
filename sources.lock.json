@@ -227,7 +227,7 @@
       "executable": false
     },
     "docs/first-vacancy.md": {
-      "sha256": "50f59f2bf4290c7d307a8ff3703f87e72021bee86f6db21439d2aefa11e5f31a",
+      "sha256": "2f93c634761effbb6ae4df6d416526e8fb4e0877f5f9e4c281121b986697ecbd",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -643,7 +643,7 @@
       "executable": false
     },
     "public/lodge-public.css": {
-      "sha256": "50a44f35962bc26bc7234efa0098779de36aa773cbd0a02014e6ae0714bc2efc",
+      "sha256": "dcbc6a5c7142049f23c8ede92785578c61f00b16bd904e2a6006626c84621d8e",
       "executable": false
     },
     "public/lodge-shell.css": {
@@ -1615,7 +1615,7 @@
       "executable": false
     },
     "src/lodge/http/public.ts": {
-      "sha256": "2384b43ad9e459d42794733489193b172b25e8d2eb2af2ab8f317356553e5231",
+      "sha256": "033e06ce98d9a06760c93acb2922c658057fbf6a3c41e3d0a2dcffce4afefc73",
       "executable": false
     },
     "src/lodge/http/sign-pages.ts": {
@@ -5355,7 +5355,7 @@
       "executable": false
     },
     "tests/vacancy-preview-browser.mjs": {
-      "sha256": "633f310d82640832d698c4264dbd97aba89b11af2f576c767beb5bad559a0bb6",
+      "sha256": "20df6608ed286441b9d494d7f5c42bbf241dbd55cb497328c22560aaf50e5bfb",
       "executable": false
     },
     "tests/weekly-report-browser.mjs": {
