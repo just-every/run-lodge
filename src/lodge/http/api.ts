@@ -49,7 +49,6 @@ import { sourcesReport } from '../views/sources-report'
 import { auditQuery, auditTrail } from '../views/audit'
 import { deleteCandidate } from '../records/retention'
 import { erasureTransfers } from '../records/erasure-transfers'
-import { retentionUntil } from '../records/candidates'
 import { importJobs, imports } from '../move-in/imports'
 import { deploymentHealth } from '../../base/deployment-health'
 import { requireIntake } from '../resumes/intake'
@@ -372,7 +371,7 @@ api.post('/api/lodge/import/:op', async c => {
   // Refuse before reading a body of up to 30 MB.
   requireThat(actor.owner && !actor.agent, 'Only the owner moves data in', 403)
   const op = c.req.param('op'), input = await body(c, 30_000_000)
-  const result = await imports(c.env.DB, actor, op, input, retentionUntil(state), state)
+  const result = await imports(c.env.DB, actor, op, input, state)
   if (['commit', 'undo', 'resume'].includes(op)) {
     const after = await load(c.env.DB)
     // The commit names its package, so the batch list can show it.

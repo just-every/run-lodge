@@ -14,9 +14,9 @@ import { notifyApplication } from '../notify/emit'
 
 export const CONSENT_BASES = ['application', 'talent-pool', 'referral', 'imported', 'manual', 'event-capture'] as const
 
-export function retentionUntil(s: State, days?: number) {
+export function retentionUntil(s: State, days?: number, from = Date.now()) {
   const keep = days ?? s.find('business', 'main')?.retentionDays ?? 365
-  return new Date(Date.now() + keep * 86400000).toISOString().slice(0, 10)
+  return new Date(from + keep * 86400000).toISOString().slice(0, 10)
 }
 
 export function candidateFields(b: Data) {

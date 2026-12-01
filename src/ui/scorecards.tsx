@@ -21,6 +21,20 @@ function scoring({ app, v, w }: Props) {
 /** The rail: the panel's progress, the cards the actor may read, and releasing feedback. */
 export function Scorecards(props: Props) {
   const { app, v, w, mutate } = props
+  if (app.imported?.source === 'greenhouse') {
+    const cards = w.importedHistory.ratings.filter((card: D) => card.application === app.id)
+    return <section className="card">
+      <h3>Imported Greenhouse scorecards</h3>
+      {!cards.length && <p className="empty">No imported scorecards you can see.</p>}
+      {cards.map((card: D) => <article className="card" key={card.id}>
+        <h4>{[card.verdict?.replace(/_/g, ' '), when(card.submittedAt), card.sourceStatus].filter(Boolean).join(' · ') || 'Scorecard'}</h4>
+        {card.sourceMember && <p className="muted">Greenhouse interviewer #{card.sourceMember}</p>}
+        {card.scoreCard && <p className="pre">{card.scoreCard}</p>}
+        {card.publicNotes && <p className="pre">Source public notes · {card.publicNotes}</p>}
+        {card.privateNotes && <p className="pre">Source private notes · {card.privateNotes}</p>}
+      </article>)}
+    </section>
+  }
   if (app.imported) return null
   const { rubric, me, mine } = scoring(props)
   const sum = app.scorecardSummary

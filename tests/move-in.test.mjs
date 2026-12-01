@@ -125,7 +125,7 @@ test('LDG-014 Workable package: preview writes nothing, commit is exact and repe
 })
 
 test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, replay and edit-preserving undo', async () => {
-  const h = await harness()
+  const h = await harness({ clock: '2026-10-12T23:58:00Z' })
   try {
     const { command: cmd, send, state, owner } = h
     await cmd('business', BUSINESS)
@@ -138,7 +138,7 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
       json('jobs', [{ id: 10, name: 'Estimator', status: 'open' }, { id: 11, name: 'Private search', status: 'closed', confidential: true }]),
       json('candidates', [
         { id: 20, first_name: 'Lee', last_name: 'Moreno', created_at: at, email_addresses: [{ value: 'lee@example.test' }], can_email: true },
-        { id: 21, first_name: 'Pat', last_name: 'Vale', created_at: at, private: true },
+        { id: 21, first_name: 'Pat', last_name: 'Vale', private: false },
       ]),
       json('applications', [
         { id: 30, job_id: 10, candidate_id: 20, stage_id: 1, stage_name: 'Phone Screen', status: 'in_process', created_at: at },
@@ -173,6 +173,7 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     assert.deepEqual(report.missingAttachments, [{ candidate: '20', name: 'Lee Moreno', file: 'resumes/501/missing.pdf' }])
     assert.deepEqual(report.orphanedAttachments, ['resumes/999/stray.pdf'])
     assert.deepEqual(report.omitted.map(o => o.file), ['offers.json'])
+    assert.ok(report.notes.some(note => note.includes('1 candidate records have no readable activity or creation date')))
     assert.equal(plan.counts.effects, 9)
     assert.equal(plan.counts.rejected, 3)
 
@@ -200,6 +201,7 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     assert.equal(s.scorecards.length, 0, 'historical feedback does not enter live scoring')
     assert.equal(s.members.length, 3, 'source users do not become members')
     assert.deepEqual([lee.consent.basis, lee.consent.talentPool], ['imported', false])
+    assert.equal(lee.retainUntil, '2027-10-05')
     const publicJobs = await send('/jobs')
     assert.ok(!publicJobs.text.includes('Estimator') && !publicJobs.text.includes('Private search'))
     const draft = { application: rejected.id, purpose: 'acknowledgement', subject: 'Hello', body: 'Hello Lee' }
@@ -232,6 +234,7 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
       assert.equal(stored.status, entry.name === 'attachments.json' ? 'unavailable' : 'retained')
     }
     await cmd('correct-candidate', { id: lee.id, name: 'Lee Moreno', email: 'lee.updated@example.test', reason: 'Corrected address' })
+    await h.setTime('2026-10-13T00:02:00Z')
     const afterEdit = (await recordSnapshot(h)).filter(r => r.kind !== 'audit'), journalAfter = await jobs()
     assert.equal((await importAt('commit', { ...pkg, fingerprint: plan.fingerprint })).value.job.id, id)
     assert.deepEqual((await recordSnapshot(h)).filter(r => r.kind !== 'audit'), afterEdit, 'replay preserves the already edited record')

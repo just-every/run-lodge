@@ -27,7 +27,7 @@ function original(file: ZipEntry): SourceArtifact & { original: { status: 'avail
 }
 
 /** Read paginated Harvest V3 collections flattened into JSON arrays, with local resume bytes. */
-export async function buildGreenhouse(filename: string, zipBytes: Uint8Array, retainUntil: string) {
+export async function buildGreenhouse(filename: string, zipBytes: Uint8Array, retentionFrom: (timestamp: number) => string) {
   requireThat(zipBytes.length <= 20_000_000, 'Packages may be at most 20 MB', 413)
   const entries = await readZip(zipBytes), files = new Map(entries.map(entry => [entry.name, entry]))
   requireThat(files.size === entries.length, 'The Greenhouse ZIP contains duplicate file paths')
@@ -88,12 +88,16 @@ export async function buildGreenhouse(filename: string, zipBytes: Uint8Array, re
   const indexed = (kind: string) => new Map(rows(kind).filter(r => sourceId(r.sourceId)).map(r => [r.sourceId, r.payload as Data]))
   const jobs = indexed('job'), candidates = indexed('candidate')
   const applications = new Map<string, Data>(), stages = new Map<string, Map<string, string>>()
+  const jobsByCandidate = new Map<string, Set<string>>()
   for (const record of rows('application')) {
     const row = object(record.payload)
     if (!row || !sourceId(record.sourceId)) continue
     const job = sourceId(row.job_id), candidate = sourceId(row.candidate_id)
     if (!jobs.has(job) || !candidates.has(candidate) || row.prospect === true) continue
     applications.set(record.sourceId, row)
+    const candidateJobs = jobsByCandidate.get(candidate) ?? new Set<string>()
+    candidateJobs.add(job)
+    jobsByCandidate.set(candidate, candidateJobs)
     const jobStages = stages.get(job) ?? new Map<string, string>()
     jobStages.set(stageId(row), stageName(row))
     stages.set(job, jobStages)
@@ -109,17 +113,24 @@ export async function buildGreenhouse(filename: string, zipBytes: Uint8Array, re
       stages: [...(stages.get(record.sourceId) ?? [])].map(([id, name]) => ({ id, name })), rubrics: [], plan: [], hires: 0,
     })
   }
+  let undated = 0
   for (const record of rows('candidate')) {
     const row = candidates.get(record.sourceId)
     if (!row) { reject(record, 'Candidate is missing a valid Greenhouse ID'); continue }
+    const timestamp = [row.last_activity_at, row.created_at].map(value => Date.parse(str(value))).find(Number.isFinite)
+    if (timestamp === undefined) undated++
+    const candidateJobs = jobsByCandidate.get(record.sourceId)
+    // Candidate rows can be applied before the journal reaches their applications.
+    const confidentialOnly = !!candidateJobs && [...candidateJobs].every(job => jobs.get(job)?.confidential === true)
     map(record, 'candidate', {
       name: candidateName(row), email: contact(row.email_addresses).trim().toLowerCase(),
       phone: contact(row.phone_numbers), location: contact(row.addresses),
-      headline: [str(row.title), str(row.company)].filter(Boolean).join(' · '), skills: '', private: row.private === true,
-      source: 'Greenhouse import', createdAt: str(row.created_at), retainUntil,
+      headline: [str(row.title), str(row.company)].filter(Boolean).join(' · '), skills: '', private: row.private === true || confidentialOnly,
+      source: 'Greenhouse import', createdAt: str(row.created_at), retainUntil: timestamp === undefined ? null : retentionFrom(timestamp),
       consent: { basis: 'imported', talentPool: false, at: str(row.created_at), recordedBy: 'import' },
     })
   }
+  if (undated) report.notes.push(`${undated} candidate records have no readable activity or creation date. Review their retention dates after import.`)
   for (const record of rows('application')) {
     const row = object(record.payload)
     if (!row || !sourceId(record.sourceId)) { reject(record, 'Application is missing a valid Greenhouse ID'); continue }

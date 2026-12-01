@@ -33,6 +33,9 @@ download its resumes. Because the snapshot cannot recreate Greenhouse
 feedback permissions, only the owner can read its imported scorecards.
 The application history preserves the source status, but all jobs and
 applications stay inert. Recruiter and interviewer IDs are attribution only.
+Lodge applies the business's retention period from the candidate's last
+source activity or creation date. The preview flags undated candidates for
+retention review.
 
 The API uses the same `/api/lodge/import/preview` and `/api/lodge/import/commit`
 routes as Workable. Send `source: "greenhouse"`, `filename` and `base64`,
@@ -93,7 +96,7 @@ deletes silently.
 
 ## Limits in this release
 
-Packages up to 20 MB (60 MB unpacked, 5,000 files); files up to 1 MB each;
+Packages up to 20 MB (60 MB unpacked, 5,000 files); resumes up to 1 MB each;
 ZIP64 and encrypted ZIPs are refused. Deleting an imported candidate for a
 retention or erasure request is refused for now: their original files stay in
 the import batch's custody, and Base import-kit cannot yet erase attachments.

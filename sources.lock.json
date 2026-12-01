@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ec6dc024e51b03cc8c7ddb94f099ef41fd1821841cd5ff1bc99c395a48ed95b1",
+      "sha256": "a84adc15a4bca960caffedfbb2a85a77b7600d84609dec0d73ebfd0e43f7d3c8",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9b05ded0c582791b3c17e3138889def4cf73d45c3406bceeca4f3a81a46d6f39",
+      "sha256": "a5536c596f7bc3c19acbc01b67d605f46ad6864afbb4cc8c036aaad843abd8ab",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "ad89e8f991e63418168a3a35facb689146182dec059543ba0cf79671f534e52a",
+      "sha256": "3bc62f8e86405c41669fc2178bb11a1355d422869215993c2c40f33de84fca02",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -323,7 +323,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "c7b26920278b3d84c9726797f54df665aa8413c8c04de9c2ccc1cff126e520ef",
+      "sha256": "301c9616e0afefba05bff246bed68f80cbf3203945c34cfc067d3794aa72c5e2",
       "executable": false
     },
     "LICENSE": {
@@ -1567,7 +1567,7 @@
       "executable": false
     },
     "src/lodge/http/api.ts": {
-      "sha256": "a9fc524119d05508a287e8889322f90a64af58d218f85dcc14774f3e7d935153",
+      "sha256": "2dec8902f0851eab7dba81e4b3b893c803bc472ab7a4d48ae83262ff36e10330",
       "executable": false
     },
     "src/lodge/http/application-email-pages.ts": {
@@ -1655,11 +1655,11 @@
       "executable": false
     },
     "src/lodge/move-in/greenhouse.ts": {
-      "sha256": "9cab507a5cce2e842bf565936ecc1610b12c5f1b7702f1346eef9a6841e49d4f",
+      "sha256": "a14e0b166d1c542f09eb0a006875d9203b2dd71d406b7375461cd12dddee9cd6",
       "executable": false
     },
     "src/lodge/move-in/imports.ts": {
-      "sha256": "db486ca8ebbcecb8f9d6b3e42d2a4e04b0eefa78d630b05a5a7f4dbf5beff3c2",
+      "sha256": "3068998dea32d230fe659028d25602f6c501df370122dea71c472835932d808a",
       "executable": false
     },
     "src/lodge/move-in/legacy-links.ts": {
@@ -1759,7 +1759,7 @@
       "executable": false
     },
     "src/lodge/records/candidates.ts": {
-      "sha256": "7af191b741e91a745c95053d34dab32f0bf2861838837463ac0bcee4845f05bc",
+      "sha256": "636085de51b7df7c2744c3c69d2e069b46ff87287890fd8fdd04c479bac115f2",
       "executable": false
     },
     "src/lodge/records/capture.ts": {
@@ -4635,7 +4635,7 @@
       "executable": false
     },
     "src/ui/pipeline/record.tsx": {
-      "sha256": "6981e65d98fae67a12dc307bde057e6727c9e7b958a5291ac92eecf2d3329487",
+      "sha256": "5f551256de28dd60a601730304c572f372a9075c4c62f85a0249192f47f2d45a",
       "executable": false
     },
     "src/ui/post-translation.tsx": {
@@ -4699,7 +4699,7 @@
       "executable": false
     },
     "src/ui/scorecards.tsx": {
-      "sha256": "a59728f68f5dcc6219341d9ead9850b3aa1ad7b17837528b79321f6fd8af44fd",
+      "sha256": "9b3b8941b95515185fc36d3a8eab790534d686dbdbe145c6f0132bd5bbace9e7",
       "executable": false
     },
     "src/ui/shared.tsx": {
@@ -4891,7 +4891,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "a43a3942b5aaa03d87bf1ccdd994aeef1bee61f07b2f389447fcd285cbc842f0",
+      "sha256": "56f10f0ee45d2e91427aefbbebed3c50c62fcd2a28d45ee3c4ee7b9b4645620f",
       "executable": false
     },
     "tests/bulk-invitations-browser.mjs": {
@@ -4947,7 +4947,7 @@
       "executable": false
     },
     "tests/clause-browser.mjs": {
-      "sha256": "a3cb21dae857167a4f408e28ac3ff61add3860480e5b358836d671b7103c5c3e",
+      "sha256": "80dcfefd11ebf0e6d583e0673a4fb64b136371fdf02ec5c5813190a35ec23f8b",
       "executable": false
     },
     "tests/cohort-report-browser.mjs": {
@@ -5082,6 +5082,10 @@
       "sha256": "0c1659f45bf2d78dfec43f1521c8fe7d1431a8ac5b3b25cb74ffba8bd1e2d3bb",
       "executable": false
     },
+    "tests/greenhouse-browser.mjs": {
+      "sha256": "776c03830d8d8faf55efdfeb55ef9b13b7f82513241a941d326c348a97de43b6",
+      "executable": false
+    },
     "tests/handoff-exception-browser.mjs": {
       "sha256": "4de888486ebaad35d5be3ae58c6f26f09064267d752ad2b22058d50c6ae37d00",
       "executable": false
@@ -5191,7 +5195,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "0e7692aa396184cf7efbc5ad5feccede18b89d268bb010b7d682288bd6e6ad24",
+      "sha256": "1b21be4204b3a0634a69a932166f479f12411d9aa03827a8fd1d7aef15104229",
       "executable": false
     },
     "tests/notify-driver.mjs": {

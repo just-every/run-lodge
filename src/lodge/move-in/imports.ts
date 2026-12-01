@@ -3,6 +3,7 @@ import { fieldTemplate } from '../fields/imports'
 import type { State } from '../core/state'
 import { authority } from '../core/store'
 import { base64ToBytes, Fault, requireThat, text, type Actor, type Data } from '../core/types'
+import { retentionUntil } from '../records/candidates'
 import { buildGreenhouse, MAPPING_VERSION as GREENHOUSE_VERSION, NAMESPACE as GREENHOUSE } from './greenhouse'
 import { lodgeTargets } from './target'
 import { MAPPING_VERSION as WORKABLE_VERSION, NAMESPACE as WORKABLE, buildWorkable } from './workable'
@@ -32,7 +33,7 @@ function summary(plan: ImportPlan) {
   }
 }
 
-async function planFor(db: D1Database, a: Actor, b: Data, retainUntil: string, state: State) {
+async function planFor(db: D1Database, a: Actor, b: Data, state: State) {
   const filename = text(b.filename, 'Package file name', 200)
   const source = b.source === undefined ? WORKABLE : b.source
   requireThat(source === WORKABLE || source === GREENHOUSE, 'Choose Workable or Greenhouse')
@@ -42,8 +43,8 @@ async function planFor(db: D1Database, a: Actor, b: Data, retainUntil: string, s
   const fence = template ? { id: template.id, revision: state.revisionOf('vacancy', template.id) } : undefined
   const bytes = base64ToBytes(b.base64)
   const built = source === GREENHOUSE
-    ? await buildGreenhouse(filename, bytes, retainUntil)
-    : await buildWorkable(filename, bytes, retainUntil, new Date().toISOString().slice(0, 10), template)
+    ? await buildGreenhouse(filename, bytes, timestamp => retentionUntil(state, undefined, timestamp))
+    : await buildWorkable(filename, bytes, retentionUntil(state), new Date().toISOString().slice(0, 10), template)
   const ctx = context(db, a, source, fence)
   return { report: built.report, ctx, plan: await planD1Import(built.source, built.mapping, ctx) }
 }
@@ -55,15 +56,15 @@ const kitError = (error: unknown) => {
   return new Fault(409, 'The import could not continue: ' + message.split('\n')[0].slice(0, 300))
 }
 
-export async function imports(db: D1Database, a: Actor, op: string, b: Data, retainUntil: string, state: State) {
+export async function imports(db: D1Database, a: Actor, op: string, b: Data, state: State) {
   requireThat(a.owner && !a.agent, 'Only the owner moves data in', 403)
   try {
     if (op === 'preview') {
-      const { plan, report } = await planFor(db, a, b, retainUntil, state)
+      const { plan, report } = await planFor(db, a, b, state)
       return { plan: summary(plan), report }
     }
     if (op === 'commit') {
-      const { plan, report, ctx } = await planFor(db, a, b, retainUntil, state)
+      const { plan, report, ctx } = await planFor(db, a, b, state)
       requireThat(b.fingerprint === plan.fingerprint, 'The package or mapping changed since your preview; preview it again', 409)
       const job = await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: b.fingerprint, operationKey: b.fingerprint })
       return { job: await applyD1ImportBatches(job.id, ctx), report }
