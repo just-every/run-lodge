@@ -1,5 +1,6 @@
 import { checkBackgroundAuthorization } from './background-authorization-flow.mjs'
 import { checkWorkflowChains } from './workflow-chain-flow.mjs'
+import { checkStageFollowUps } from './stage-follow-up-flow.mjs'
 import { checkReferences } from './reference-flow.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,7 +15,10 @@ test('Lodge offers through native sessions and real D1', async t => {
   await h.member('una@example.test', ['interviewer'], 'Una Diaz')
   await h.member('ivy-agent@example.test', [], 'Ivy’s coding agent', { agent: true, actsFor: 'ivy@example.test' })
   await t.test('HIRE-008 native task-linked phone references preserve versions, authority, stage and lifecycle', () => checkReferences({ h, cmd, send, state, owner, manager, ivy, ian, openJob }))
-  await t.test('Headcount chains require every exact-term decision and preserve isolated configuration and new-job independence', () => checkWorkflowChains({ h, cmd, send, state, owner, manager, ivy }))
+  await t.test('AUTO-001 headcount chains and stage follow-ups use isolated, reviewed configuration', async () => {
+    await checkWorkflowChains({ h, cmd, send, state, owner, manager, ivy })
+    await checkStageFollowUps({ h, cmd, send, state, owner, manager, ivy, openJob })
+  })
   await t.test('HIRE-002 local background authorization preserves exact review, native consent, restricted custody and lifecycle', checkBackgroundAuthorization)
   let declineTemplate
   // Fair-chance journeys need an employer-adopted California notice. PRIV-001

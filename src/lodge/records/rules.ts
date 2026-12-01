@@ -16,7 +16,7 @@ import { notifyAssigned } from '../notify/emit'
 
 export const RULE_ACTIONS = ['route', 'assign', 'tag', 'propose-reject'] as const
 
-function condition(q: Data, m: Data) {
+export function screeningCondition(q: Data, m: Data) {
   switch (q.type) {
     case 'yes-no': return { equals: [oneOf(Array.isArray(m?.equals) ? m.equals[0] : m?.equals, ['yes', 'no'] as const, 'Answer to match')] }
     case 'single-choice':
@@ -72,7 +72,7 @@ export function screeningRule(s: State, a: Actor, b: Data) {
   const q = jobForm(s, v).find((x: Data) => x.question === b.question)
   requireThat(q, 'Choose one of this job’s screening questions', 409)
   requireThat(q.objective, 'Rules read objective answers only (yes/no, choice, number, date), never free text or files', 409)
-  const version = { version: (current?.versions.length ?? 0) + 1, question: q.question, questionText: q.text, when: condition(q, b.when), then: action(s, v, b.then), by: a.email, at: now() }
+  const version = { version: (current?.versions.length ?? 0) + 1, question: q.question, questionText: q.text, when: screeningCondition(q, b.when), then: action(s, v, b.then), by: a.email, at: now() }
   const record = s.put('screening-rule', current?.id ?? uid(), { ...(current ?? { vacancy: v.id, createdAt: now(), auto: null }), name: text(b.name ?? current?.name, 'Rule name', 120), active: b.active !== false, versions: [...(current?.versions ?? []), version] })
   s.audit(a, current ? 'rule-version' : 'rule-created', 'vacancy:' + v.id, { rule: record.id, version: version.version })
   return record

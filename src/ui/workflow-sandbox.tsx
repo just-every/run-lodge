@@ -3,6 +3,7 @@ import { Check, Field, Form, memberOptions, Status, Table, type D } from './shar
 import { ProviderSetup } from './provider-setup'
 import { SandboxRules } from './workflow-sandbox-rules'
 import { SandboxFields } from './workflow-sandbox-fields'
+import { SandboxFollowUp } from './workflow-sandbox-follow-up'
 
 function Configuration({ box, w, mutate }: { box: D } & Pick<PageProps, 'w' | 'mutate'>) {
   const c = box.config, criteria = c.rubrics.at(-1)?.criteria ?? []
@@ -40,16 +41,17 @@ function Impact({ box }: { box: D }) {
   return <section aria-label="Sandbox impact" style={{ overflowWrap: 'anywhere' }}><h3>Reviewed impact</h3><p>{impact.explanation}</p>
     <Table heads={['Configuration', 'Current', 'Reviewed change']} empty="Configuration is unchanged.">{impact.changes.map((change: D) => <tr key={change.area}><td style={{ minWidth: '9em' }}>{({ customFields: 'Custom fields', savedViews: 'Team views' } as Record<string, string>)[change.area] ?? change.area}</td><td>{change.before}</td><td>{change.after}</td></tr>)}</Table>
     <Table heads={['Test case', 'Before', 'Expected outcome', 'Actions']}>
-      {impact.outcomes.map((o: D) => <tr key={o.case}><td>{o.case}</td><td>{stage(o.before.stage)} · {o.before.status}</td><td>{o.error ? <p role="alert">Trial refused: {o.error}</p> : <>{stage(o.after.stage)} · {o.after.status}</>}<br />{o.views?.map((view: D) => <p key={view.id}>{view.name}: {view.matches ? 'matches' : 'does not match'}</p>)}Reviewers: {o.after.reviewers.join(', ') || 'none'}<br />Tags: {o.after.tags.join(', ') || 'none'}</td><td>{o.rules.map((r: D) => `${r.rule} v${r.version}: ${r.status} — ${r.reason}`).join('; ')}{o.scheduling && <p>{o.scheduling.title} · {o.scheduling.durationMinutes} minutes · {o.scheduling.status} · {o.scheduling.start ?? o.scheduling.slots.join(', ')} · {o.scheduling.timezone}</p>}</td></tr>)}
+      {impact.outcomes.map((o: D) => <tr key={o.case}><td>{o.case}</td><td>{stage(o.before.stage)} · {o.before.status}</td><td>{o.error ? <p role="alert">Trial refused: {o.error}</p> : <>{stage(o.after.stage)} · {o.after.status}</>}<br />{o.views?.map((view: D) => <p key={view.id}>{view.name}: {view.matches ? 'matches' : 'does not match'}</p>)}Reviewers: {o.after.reviewers.join(', ') || 'none'}<br />Tags: {o.after.tags.join(', ') || 'none'}</td><td>{o.rules.map((r: D) => `${r.rule} v${r.version}: ${r.status} — ${r.reason}`).join('; ')}{o.scheduling && <p>{o.scheduling.title} · {o.scheduling.durationMinutes} minutes · {o.scheduling.status} · {o.scheduling.start ?? o.scheduling.slots.join(', ')} · {o.scheduling.timezone}</p>}{o.followUps?.map((task: D) => <p key={task.owner}>Follow-up for {task.owner} due {task.due}<br />{task.note}</p>)}{box.config.stageFollowUp && !o.followUps?.length && <p>No follow-up task for this case.</p>}</td></tr>)}
     </Table><p>Approval routes: {Object.entries(impact.routes).map(([k, v]) => k + ': ' + v).join('; ') || 'Person selected when requesting approval'}</p>
     {impact.approval?.chain && <section aria-label="Headcount chain preview"><h3>Headcount chain preview</h3><ol>{impact.approval.chain.steps.map((step: D, i: number) => <li key={i}>Step {i + 1}: {step.approvers.join(' and ')} · everyone must approve</li>)}</ol><p>Trial result: {impact.approval.status}. No production decision or opening is created.</p>{impact.approval.outcomes?.map((decision: D, i: number) => <p key={i}>{decision.approver}: {decision.error ?? decision.status}</p>)}</section>}
     <p>Production contact: {impact.productionContact}; production signatures: {impact.productionSignatures}; production HR records: {impact.productionHrRecords}.</p>
+    {box.config.stageFollowUp && <p>Production tasks created by preview: {impact.productionTasks ?? 0}.</p>}
   </section>
 }
 
 export function WorkflowSandbox({ w, mutate }: PageProps) {
   const jobs = w.vacancies.filter((v: D) => v.manages && v.permissions.includes('settings') && !v.imported && v.status !== 'closed')
-  return <div className="page"><h1>Workflow sandbox</h1><p>Clone current configuration and choose test inputs. Previews run in isolation. Deploying copies only the reviewed configuration; it never copies test candidates or executes production contact, signatures or HR creation. Published jobs must be unpublished before deployment.</p>
+  return <div className="page"><h1>Workflow sandbox</h1><p>Clone a vacancy’s configuration and choose test cases. Previews run in isolation. Deployment applies the reviewed settings. You can activate and roll back a stage follow-up on a published job. Unpublish the job first if the sandbox also changes other settings.</p>
     <Form label="Clone into sandbox" onSubmit={x => mutate('sandbox-create', { name: x.name, vacancy: x.vacancy, mode: x.mode, confirmSynthetic: x.confirmSynthetic, approvalDecisions: JSON.parse(x.approvalDecisions || '[]'), samples: x.mode === 'synthetic' ? JSON.parse(x.samples) : x.history.split(',').map((id: string) => ({ application: id.trim() })).filter((s: D) => s.application) })}>
       <Field label="Sandbox name" name="name" />
       <Field label="Source vacancy" name="vacancy" options={jobs.map((v: D) => ({ value: v.id, label: v.title }))} />
@@ -61,8 +63,8 @@ export function WorkflowSandbox({ w, mutate }: PageProps) {
     </Form>
     <details><summary>Applications available to select</summary><Table heads={['Candidate', 'Vacancy', 'Application ID']}>{w.applications.filter((a: D) => jobs.some((v: D) => v.id === a.vacancy)).map((a: D) => <tr key={a.id}><td>{a.candidateName}</td><td>{jobs.find((v: D) => v.id === a.vacancy)?.title}</td><td>{a.id}</td></tr>)}</Table></details>
     {w.sandboxes.map((box: D) => <article className="card" aria-label={'Sandbox ' + box.name} key={box.id}><h2>{box.name}</h2><Status>{box.status}</Status>
-      {box.status !== 'deployed' && <><Configuration box={box} w={w} mutate={mutate} /><SandboxRules box={box} w={w} mutate={mutate} /><SandboxFields box={box} w={w} mutate={mutate} />
-        <Form label="Preview expected outcomes" compact onSubmit={() => mutate('sandbox-preview', { id: box.id })} /></>}
+      {box.status !== 'deployed' && <><Configuration box={box} w={w} mutate={mutate} /><SandboxRules box={box} w={w} mutate={mutate} /><SandboxFields box={box} w={w} mutate={mutate} /><SandboxFollowUp key={box.updatedAt ?? box.id} box={box} w={w} mutate={mutate} />
+        <Form label="Preview expected outcomes" compact onSubmit={x => mutate('sandbox-preview', { id: box.id, tryStageFollowUp: x.tryStageFollowUp })}>{box.config.stageFollowUp && <Check name="tryStageFollowUp" label="Trial a move into the follow-up stage for cases without a move" defaultChecked />}</Form></>}
       <Impact box={box} />
       {box.status === 'review' && <Form label="Deploy this reviewed version" onSubmit={x => mutate('sandbox-deploy', { id: box.id, token: box.preview.token, confirmProduction: x.confirmProduction })}><Check name="confirmProduction" label="I approve this exact reviewed configuration for production" /></Form>}
       {box.status === 'deployed' && <Form label="Rollback prior configuration" compact onSubmit={() => mutate('sandbox-rollback', { id: box.id })} />}

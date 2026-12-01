@@ -3,6 +3,7 @@ import type { State } from '../core/state'
 import { canReview, requireApplication, requireCan, requireManages, requireMember } from '../core/access'
 import { holdsFor } from './retention'
 import { cancelTasks } from './tasks'
+import { runStageFollowUp } from './stage-follow-ups'
 import { cancelRejectionEmails, closeApplication, closeChoice } from './rejections'
 import { email, list, now, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { notifyAssigned } from '../notify/emit'
@@ -29,7 +30,7 @@ export function assignReviewers(s: State, a: Actor, b: Data) {
  * reason, an optional note and, for a rejection, the email choice. A hire is
  * recorded only through an accepted offer.
  */
-export function move(s: State, a: Actor, b: Data) {
+export function move(s: State, a: Actor, b: Data, at = now()) {
   const app = requireApplication(s, a, b.application)
   const vacancy = s.get('vacancy', app.vacancy)
   requireManages(a, vacancy)
@@ -47,7 +48,8 @@ export function move(s: State, a: Actor, b: Data) {
   requireThat(to !== app.stage, 'The application is already in that stage', 409)
   requireStageFields(s, vacancy, app, to)
   const record = s.put('application', app.id, { ...app, stage: to })
-  s.put('stage-event', uid(), { application: app.id, from: app.stage, to, reason, actor: a.email, at: now() })
+  const event = s.put('stage-event', uid(), { application: app.id, from: app.stage, to, reason, actor: a.email, at })
+  runStageFollowUp(s, a, vacancy, record, event)
   s.audit(a, 'stage-moved', 'application:' + app.id, { to, reason })
   return record
 }

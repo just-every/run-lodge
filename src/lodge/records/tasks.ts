@@ -1,5 +1,6 @@
 import type { State } from '../core/state'
-import { requireCan, canReview, canSeeApplication, canSeeCandidate, requireApplication, requireMember, requireRole } from '../core/access'
+import { currentHuman } from '../core/store'
+import { requireCan, canReview, canSeeApplication, canSeeCandidate, managesVacancy, requireApplication, requireMember, requireRole } from '../core/access'
 import { date, now, oneOf, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { businessZone, toWall } from '../core/time'
 
@@ -34,11 +35,33 @@ export function task(s: State, a: Actor, b: Data) {
   }
   const owner = requireMember(s, text(b.owner ?? a.email, 'Owner', 254).toLowerCase())
   requireThat(!owner.agent, 'An agent cannot own a follow-up; choose a person')
-  const record = { kind, purpose, candidate: candidate?.id ?? null, application: app?.id ?? null, owner: owner.email, createdBy: a.email, note: text(b.note, 'Note', 1000), due: date(b.due, 'Due date'), status: 'open', createdAt: now(), history: [] }
+  const record = { kind, purpose, candidate: candidate?.id ?? null, application: app?.id ?? null, owner: owner.email, createdBy: a.email, note: text(b.note, 'Note', 1000), due: date(b.due, 'Due date') }
   requireThat(canReach(s, owner, record), `${owner.email} cannot see this candidate`)
-  const saved = s.put('task', uid(), record)
-  s.audit(a, 'task-created', candidate ? 'candidate:' + candidate.id : 'task:' + saved.id, { task: saved.id, owner: owner.email, due: saved.due })
+  return saveTask(s, a, uid(), record)
+}
+
+function saveTask(s: State, a: Actor, id: string, record: Data) {
+  const saved = s.put('task', id, { purpose: null, status: 'open', createdAt: now(), history: [], ...record })
+  s.audit(a, 'task-created', saved.candidate ? 'candidate:' + saved.candidate : 'task:' + id, { task: id, owner: saved.owner, due: saved.due, ...(saved.stageFollowUp ? { stageFollowUp: saved.stageFollowUp } : {}) })
   return saved
+}
+
+export function stageFollowUpOwner(s: State, vacancy: Data, email: string) {
+  const owner = currentHuman(s, email)
+  if (owner?.grants?.departments.length) s.scan('department')
+  return owner && managesVacancy(owner, vacancy) ? owner : null
+}
+
+/** Write the follow-up in the same transaction as its stage event. */
+export function stageFollowUpTask(s: State, a: Actor, app: Data, event: Data, owner: Actor, rule: { version: string; note: string; dueDays: number }) {
+  const candidate = s.find('candidate', app.candidate)
+  if (!candidate || candidate.deleted || candidate.mergedInto || !canSeeApplication(s, owner, app)) return
+  const id = `stage-follow-up:${event.id}`
+  if (s.find('task', id)) return
+  const today = businessToday(s, Date.parse(event.at))
+  const due = new Date(Date.parse(today) + rule.dueDays * 86_400_000).toISOString().slice(0, 10)
+  saveTask(s, a, id, { kind: 'follow-up', candidate: candidate.id, application: app.id, owner: owner.email, createdBy: a.email, note: rule.note, due,
+    stageFollowUp: { version: rule.version, event: event.id } })
 }
 
 export function completeTask(s: State, a: Actor, b: Data) {
@@ -67,4 +90,4 @@ export function reassignTasks(s: State, a: Actor, from: string) {
 }
 
 /** Today's date where the business works: a task comes due at the start of its day there. */
-export const businessToday = (s: State) => new Date(toWall(Date.now(), businessZone(s.find('business', 'main')))).toISOString().slice(0, 10)
+export const businessToday = (s: State, at = Date.now()) => new Date(toWall(at, businessZone(s.find('business', 'main')))).toISOString().slice(0, 10)

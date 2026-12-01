@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { browserWidths } from './browser-widths.mjs'
 import { current, session } from './browser-journey.mjs'
+import { stageFollowUpPage } from './stage-follow-up-browser.mjs'
 
 export async function workflowChainPage(browser, { root, origin, run, evidence, ownerEmail }) {
   const address = name => [name, 'dev.localhost'].join('@')
@@ -103,4 +104,5 @@ export async function workflowChainPage(browser, { root, origin, run, evidence, 
       } finally { await owner.context.close(); await approver.context.close(); await final.context.close() }
     }
   } finally { await run('member', { email: finalEmail, name: 'Ivy Chen', roles: ['interviewer'] }) }
+  await stageFollowUpPage(browser, { root, origin, run, ownerEmail })
 }

@@ -49,7 +49,7 @@ export async function trial(s: State, a: Actor, job: string, selected: Data) {
     }
     requireStageFields(isolated, isolated.get('vacancy', job), isolated.get('application', id), app.stage)
     evaluate(isolated, isolated.get('application', id), selected.mode === 'historical' ? 'Sandbox historical replay' : 'Sandbox synthetic intake')
-    if (sample.move) move(isolated, a, { ...sample.move, application: id })
+    if (sample.move) move(isolated, a, { ...sample.move, application: id }, new Date(eventAt).toISOString())
     let scheduling: Data | null = null
     if (sample.interview) {
       const iv = interview(isolated, a, { ...sample.interview, application: id })
@@ -64,6 +64,7 @@ export async function trial(s: State, a: Actor, job: string, selected: Data) {
     const projectedJob = projected.vacancies.find(v => v.id === job)
     const views = (projectedJob?.hiringViews ?? []).map((view: Data) => ({ id: view.id, name: view.name, matches: savedHiringView(projected, job, view.id).applications.some(app => app.id === id) }))
     outcomes.push({ case: index + 1, before, views, statusEmail, after: { stage: after.stage, status: after.status, reviewers: after.reviewers ?? [], tags: after.tags ?? [] }, scheduling,
+      followUps: isolated.all('task').filter(t => t.application === id && t.stageFollowUp).map(t => ({ owner: t.owner, note: t.note, due: t.due })),
       rules: isolated.all('rule-match').filter(m => m.application === id).map(m => ({ rule: m.ruleName, version: m.version, status: m.status, reason: m.reason })),
       scheduledRejectionEmails: isolated.all('rejection-email').filter(m => m.application === id).length,
     })
@@ -73,7 +74,7 @@ export async function trial(s: State, a: Actor, job: string, selected: Data) {
     const projected = await workspaceRecords(isolated, a)
     const projectedJob = projected.vacancies.find(v => v.id === job)
     const views = (projectedJob?.hiringViews ?? []).map((view: Data) => ({ id: view.id, name: view.name, matches: savedHiringView(projected, job, view.id).applications.some(app => app.id === id) }))
-    outcomes.push({ case: index + 1, before, views, statusEmail, after: before, error: error instanceof Error ? error.message : 'Trial could not complete', scheduling: null, rules: [], scheduledRejectionEmails: 0 })
+    outcomes.push({ case: index + 1, before, views, statusEmail, after: before, error: error instanceof Error ? error.message : 'Trial could not complete', scheduling: null, rules: [], followUps: [], scheduledRejectionEmails: 0 })
     }
   }
   let approval: Data | null = null
@@ -92,6 +93,6 @@ export async function trial(s: State, a: Actor, job: string, selected: Data) {
     }
     approval = { chain: result.chain ?? null, decisions: result.decisions ?? [], outcomes, approver: result.approver, status: result.status, version: result.version }
   }
-  return { outcomes, fieldScopes: (v.customSchema ?? []).filter((f: Data) => a.owner || a.roles.includes('admin') || !f.restricted).map((f: Data) => ({ field: f.name, record: f.record, scope: f.restricted ? 'owner/admin only' : 'job-scoped readers', requiredStages: f.requiredStages })), approval, routes: v.approvalRouting ?? {}, stages: v.stages, rubricVersion: v.rubrics.at(-1)?.version ?? null, plan: v.plan, questions: v.questions ?? [], productionContact: 0, productionSignatures: 0, productionHrRecords: 0,
+  return { outcomes, fieldScopes: (v.customSchema ?? []).filter((f: Data) => a.owner || a.roles.includes('admin') || !f.restricted).map((f: Data) => ({ field: f.name, record: f.record, scope: f.restricted ? 'owner/admin only' : 'job-scoped readers', requiredStages: f.requiredStages })), approval, routes: v.approvalRouting ?? {}, stages: v.stages, rubricVersion: v.rubrics.at(-1)?.version ?? null, plan: v.plan, questions: v.questions ?? [], productionContact: 0, productionSignatures: 0, productionHrRecords: 0, productionTasks: 0,
     explanation: 'Only an isolated in-memory copy was evaluated. No recipients, messages, signatures, calendar invitations or HR records are sent or copied to production. Deployment copies configuration only; production runs require their own existing approvals.' }
 }

@@ -8,12 +8,13 @@ import { PROVIDERS } from './providers'
 import { stages, rubric, plan, kit } from '../records/vacancies'
 import { jobQuestions } from '../records/questions'
 import { screeningRule } from '../records/rules'
+import { requireStageFollowUpAdmin, stageFollowUp, validateStageFollowUp } from '../records/stage-follow-ups'
 import { fieldSchema, hiringViews } from '../fields/commands'
 
 /** Only configuration commands cross from a trial to production. Trial records never do. */
 export const CONFIG_COMMANDS: Record<string, (s: State, a: Actor, b: Data) => Data> = {
   'application-email-timing': configureStatusTiming, 'field-schema': fieldSchema, 'hiring-view': hiringViews, 'vacancy-stages': stages, rubric, 'interview-plan': plan, 'interview-kit': kit,
-  'job-questions': jobQuestions, 'screening-rule': screeningRule, 'approval-routing': approvalRouting, 'workflow-connectors': workflowConnectors,
+  'job-questions': jobQuestions, 'screening-rule': screeningRule, 'approval-routing': approvalRouting, 'workflow-connectors': workflowConnectors, 'stage-follow-up': stageFollowUp,
 }
 
 export function settingsJob(s: State, a: Actor, id: unknown) {
@@ -45,16 +46,34 @@ function workflowConnectors(s: State, a: Actor, b: Data) {
 
 export function configuration(s: State, id: string) {
   const v = s.get('vacancy', id)
-  return structuredClone({ applicationEmailTiming: v.applicationEmailTiming ?? null, applicationEmailTimingBy: v.applicationEmailTimingBy ?? null, stages: v.stages, rubrics: v.rubrics, plan: v.plan, questions: v.questions ?? [], customSchema: v.customSchema ?? [], hiringViews: v.hiringViews ?? [], approvalRouting: v.approvalRouting ?? {}, approvalChain: v.approvalChain ?? null, workflowConnectors: v.workflowConnectors ?? [], rules: s.scan('screening-rule').filter(r => r.vacancy === id) })
+  return structuredClone({ applicationEmailTiming: v.applicationEmailTiming ?? null, applicationEmailTimingBy: v.applicationEmailTimingBy ?? null, stages: v.stages, rubrics: v.rubrics, plan: v.plan, questions: v.questions ?? [], customSchema: v.customSchema ?? [], hiringViews: v.hiringViews ?? [], approvalRouting: v.approvalRouting ?? {}, approvalChain: v.approvalChain ?? null, workflowConnectors: v.workflowConnectors ?? [], stageFollowUp: v.stageFollowUp ?? null, rules: s.scan('screening-rule').filter(r => r.vacancy === id) })
 }
 
-export function installConfiguration(s: State, id: string, config: Data) {
-  const { rules, ...fields } = config
+export function installConfiguration(s: State, id: string, config: Data, followUpDeployment?: string | null) {
+  const { rules, stageFollowUp = null, ...fields } = config
   const current = s.get('vacancy', id), history = [...(current.approvalChainHistory ?? [])]
   if (fields.approvalChain && !history.some((chain: Data) => chain.version === fields.approvalChain.version)) history.push(structuredClone(fields.approvalChain))
   s.put('vacancy', id, { ...current, ...fields, approvalChainHistory: history })
+  installStageFollowUp(s, id, stageFollowUp, followUpDeployment)
   for (const r of s.scan('screening-rule').filter(r => r.vacancy === id)) if (!rules.some((n: Data) => n.id === r.id)) s.remove('screening-rule', r.id)
   for (const r of rules) s.put('screening-rule', r.id, r)
+}
+
+export function installStageFollowUp(s: State, id: string, rule: Data | null, deployment?: string | null) {
+  const current = s.get('vacancy', id), history = current.stageFollowUpHistory ?? []
+  if (canonical(current.stageFollowUp ?? null) === canonical(rule)) return
+  const known = !rule || history.some((version: Data) => version.version === rule.version)
+  s.put('vacancy', id, { ...current, stageFollowUp: rule, stageFollowUpHistory: known ? history : [...history, structuredClone(rule)],
+    ...(deployment !== undefined ? { stageFollowUpDeployment: deployment } : {}) })
+}
+
+export function changesStageFollowUp(before: Data, after: Data) {
+  return canonical(before.stageFollowUp ?? null) !== canonical(after.stageFollowUp ?? null)
+}
+
+export function changesOnlyStageFollowUp(before: Data, after: Data) {
+  const { stageFollowUp: previous, ...restBefore } = before, { stageFollowUp: next, ...restAfter } = after
+  return canonical(previous ?? null) !== canonical(next ?? null) && canonical(restBefore) === canonical(restAfter)
 }
 
 export function editConfiguration(s: State, a: Actor, id: string, edits: Data[]) {
@@ -95,6 +114,10 @@ export function validateConfiguration(s: State, a: Actor, id: string, config: Da
     const x = r.versions.at(-1)
     screeningRule(isolated, a, { id: r.id, name: r.name, question: x.question, when: x.when, then: x.then, active: r.active })
   }
+  if (changesStageFollowUp(live, config)) {
+    requireStageFollowUpAdmin(a)
+    if (config.stageFollowUp) validateStageFollowUp(isolated, isolated.get('vacancy', id), config.stageFollowUp)
+  }
 }
 
 /** Fenced dependencies include absence, permissions, selected history and scheduling facts.
@@ -122,6 +145,13 @@ export function configurationImpact(s: State, before: Data, after: Data, actor?:
     savedViews: c => (c.hiringViews ?? []).map((v: Data) => `${v.name}: query ${v.query || 'none'}; filters ${v.filters.map((filter: Data) => `${(c.customSchema ?? []).find((f: Data) => f.id === filter.field)?.name ?? 'Retired field'} equals ${String(filter.equals)}`).join(', ') || 'none'}; tags ${v.tags.join(', ') || 'none'}`).join('; ') || 'No team hiring views',
     approvals: c => (c.approvalChain ? 'Headcount chain ' + c.approvalChain.version.slice(0, 8) + ': ' + c.approvalChain.steps.map((step: Data) => step.approvers.join(' and ')).join(' → ') + '; ' : '') + (Object.entries(c.approvalRouting).map(([kind, who]) => `${kind}: ${who}`).join('; ') || 'Person selected when requesting approval'),
     rules: c => c.rules.map((r: Data) => { const x = r.versions.at(-1), action = x.then; return `${r.name} v${x.version} (${r.active ? 'enabled' : 'disabled'}): ${x.questionText}; condition ${canonical(x.when)}; ${action.kind}${action.stage ? ' to ' + stage(c, action.stage) : action.tag ? ': ' + action.tag : action.reviewer ? ': ' + action.reviewer : action.reason ? ': ' + action.reason : ''}` }).join('; ') || 'No rules',
+    'Stage follow-up': c => {
+      const rule = c.stageFollowUp
+      if (!rule) return 'No stage follow-up'
+      const when = rule.when
+      const condition = when.equals?.join(' or ') ?? [when.min !== undefined && `at least ${when.min}`, when.below !== undefined && `below ${when.below}`, when.onOrAfter && `on or after ${when.onOrAfter}`, when.onOrBefore && `on or before ${when.onOrBefore}`].filter(Boolean).join(' and ')
+      return `${stage(c, rule.stage)} · ${rule.questionText} ${condition} · ${rule.note} · ${rule.owner} · due in ${rule.dueDays} calendar days · version ${rule.version.slice(0, 8)}`
+    },
     connectors: c => c.workflowConnectors.map((id: string) => PROVIDERS.find(p => p.id === id)?.name ?? id).join(', ') || 'No connector references',
   }
   return Object.entries(describe).map(([area, describe]) => ({ area, before: describe(before), after: describe(after) })).filter(d => d.before !== d.after)
