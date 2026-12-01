@@ -58,8 +58,8 @@ job board instead.
 ## Stop and start again
 
 `rer dev --stop` stops Lodge. `rer dev` starts it again with everything as you
-left it. To sign in again later, open `/signin`, ask for a sign-in link and
-read it with `rer outbox`: on your own computer no email leaves the machine.
+left it. To sign in again during local development, run `rer dev` from the
+same checkout and open the private `RER_OPEN` URL it prints.
 
 Next, [create your first vacancy](first-vacancy.md) or
 [adapt Lodge for your business](adapting-lodge.md).

@@ -21,8 +21,9 @@ rer dev
 Open the private `RER_OPEN` URL on the computer running Lodge. Finish owner
 setup at `/setup`, then open the hiring workspace at `/app`. The Base Lobby
 is at `/`, the sign-in page is at `/signin`, and the public application pages
-are at `/jobs`. For an ordinary one-use link, request it at `/signin` and read
-it with `rer outbox`. No mail or provider account is needed locally.
+are at `/jobs`. To sign in again during local development, run `rer dev` from
+the same checkout and open its `RER_OPEN` URL. No mail or provider account is
+needed locally.
 `rer dev --stop` stops the server. If it reports a lifecycle error, check
 `/health` at the previous local origin. The listener can already be closed.
 

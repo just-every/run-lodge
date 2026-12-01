@@ -235,7 +235,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "407fac7b56572d7550eeeba9f274ede11542213f7ae4fe451aa02b2e4f670286",
+      "sha256": "3a1fa053580e02b52bf36277ad81d1f1e8b67fd10ff1db5828fc5caf6c23ba83",
       "executable": false
     },
     "docs/interviews-and-scorecards.md": {
@@ -807,7 +807,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "7cf381796d27210298febdc6654217746f19b3f66c6e84ca2bc0634a1d0a960d",
+      "sha256": "ab259701990513dc5aa0d1c32bf0f868a2a268f6272bf3d742da18f95f533416",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
