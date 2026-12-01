@@ -46,9 +46,9 @@ export function delayAnalysis(s: State, a: Actor, w: WorkspaceRecords, input: De
       if (!app.imported && job.stages.some((st: Data) => st.id === start.to)) intervals.push({ stage: start.to, label: job.stages.find((st: Data) => st.id === start.to).name, start: start.id, end: end.id, from: start.at, to: end.at, hours: (Date.parse(end.at) - Date.parse(start.at)) / 3600000 })
     }
     if (app.status === 'active') missing.push('Current open stage is unfinished and excluded from completed intervals.')
-    const offers = w.offers.filter(o => o.application === app.id).map(o => {
+    const offers = w.offers.filter(o => o.application === app.id && !o.replaces).map(o => {
       const complete = !app.imported && dated(o.createdAt) && dated(o.outcomeAt) && Date.parse(o.outcomeAt) >= Date.parse(o.createdAt)
-      return { ...source('offer', o.id), status: o.status, createdAt: o.createdAt ?? null, outcomeAt: o.outcomeAt ?? null, hoursToOutcome: complete ? (Date.parse(o.outcomeAt) - Date.parse(o.createdAt)) / 3600000 : null }
+      return { ...source('offer', o.id), status: o.status === 'superseded' ? 'accepted' : o.status, createdAt: o.createdAt ?? null, outcomeAt: o.outcomeAt ?? null, hoursToOutcome: complete ? (Date.parse(o.outcomeAt) - Date.parse(o.createdAt)) / 3600000 : null }
     })
     const accepted = offers.filter(o => o.status === 'accepted')
     const firstAcceptance = accepted.filter(o => dated(o.outcomeAt)).sort((x, y) => Date.parse(x.outcomeAt) - Date.parse(y.outcomeAt))[0]

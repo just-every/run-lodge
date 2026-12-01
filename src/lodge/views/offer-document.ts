@@ -31,7 +31,11 @@ export async function renderOfferDocument(s: State, application: Data, terms: Da
     return required(terms[field], field)
   }
   // Replacement callbacks keep literal dollar signs and merge-like candidate text unchanged.
-  const text = 'PREPARED, UNSENT — Lodge has not sent this offer.\n\n' + body.replace(/\{\{([\s\S]*?)\}\}/g, (_match, field: string) => mergeValue(field.trim() as OfferMergeField))
+  const merged = body.replace(/\{\{([\s\S]*?)\}\}/g, (_match, field: string) => mergeValue(field.trim() as OfferMergeField))
+  const revisedDate = terms.replaces && !/\{\{\s*startDate\s*\}\}/.test(body)
+    ? `Revised start date: ${terms.startDate}. This date supersedes any other start date in this offer.\n\n`
+    : ''
+  const text = 'PREPARED, UNSENT — Lodge has not sent this offer.\n\n' + revisedDate + merged
   return {
     text, sha256: await sha256(text),
     template: { id: snapshot.templateId, version: snapshot.version, name: snapshot.name },

@@ -2,7 +2,7 @@ import type { State } from '../core/state'
 import { can, managesVacancy, requireApplication, requireCan, requireManages } from '../core/access'
 import { now, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { approvedNow, versionOf } from '../records/approvals'
-import { accept } from '../records/offers'
+import { accept, acceptReplacement, signableOffer } from '../records/offers'
 import { storeDocument } from '../records/documents'
 import { isDesignated } from './disclosure'
 import { LIMITS, event, expire, lapsed, notifyManagers, queueNotice, signerSeesOffer } from './envelope'
@@ -90,7 +90,10 @@ export async function withdraw(s: State, e: Data, cookie: string | undefined): P
   const who = await verified(s, e, cookie); if (!who.ok) return who
   s.put('esign-envelope', e.id, { ...e, status: 'withdrawn', linkHash: null, gate: { ...e.gate, current: null, sessions: [] }, endedAt: now(), consentWithdrawnAt: now() })
   event(s, e, 'esign-consent-withdrawn')
-  notifyManagers(s, e, 'The candidate withdrew consent to sign electronically', 'The offer stays open; continue on paper or record it as signed outside Lodge.')
+  const offer = s.get('offer', e.offer)
+  notifyManagers(s, e, 'The candidate withdrew consent to sign electronically', offer.replaces
+    ? 'The current signed offer stays in effect. Withdraw the replacement or send a new signing request.'
+    : 'The offer stays open; continue on paper or record it as signed outside Lodge.')
   return { ok: true }
 }
 
@@ -109,7 +112,7 @@ export async function sign(s: State, e: Data, cookie: string | undefined, input:
   if (!name || name.length > 200) return refuse(400, 'Type your full name (up to 200 characters) to sign.')
   const offer = s.get('offer', e.offer), app = s.get('application', e.application)
   if (input.hash !== e.documentSha256 || input.hash !== offer.document?.sha256) return refuse(409, 'The offer changed since you opened it. Ask the employer for a new signing request.')
-  if (offer.status !== 'draft' || app.status !== 'active' || !(await approvedNow(s, 'offer', offer)) || (await versionOf(s, 'offer', offer)) !== e.termsVersion) return refuse(409, 'This offer is no longer approved as you read it. Ask the employer for a new signing request.')
+  if (!signableOffer(s, offer, app) || !(await approvedNow(s, 'offer', offer)) || (await versionOf(s, 'offer', offer)) !== e.termsVersion) return refuse(409, 'This offer is no longer approved as you read it. Ask the employer for a new signing request.')
   const signed = { ...e, signature: { name, at: now(), ip: edge.ip, ua: edge.ua, hash: e.documentSha256 }, gate: endSigning(e.gate) }
   event(s, e, 'esign-signed', { sha256: e.documentSha256 })
   if (e.countersign.required) {
@@ -142,7 +145,7 @@ export async function countersign(s: State, a: Actor, b: Data, edge: Edge, signI
   if (refusal) return { ok: false, ...refusal }
   const name = text(b.name, 'Your full name', 200)
   if (b.hash !== e.documentSha256 || offer.document?.sha256 !== e.documentSha256) return refuse(409, 'The offer changed since you opened it')
-  if (offer.status !== 'draft' || app.status !== 'active' || !(await approvedNow(s, 'offer', offer)) || (await versionOf(s, 'offer', offer)) !== e.termsVersion) return refuse(409, 'This offer is no longer approved as signed')
+  if (!signableOffer(s, offer, app) || !(await approvedNow(s, 'offer', offer)) || (await versionOf(s, 'offer', offer)) !== e.termsVersion) return refuse(409, 'This offer is no longer approved as signed')
   const done = { ...e, countersignature: { name, email: a.email, at: now(), ip: edge.ip, ua: edge.ua, signInAt: new Date(signInAt).toISOString(), designation: e.countersign.designation } }
   event(s, e, 'esign-countersigned', {}, a)
   return { ok: true, envelope: await complete(s, done, a) }
@@ -165,7 +168,8 @@ async function complete(s: State, e: Data, by: Actor | null): Promise<Data> {
   })
   event(s, e, 'esign-completed', { sealedSha256: sealedSha, certificateSha256: certificateSha }, by)
   const signature = { kind: 'native', label: 'accepted, signed in Lodge (native e-signature)', envelope: e.id, document: sealedDoc.id, sha256: sealedSha, certificate: certDoc.id, certificateSha256: certificateSha, approvedSha256: offer.document.sha256, termsVersion: e.termsVersion, completedAt, providerVerified: false }
-  accept(s, by, offer, app, vacancy, 'signed in Lodge (native e-signature)', { signature })
+  if (offer.replaces) acceptReplacement(s, by, offer, app, signature)
+  else accept(s, by, offer, app, vacancy, 'signed in Lodge (native e-signature)', { signature })
   queueNotice(s, record, 'completion', { copyToken })
   return record
 }

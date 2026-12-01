@@ -35,6 +35,6 @@ export function OfferDocument({ offer, app, v, w, mutate }: Pick<PageProps, 'w' 
     <p className="hint">Prepared, unsent. Approval binds this document and every compensation term. SHA-256 <code>{offer.document.sha256}</code></p>
     <pre>{offer.document.text}</pre>
     {offer.approvedNow && <p><a href={`/api/lodge/download/prepared-offer/${offer.id}`}>Download approved document (unsent)</a></p>}
-    {offer.status === 'draft' && <details><summary>Revise prepared offer (needs approval again)</summary><OfferForm app={app} v={v} w={w} mutate={mutate} offer={offer} /></details>}
+    {offer.status === 'draft' && !offer.replaces && <details><summary>Revise prepared offer (needs approval again)</summary><OfferForm app={app} v={v} w={w} mutate={mutate} offer={offer} /></details>}
   </section>
 }

@@ -37,10 +37,12 @@ export function Messages({ app, w, mutate }: { app: D; w: D; mutate: PageProps['
 
 export function Offers({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate: PageProps['mutate'] }) {
   const list = w.offers.filter((o: D) => o.application === app.id)
+  const hasDraft = list.some((o: D) => o.status === 'draft')
   return <section className="card">
     <h3>Offer</h3>
     {list.map((o: D) => <article key={o.id} className="card">
       <h4>{o.title} · {money(o.salary)} · starts {day(o.startDate)}{o.opening && ` · opening ${v?.openings?.find((x: D) => x.id === o.opening)?.code ?? ''}`} {o.status === 'draft' ? approvalState(o, w) : <Status tone={tone(o.status)}>{o.status}</Status>}</h4>
+      {o.status === 'draft' && o.replaces && <p className="hint">Replacement offer. The current signed start date stays in the HR handoff until this offer is fully signed.</p>}
       {o.signature && o.signature.kind !== 'native' && <p className="hint"><strong>{o.signature.label[0].toUpperCase() + o.signature.label.slice(1)}.</strong> Signed original <a href={`/api/lodge/download/document/${o.signature.document}`}>on file</a> ({o.signature.method === 'hris' ? 'signed in the HR system' : o.signature.method === 'paper' ? 'signed on paper' : 'signed in another tool'}), SHA-256 {o.signature.sha256.slice(0, 12)}…, attested by {person(w, o.signature.attestedBy)}{o.signature.differences ? `; differences: ${o.signature.differences}` : '; no differences named'}.</p>}
       {o.rangeWarning && <p className="warn">{o.rangeWarning}.</p>}
       {o.conditional && <p className="hint">Conditional offer: any background check comes after it.</p>}
@@ -48,14 +50,21 @@ export function Offers({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate: Pag
       <OfferDocument offer={o} app={app} v={v} w={w} mutate={mutate} />
       <EsignPanel offer={o} app={app} w={w} mutate={mutate} />
       <p><a href={`/api/lodge/download/packet/${o.id}`}>Approval packet (JSON)</a>{o.status === 'accepted' && <> · <a href={`/api/lodge/download/handoff/${o.id}`}>HR handoff (JSON)</a></>}</p>
+      {app.status === 'hired' && o.status === 'accepted' && o.signature?.kind === 'native' && !hasDraft && <details><summary>Revise start date and re-sign</summary>
+        <Form label="Prepare replacement offer" compact onSubmit={x => mutate('offer-revise-start-date', { id: o.id, startDate: x.startDate })}>
+          <Field label="New start date" name="startDate" type="date" defaultValue={o.startDate} />
+        </Form>
+      </details>}
       {o.status === 'draft' && <>
         {!o.approvedNow && o.document && <Form label="Request document approval" compact onSubmit={() => mutate('request-offer-approval', { id: o.id })}><p>Routed to {person(w, o.rangeWarning ? o.document.exceptionApprover : o.document.normalApprover)}{o.rangeWarning ? ' for the compensation exception' : ''}.</p></Form>}
         {!o.approvedNow && !o.document && <Form label="Request offer approval" compact onSubmit={x => mutate('request-offer-approval', { id: o.id, approver: x.approver })}><Field label="Approver" name="approver" options={memberOptions(w.members, 'approver')} /></Form>}
-        <Form label="Record outcome" compact onSubmit={x => mutate('offer-outcome', { id: o.id, outcome: x.outcome, reason: x.reason })}>
+        {o.replaces ? <Form label="Withdraw replacement offer" compact onSubmit={x => mutate('offer-outcome', { id: o.id, outcome: 'withdrawn', reason: x.reason })}>
+          <Field label="Reason" name="reason" />
+        </Form> : <Form label="Record outcome" compact onSubmit={x => mutate('offer-outcome', { id: o.id, outcome: x.outcome, reason: x.reason })}>
           <Field label="Outcome" name="outcome" options={[{ value: 'accepted', label: 'Accepted' }, { value: 'declined', label: 'Declined' }, { value: 'withdrawn', label: 'Withdrawn by us' }]} />
           <Field label="Note" name="reason" />
-        </Form>
-        {o.approvedNow && <details><summary>Signed outside Lodge</summary>
+        </Form>}
+        {o.approvedNow && !o.replaces && <details><summary>Signed outside Lodge</summary>
           <Form label="Record the signed original" compact onSubmit={async (x, form) => {
             const file = fileFrom(form, 'signed')
             if (!file) throw new Error('Choose the signed file')
@@ -69,6 +78,6 @@ export function Offers({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate: Pag
         </details>}
       </>}
     </article>)}
-    {app.status === 'active' && !list.some((o: D) => o.status === 'draft') && <details><summary>Prepare an offer</summary><OfferForm app={app} v={v} w={w} mutate={mutate} /></details>}
+    {app.status === 'active' && !hasDraft && <details><summary>Prepare an offer</summary><OfferForm app={app} v={v} w={w} mutate={mutate} /></details>}
   </section>
 }
