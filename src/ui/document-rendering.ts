@@ -67,15 +67,16 @@ export async function readDocument(bytes: ArrayBuffer, name: string, mediaType: 
   }
   if (/\.docx$/i.test(name) || mediaType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
     const { default: mammoth } = await import('mammoth/mammoth.browser')
-    if (textOnly) {
-      const result = await mammoth.extractRawText({ arrayBuffer: bytes })
-      return { pages: [{ text: result.value }], dispose() {} }
-    }
-    const result = await mammoth.convertToHtml({ arrayBuffer: bytes }, { externalFileAccess: false })
+    // Mammoth's raw text converter drops manual line breaks, which can join section headings to their contents.
+    const result = await mammoth.convertToHtml({ arrayBuffer: bytes }, {
+      externalFileAccess: false,
+      convertImage: textOnly ? mammoth.images.imgElement(async () => ({ src: '' })) : undefined,
+    })
     const html = readableHtml(result.value), dom = new DOMParser().parseFromString(html, 'text/html')
     for (const element of dom.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,tr')) element.append('\n')
     for (const element of dom.querySelectorAll('br')) element.replaceWith('\n')
-    return { pages: [{ html, text: dom.body.textContent ?? '' }], dispose() {} }
+    const text = dom.body.textContent ?? ''
+    return { pages: [textOnly ? { text } : { html, text }], dispose() {} }
   }
   if (!textOnly && /^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(mediaType)) {
     const image = URL.createObjectURL(new Blob([bytes], { type: mediaType }))

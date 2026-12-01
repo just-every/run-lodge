@@ -75,6 +75,19 @@ export async function applicationResumePage(browser, { root, origin, run, eviden
 
    await page.goto(origin + '/app?job=' + job.id)
    const queue = page.getByRole('region', { name: 'Review queue', exact: true })
+   const visibleFacts = queue.getByRole('region', { name: 'Resume facts: ' + original.name, exact: true })
+   await expect(visibleFacts.locator('blockquote')).toHaveCount(3)
+   // The manager can keep reviewing the application after losing the recruiter's full view.
+   await run('hiring-team', { id: job.id, recruiters: [] })
+   await expect(visibleFacts.locator('blockquote')).toHaveCount(0)
+   for (const action of ['view', 'download']) {
+    assert.equal((await context.request.get(origin + `/api/lodge/${action}/document/` + original.id)).status(), 404)
+   }
+   await page.reload()
+   await expect(queue.getByRole('region', { name: 'Blind review resume' })).toBeVisible()
+   await expect(queue.getByRole('region', { name: /^Resume facts:/ })).toHaveCount(0)
+   await run('hiring-team', { id: job.id, recruiters: ['manager@dev.localhost'] })
+   await page.reload()
    for (const { name, file } of submissions) {
     await expect(queue.getByRole('button', { name, exact: true })).toBeVisible()
     const facts = queue.getByRole('region', { name: 'Resume facts: ' + file.name, exact: true })

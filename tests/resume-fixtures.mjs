@@ -12,10 +12,11 @@ export function resumeFiles(name = 'Robin Carter', email = 'robin.intake@example
  const xref = Buffer.byteLength(pdf)
  pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
  const xmlEscape = value => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+ const paragraph = lines => '<w:p><w:r>' + lines.map(line => '<w:t>' + xmlEscape(line) + '</w:t>').join('<w:br/>') + '</w:r></w:p>'
  const docx = zip(Object.entries({
   '[Content_Types].xml': '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
   '_rels/.rels': '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-  'word/document.xml': '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + lines.map(line => '<w:p><w:r><w:t>' + xmlEscape(line) + '</w:t></w:r></w:p>').join('') + '</w:body></w:document>',
+  'word/document.xml': '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + [lines.slice(0, 3), lines.slice(3)].map(paragraph).join('') + '</w:body></w:document>',
  }).map(([name, text]) => ({ name, bytes: Buffer.from(text) })))
  return [
   { name: prefix + '.pdf', mediaType: 'application/pdf', bytes: Buffer.from(pdf), source },
