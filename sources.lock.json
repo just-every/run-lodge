@@ -4807,7 +4807,7 @@
       "executable": false
     },
     "tests/analysis-flow.mjs": {
-      "sha256": "1593d2769e6d56e398ab4d5aef3c8d88da27a4c0c95dc7d75f3d3796a4049262",
+      "sha256": "b7fb0abf3379c6c85a6b0313bb7be70a087b37c15268503483b8d83a5187e161",
       "executable": false
     },
     "tests/analysis-live.mjs": {
@@ -5111,7 +5111,7 @@
       "executable": false
     },
     "tests/hiring-offers.test.mjs": {
-      "sha256": "1adf28fa92313361db892427a1435c9f92a06026956be37c406213c5069f41c7",
+      "sha256": "071d8b25f0fef96094f3aa374bf822e0409e5bf86406a105aeb50d2d666ec886",
       "executable": false
     },
     "tests/hiring-reports.test.mjs": {
@@ -5195,7 +5195,7 @@
       "executable": false
     },
     "tests/mobile-offline-flow.mjs": {
-      "sha256": "abf5ddb5b90642c30b3b961d77131aa765dc4968fffeb5fecdf5294ddd3a8083",
+      "sha256": "e8354cbcbc7b6ffbb47489a3b9b7a45656852b54c6f3f670500c2a381cf614b4",
       "executable": false
     },
     "tests/move-in.test.mjs": {
@@ -5327,7 +5327,7 @@
       "executable": false
     },
     "tests/security-proposals.mjs": {
-      "sha256": "6f60083f007be0a0da7f73f1851b8bc4f9e3afc5f2fe53c9fa85a2e4b3e23353",
+      "sha256": "43b1ea2e93f726b73a0c88e50158f515bd2c1d2aee89eca32d79425ad761ca5a",
       "executable": false
     },
     "tests/security-races.mjs": {

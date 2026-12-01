@@ -391,8 +391,13 @@ test('Lodge offers through native sessions and real D1', async t => {
     await cmd('publish', { id: job.id }, manager)
     assert.equal((await send('/api/lodge/command/interview-kit', { id: job.id, item: v.plan[0].id, purpose: 'Changed' }, manager)).status, 409, 'a published plan keeps its kits')
     const { application: app } = await cmd('candidate', { name: 'Theo Marsh', email: 'theo@example.test', source: 'Referral', consentBasis: 'referral', vacancy: job.id, resume: { name: 'theo.txt', mediaType: 'text/plain', base64: b64('Theo resume') } }, manager)
-    const plan = async (item, who) => { const iv = await cmd('interview', { application: app.id, planItem: item.id, participants: [who], slots: ['2026-11-10T15:00:00Z'] }, manager); await cmd('schedule', { interview: iv.id, slot: 0 }, manager); return iv }
-    const phone = await plan(v.plan[0], 'ivy@example.test'), onsite = await plan(v.plan[1], 'ian@example.test')
+    const plan = async (item, who, start) => {
+      const iv = await cmd('interview', { application: app.id, planItem: item.id, participants: [who], slots: [start] }, manager)
+      await cmd('schedule', { interview: iv.id, slot: 0 }, manager)
+      return iv
+    }
+    const phone = await plan(v.plan[0], 'ivy@example.test', '2026-11-10T15:00:00Z')
+    const onsite = await plan(v.plan[1], 'ian@example.test', '2026-11-10T16:00:00Z')
     // The invitation links to its kit; each panellist opens their own kit with only its focus and questions.
     const ics = (await send('/api/lodge/download/calendar/' + phone.id, undefined, ivy)).text.replace(/\r\n /g, '')
     assert.ok(ics.includes(`/app?kit=${phone.id}`))
