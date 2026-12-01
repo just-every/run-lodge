@@ -17,12 +17,37 @@ function UpdateEvidence({ update, follow }: { update: D; follow: PageProps['foll
   </>
 }
 
+function WeeklyResponses({ reports }: { reports: D[] }) {
+  const [selected, setSelected] = useState('')
+  const report = reports.find(r => r.vacancy === selected) ?? reports[0]
+  if (!report) return null
+  const t = times(report.timeZone), { counts } = report
+  return <section className="card" aria-label="Weekly candidate response report">
+    <h3>Weekly candidate response report</h3>
+    <label>Report job<select value={report.vacancy} onChange={e => setSelected(e.target.value)}>
+      {reports.map(r => <option key={r.vacancy} value={r.vacancy}>{r.title}</option>)}
+    </select></label>
+    <p>{t.day(report.from)} to {t.day(report.to)} · {report.timeZone}</p>
+    <dl>
+      <dt>Kept informed</dt><dd>{counts.keptInformed} with verified delivery</dd>
+      <dt>Overdue applications</dt><dd>{counts.overdue}</dd>
+      <dt>Pending among overdue</dt><dd>{counts.pending}</dd>
+      <dt>Unknown among overdue</dt><dd>{counts.unknown}</dd>
+    </dl>
+    <p>Verified counts use delivery receipts for the current response window. Overdue applications include unresolved windows from earlier weeks.</p>
+    {report.overdue.length ? <ul>{report.overdue.map((row: D) => <li key={row.application}>
+      <a href={row.link}>{row.name}</a> · Due {t.stamped(row.dueAt)} · {row.outcome === 'pending' ? 'Pending (unsent draft or queued email)' : 'Delivery unknown'}
+    </li>)}</ul> : <p>No overdue applications.</p>}
+  </section>
+}
+
 export function CandidateUpdates({ w, mutate, follow }: Pick<PageProps, 'w' | 'mutate' | 'follow'>) {
   const report = w.candidateUpdates
   if (!report) return null
   const packets = w.proposals.filter((p: D) => p.workflow === 'candidate-update')
   if (!report.policies.length && !packets.length) return null
   return <section aria-label="Candidate update review"><h2>Candidate update review</h2>
+    <WeeklyResponses reports={report.weekly} />
     <p>Your coding agent reads recorded windows through the authenticated candidate-updates API and authors proposals using reviewed text. A human accepts an unsent draft, then requests separate exact-text message approval. No automatic send is enabled.</p>
     <details><summary>Recorded response windows</summary>
       {!report.cases.length && <p>No eligible native response windows with reviewed text.</p>}

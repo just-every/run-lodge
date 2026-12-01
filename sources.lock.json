@@ -1207,7 +1207,7 @@
       "executable": false
     },
     "src/lodge/agents/candidate-updates.ts": {
-      "sha256": "b9407aefd8e3a334cec2878fd0c889de40ead93422e57c48c8f4d5cfa052eeda",
+      "sha256": "7ef7e70c62853b48c53c1fe538576c73432f598c2f53dee1c8289b3cc48cb563",
       "executable": false
     },
     "src/lodge/agents/coordination-cases.ts": {
@@ -4423,7 +4423,7 @@
       "executable": false
     },
     "src/ui/candidate-updates.tsx": {
-      "sha256": "be5ff879cd0054ee51967b73aa91b7fd7ebd5ce67723750ed81bcbcd763fc525",
+      "sha256": "fc24384eb6361e3e106d8372696738c8ee73e7841316aad51ae0e7685c28b7fd",
       "executable": false
     },
     "src/ui/candidates.tsx": {
