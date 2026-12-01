@@ -8,7 +8,7 @@ import { suspendOwnedWork } from '../enterprise/work'
 
 const MIN_RETENTION_DAYS = 30
 const MAX_RETENTION_DAYS = 3650
-const retentionIsSet = (days: number) => Number.isSafeInteger(days) && days >= MIN_RETENTION_DAYS && days <= MAX_RETENTION_DAYS
+export const retentionIsSet = (days: number) => Number.isSafeInteger(days) && days >= MIN_RETENTION_DAYS && days <= MAX_RETENTION_DAYS
 
 export function requireApplicantSettings(s: State) {
   const business = s.find('business', 'main')
