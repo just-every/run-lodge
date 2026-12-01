@@ -5259,7 +5259,7 @@
       "executable": false
     },
     "tests/esign-driver.mjs": {
-      "sha256": "e97464cf4c95e6b684c1def3ba4cff3348c66ade49e2764bdc754c7e5dd870af",
+      "sha256": "3a1a7b07891899eb2a6515148c3007ff259868b4ca8de324f332687737b83a15",
       "executable": false
     },
     "tests/events-page.mjs": {

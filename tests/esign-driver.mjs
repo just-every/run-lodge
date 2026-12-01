@@ -527,7 +527,8 @@ export async function replacementWorkspacePage(browser, { root, origin, evidence
    const newDraft = state.offers.find(o => o.status === 'draft' && o.replaces === replacement.id)
    assert.equal(newDraft.startDate, '2027-01-04')
    assert.equal(newDraft.approval?.status, 'pending')
-   assert.equal(await page.getByRole('link', { name: 'HR handoff (JSON)' }).getAttribute('href'), '/api/lodge/download/handoff/' + replacement.id)
+   const acceptance = page.getByRole('link', { name: 'Recorded acceptance (JSON)', exact: true })
+   assert.equal(await acceptance.getAttribute('href'), '/api/lodge/download/handoff/' + replacement.id)
    await fits(page, 'start-date replacement')
    await page.screenshot({ path: join(evidence, `OFFER-005-replacement-${width}.png`), fullPage: true })
   } finally {
