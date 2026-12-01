@@ -43,18 +43,15 @@
     },
     {
       "binding": "APPLICANT_PRIVACY_NOTICE",
-      "environment": "APPLICANT_PRIVACY_NOTICE",
-      "optional": true
+      "environment": "APPLICANT_PRIVACY_NOTICE"
     },
     {
       "binding": "ACCOMMODATION_CONTACT",
-      "environment": "ACCOMMODATION_CONTACT",
-      "optional": true
+      "environment": "ACCOMMODATION_CONTACT"
     },
     {
       "binding": "APPLICANT_RETENTION_DAYS",
-      "environment": "APPLICANT_RETENTION_DAYS",
-      "optional": true
+      "environment": "APPLICANT_RETENTION_DAYS"
     },
     {
       "binding": "MAIL_PROVIDER",

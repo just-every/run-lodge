@@ -34,7 +34,7 @@ const saved = page => page.getByText('Saved.', { exact: true }).waitFor()
 // The open application's record sits in tabs beside the board: Overview, Interviews, Scorecards, Decisions, Documents.
 const record = (page, name) => page.getByRole('tab', { name, exact: true }).click()
 
-export async function applicantSettingsJourney(owner, origin, business) {
+export async function applicantSettingsJourney(owner, origin, business, widths) {
   const { context, page } = owner
   const title = 'Field coordinator'
   const noticeUrl = 'https://employer.example.test/applicant-privacy'
@@ -74,11 +74,15 @@ export async function applicantSettingsJourney(owner, origin, business) {
     const apiResponse = await context.request.post(origin + '/api/lodge/command/publish', { headers: { origin }, data: { id: draft.id } })
     assert.equal(apiResponse.status(), 409)
     assert.deepEqual(await apiResponse.json(), { error: message })
-    await openDraft()
-    await publishButton.click()
-    const alert = page.getByRole('alert').filter({ hasText: message })
-    await alert.waitFor()
-    assert.equal(await alert.textContent(), message)
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 })
+      await openDraft()
+      await publishButton.click()
+      const alert = page.getByRole('alert').filter({ hasText: message })
+      await alert.waitFor()
+      assert.equal(await alert.textContent(), message)
+      await fits(page, `Publication hold at ${width}px`)
+    }
     assert.equal((await current(context, origin)).vacancies.find(v => v.id === draft.id).status, 'draft')
   }
 
