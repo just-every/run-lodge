@@ -5143,7 +5143,7 @@
       "executable": false
     },
     "tests/careers-driver.mjs": {
-      "sha256": "9a0584c6b74b3cef5de0f8c13f4d7f6a34cc876a57e08c9960ec8ec4f862f73c",
+      "sha256": "59db12406c9aec480875eda4894512f696d8974f8d8b1609037aaccd0c6ff483",
       "executable": false
     },
     "tests/clause-browser.mjs": {

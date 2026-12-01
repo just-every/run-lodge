@@ -94,7 +94,12 @@ async function brandedButton(button) {
   assert.equal(await button.evaluate(e => getComputedStyle(e).backgroundColor), expected, 'the employer primary color reaches the rendered control')
 }
 async function shot(page, evidence, name, width) {
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name + ' fits viewport')
+  await page.waitForLoadState('load')
+  const { scroll, viewport } = await page.evaluate(async () => {
+    await document.fonts.ready
+    return { scroll: document.documentElement.scrollWidth, viewport: innerWidth }
+  })
+  assert.ok(scroll <= viewport + 1, `${name} fits viewport (${scroll} ≤ ${viewport + 1})`)
   await page.screenshot({ path: join(evidence, `careers-${name}-${width}.png`), fullPage: true })
 }
 export async function careersPublicPage(browser, { origin, jobs, evidence, prefix = '' }) {
