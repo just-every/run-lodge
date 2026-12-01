@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1519b168de6031a9ab480b15c8ee28c625ce9efffc7b961a872c71fd31afabe5",
+      "sha256": "e2084f604f193e609233b2b86931fb6dfe8f1e115fac86eb2a7d14fa0b725d1a",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a5cbbe31cc3b9e3d67d1689cf0d33d805cfcb851f8b997b3484111f4c7e034f0",
+      "sha256": "a051b0f9a9bb447e0d1f9d2eeebd8951e9d0da964be284a465f58f9b43a5e5b4",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "12bbd4c94fb8f123531e4a255c2ad0dba013f2008015befaa0a4f42d9782657a",
+      "sha256": "3b2db2c4305d77a54a16a6c34e3388a8f6d3e096dd11266e95eded973457e6f0",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -1587,7 +1587,7 @@
       "executable": false
     },
     "src/lodge/http/candidate-pages.ts": {
-      "sha256": "90351a27f6625cc0e6feaaaac3e1028396ff528f4c6f23c40f3b853e1aa3cc08",
+      "sha256": "ce20dd2de22be3c2f55b0f4a77fb9b9f1127cc25dce0103baead936ea6bf3af9",
       "executable": false
     },
     "src/lodge/http/capture-pages.ts": {
@@ -1990,12 +1990,20 @@
       "sha256": "20437098caceb5736f7fa8ea541ff5ccdf7051d3aff7f1a63dcafa975e8bcb1f",
       "executable": false
     },
+    "src/lodge/surveys/forms.ts": {
+      "sha256": "3cccccd717a46c2e97f538685be3d385d3732eaad39636a45030e06b638ea372",
+      "executable": false
+    },
     "src/lodge/surveys/http.ts": {
-      "sha256": "ec17cbdb6340e7947955cd6861d4683d8dcae2932e57d756866a0600ed815401",
+      "sha256": "bc1f5cd111794c4cc03418de0a6759d986ca925c187dc95dd0c0b7e889b97c6e",
+      "executable": false
+    },
+    "src/lodge/surveys/portal.ts": {
+      "sha256": "2441fe6af360c1d403c253089124968df8a5530e50f5b31517689785966883c2",
       "executable": false
     },
     "src/lodge/surveys/records.ts": {
-      "sha256": "aaf858731e92e69306e4efbf8f620ba65cb37a23d18a42f2a751bb003a9c5579",
+      "sha256": "1dbce154806c1a8e7229f86c9cff537653cb2ba2e727efa7982be4449f7890f6",
       "executable": false
     },
     "src/lodge/views/activity.ts": {
@@ -5103,7 +5111,7 @@
       "executable": false
     },
     "tests/hiring-reports.test.mjs": {
-      "sha256": "d84640faee042f02e8be65b45613ea95d8144522e77d8220d38c469b73ebc6b2",
+      "sha256": "7c22ae4bbf89abf355b207a653b4e2627b006f04ab31d9cf7dee237793908cfd",
       "executable": false
     },
     "tests/hiring-security.test.mjs": {
@@ -5336,6 +5344,10 @@
     },
     "tests/sourcing-proposal-flow.mjs": {
       "sha256": "beccd28e7f337c4b31969a5feb915402632e1e6f50b7614a1bd121056a4a99e7",
+      "executable": false
+    },
+    "tests/survey-portal-flow.mjs": {
+      "sha256": "273cb24730166dc1faa8ca57c923e1f2de69dcd8c490601b943794dfca5f8d95",
       "executable": false
     },
     "tests/surveys-driver.mjs": {

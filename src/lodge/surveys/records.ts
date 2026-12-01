@@ -35,7 +35,7 @@ export function surveyConsent(s: State, a: Actor, b: Data) {
 const storedExpiry = (r: Data) => r.expiresAt ? Date.parse(r.expiresAt) : r.at ? Date.parse(r.at) + 30 * 86400000 : 0
 export const retained = (r: Data) => storedExpiry(r) > Date.now()
 const candidateDeadline = (c: Data) => c.retainUntil ? Date.parse(c.retainUntil + 'T23:59:59.999Z') : Infinity
-const surveyDeadline = (c: Data) => new Date(Math.min(Date.now() + 30 * 86400000, candidateDeadline(c))).toISOString()
+export const surveyDeadline = (c: Data, from = Date.now()) => new Date(Math.min(from + 30 * 86400000, candidateDeadline(c))).toISOString()
 
 // A shortened retention period also bounds existing answers. Anonymous cohorts
 // inherit the shortest member deadline without storing an identity on an answer.
@@ -83,7 +83,11 @@ export async function invitationFor(s: State, token: string) {
 }
 
 export async function respond(s: State, token: string, b: Data) {
-  const row = await invitationFor(s, token)
+  recordSurveyResponse(s, await invitationFor(s, token), b)
+}
+
+export function recordSurveyResponse(s: State, row: Data, b: Data) {
+  requireThat(!s.find('survey-receipt', row.id), 'This survey was already answered', 409)
   requireThat(b.consent === 'yes', 'Choose to share your experience')
   const mode = oneOf(b.mode, ['anonymous', 'identified'], 'Response identity')
   requireThat(mode !== 'identified' || b.identify === 'yes', 'Explicitly agree to attach your identity')
@@ -94,6 +98,14 @@ export async function respond(s: State, token: string, b: Data) {
   s.put('survey-receipt', row.id, { candidate: row.candidate, application: row.application, survey: row.survey, version: row.version, expiresAt: row.expiresAt })
   s.remove('survey-invitation', row.id)
   // No response event, timestamp or id is put in a candidate's activity or audit.
+}
+
+export function countSurveyInvitation(s: State, row: Data, channel: 'email' | 'portal') {
+  const expiresAt = row.expiresAt.slice(0, 10) + 'T00:00:00.000Z'
+  const bucket = row.survey + ':' + row.version + ':' + expiresAt
+  const id = channel === 'portal' ? bucket + ':portal' : bucket
+  const count = s.find('survey-denominator', id)?.count ?? 0
+  s.put('survey-denominator', id, { survey: row.survey, version: row.version, expiresAt, channel, count: count + 1 })
 }
 
 export async function stopSurveys(s: State, token: string) {
@@ -108,9 +120,12 @@ export async function stopSurveys(s: State, token: string) {
 export function surveyReport(s: State, a: Actor) {
   requireAdmin(a)
   const surveys = s.all('survey').filter(r => { const v = s.find('vacancy', r.vacancy); return v && cleared(a, v, 'confidential') && s.all('application').filter(app => app.vacancy === v.id).every(app => canSeeApplication(s, a, app)) })
-  return { minimumSample: 5, definition: 'Responses divided by invitations handed to the mail provider. Provider acceptance is not delivery. Results below five responses are suppressed. Experience ratings never score suitability.', surveys: surveys.map(r => {
+  return { minimumSample: 5, definition: 'Response rate uses mail-provider handoffs and candidate portal opt-ins. Provider acceptance is not delivery. Results below five responses are suppressed. Experience ratings never score suitability.', surveys: surveys.map(r => {
     const responses = s.all('survey-response').filter(x => x.survey === r.id && x.version === r.version && readable(s, x))
-    const count = s.all('survey-denominator').filter(x => x.survey === r.id && x.version === r.version && readable(s, x)).reduce((n, x) => n + x.count, 0)
+    const invitations = s.all('survey-denominator').filter(x => x.survey === r.id && x.version === r.version && readable(s, x))
+    const portalOptIns = invitations.filter(x => x.channel === 'portal').reduce((n, x) => n + x.count, 0)
+    const emailHandoffs = invitations.filter(x => x.channel !== 'portal').reduce((n, x) => n + x.count, 0)
+    const count = emailHandoffs + portalOptIns
     const suppressed = responses.length < 5
     const identified = suppressed ? [] : responses.filter(x => x.consent && x.application).flatMap(x => {
       const app = s.find('application', x.application), c = s.find('candidate', x.candidate)
@@ -119,7 +134,7 @@ export function surveyReport(s: State, a: Actor) {
       const scheduled = s.all('interview').filter(iv => iv.application === app.id && iv.start)
       return [{ application: app.id, candidateName: c.name, scores: x.scores, stageDays: events.length ? Math.max(0, Math.floor((Date.parse(events.at(-1)!.at) - Date.parse(events[0].at)) / 86400000)) : 0, schedulingHours: scheduled.map(iv => Math.max(0, Math.round((Date.parse(iv.start) - Date.parse(app.submittedAt)) / 3600000))) }]
     })
-    return { ...r, id: r.id, title: r.title, version: r.version, questions: r.questions, invitations: count, responses: responses.length, responseRate: count ? responses.length / count : null, suppressed, averages: suppressed ? null : r.questions.map((_: string, i: number) => responses.reduce((n, x) => n + x.scores[i], 0) / responses.length), identified }
+    return { ...r, id: r.id, title: r.title, version: r.version, questions: r.questions, invitations: count, emailHandoffs, portalOptIns, responses: responses.length, responseRate: count ? responses.length / count : null, suppressed, averages: suppressed ? null : r.questions.map((_: string, i: number) => responses.reduce((n, x) => n + x.scores[i], 0) / responses.length), identified }
   }) }
 }
 
