@@ -3,6 +3,8 @@ import { canReview, managesVacancy, onPanel, requireApplication, requireManages,
 import { email, instant, integer, list, now, oneOf, optionalText, requireThat, scope, text, uid, type Actor, type Data } from '../core/types'
 import { businessZone, isZone } from '../core/time'
 import { notifyInterview } from '../notify/emit'
+import { bookingConflicts } from '../scheduling/booking-conflicts'
+import { roomNames } from '../scheduling/pools'
 
 // Flow 8: plan an interview from the vacancy's plan, collect availability from
 // the panel and the candidate, schedule one slot and hand out calendar files.
@@ -27,9 +29,12 @@ export function interview(s: State, a: Actor, b: Data) {
   }
   const slots = list(b.slots, 'Proposed times', 12, x => instant(x, 'Proposed time'))
   requireThat(slots.length > 0, 'Propose at least one time')
+  const room = optionalText(b.room, 'Room', 80)
+  requireThat(!room || roomNames(s, vacancy.id).includes(room), 'Choose a declared room')
   const record = s.put('interview', uid(), {
     application: app.id, vacancy: vacancy.id, planItem: item.id, title: `${item.name}: ${vacancy.title}`, durationMinutes: integer(b.durationMinutes ?? item.durationMinutes, 'Duration', 10, 480),
-    participants: [...new Set(participants)], slots, availability: {}, candidateToken: token(), location: optionalText(b.location, 'Location or video link', 500), timezone: isZone(b.timezone) ? b.timezone : businessZone(s.find('business', 'main')),
+    participants: [...new Set(participants)], slots, availability: {}, candidateToken: token(),
+    ...(room ? { room } : {}), location: optionalText(b.location, 'Location or video link', 500) || room, timezone: isZone(b.timezone) ? b.timezone : businessZone(s.find('business', 'main')),
     status: 'proposed', createdBy: a.email, createdAt: now(), observations: [{ kind: 'proposed', at: now() }],
   })
   s.audit(a, 'interview-proposed', 'interview:' + record.id)
@@ -76,7 +81,10 @@ export function schedule(s: State, a: Actor, b: Data) {
   requireManages(a, s.get('vacancy', app.vacancy))
   requireThat(iv.status === 'proposed', 'This interview is already scheduled or canceled', 409)
   const index = integer(b.slot, 'Time', 0, iv.slots.length - 1)
-  const record = s.put('interview', iv.id, { ...iv, status: 'scheduled', start: iv.slots[index], scheduledBy: a.email, scheduledAt: now(), observations: [...(iv.observations ?? []), { kind: 'scheduled', at: now(), slot: index }] })
+  const start = iv.slots[index]
+  const [conflicts] = bookingConflicts(s, app, iv, [start])
+  requireThat(!conflicts.length, conflicts.join('. '), 409)
+  const record = s.put('interview', iv.id, { ...iv, status: 'scheduled', start, scheduledBy: a.email, scheduledAt: now(), observations: [...(iv.observations ?? []), { kind: 'scheduled', at: now(), slot: index }] })
   s.audit(a, 'interview-scheduled', 'interview:' + iv.id, { start: record.start })
   notifyInterview(s, record, a.email, 'scheduled')
   return record

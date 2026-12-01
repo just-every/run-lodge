@@ -76,7 +76,7 @@ function solve(s: State, app: Data, config: Data, request: Data) {
       if (!covered(request.candidateAvailability, at)) { fail(title + ': candidate has no recorded availability'); continue }
       if (selected.some(i => overlaps(i, at, request.candidateBreakMinutes)) || booked.some(i => i.application === app.id && overlaps(i, at, request.candidateBreakMinutes))) { fail(title + ': candidate sessions overlap or have insufficient break'); continue }
       const room = config.rooms.find((r: Data) => r.name === session.room)
-      if (session.room && (!room || !covered(room.availability, at) || room.busy.some((r: Data) => overlaps(interval(r), at)) || selected.some(i => i.room === session.room && overlaps(i, at)) || booked.some(i => i.location === session.room && overlaps(i, at)))) { fail(title + ': declared room is unavailable or occupied'); continue }
+      if (session.room && (!room || !covered(room.availability, at) || room.busy.some((r: Data) => overlaps(interval(r), at)) || selected.some(i => i.room === session.room && overlaps(i, at)) || booked.some(i => (i.room || i.location) === session.room && overlaps(i, at)))) { fail(title + ': declared room is unavailable or occupied'); continue }
       for (const panel of panels) {
         if (++attempts > 20000) { limited = true; return }
         if (panel.some(who => request.excluded.includes(who) || !fitsMember(who, at, selected, title))) continue

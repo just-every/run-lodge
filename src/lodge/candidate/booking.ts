@@ -1,7 +1,9 @@
 import type { State } from '../core/state'
-import { canReview, requireApplication, requireManages } from '../core/access'
+import { requireApplication, requireManages } from '../core/access'
 import { now, requireThat, text, type Actor, type Data } from '../core/types'
 import { notifyInterview } from '../notify/emit'
+import { bookingConflicts } from '../scheduling/booking-conflicts'
+import { eligible } from '../scheduling/pools'
 
 /** Staff explicitly share only the interview title/location and panel-approved proposed times. */
 export function selfScheduling(s: State, a: Actor, b: Data) {
@@ -19,23 +21,13 @@ export function ownInterview(s: State, app: Data, id: string) {
   return iv
 }
 
-/** Conflicts fence the complete interview set, including concurrent bookings on another application. */
 export function bookableSlots(s: State, app: Data, iv: Data) {
   if (!iv.selfScheduling?.enabled || app.status !== 'active' || !['proposed', 'scheduled'].includes(iv.status)) return []
-  const members = iv.participants.map((p: string) => s.find('member', p))
-  if (members.some((m: Data) => !m?.active || m.agent || !canReview(m as any))) return []
-  const apps = s.scan('application')
-  const candidate = s.get('candidate', app.candidate)
-  const canonical = (id: string): string => { const c = s.get('candidate', id); return c.mergedInto ? canonical(c.mergedInto) : c.id }
-  const candidateId = canonical(candidate.id)
-  const ownApps = new Set(apps.filter(a => canonical(a.candidate) === candidateId).map(a => a.id))
-  const others = s.scan('interview').filter(other => other.id !== iv.id && other.status === 'scheduled' && (ownApps.has(other.application) || other.participants.some((p: string) => iv.participants.includes(p))))
-  return iv.slots.flatMap((start: string, index: number) => {
-    const from = Date.parse(start), end = from + iv.durationMinutes * 60000
-    if (from <= Date.now() || !iv.participants.every((p: string) => iv.availability?.[p]?.includes(index))) return []
-    if (others.some(other => from < Date.parse(other.start) + other.durationMinutes * 60000 && end > Date.parse(other.start))) return []
-    return [{ index, start }]
-  })
+  if (!iv.participants.every((p: string) => eligible(s.find('member', p)))) return []
+  const choices: { index: number; start: string }[] = iv.slots.flatMap((start: string, index: number) =>
+    Date.parse(start) > Date.now() && iv.participants.every((p: string) => iv.availability?.[p]?.includes(index)) ? [{ index, start }] : [])
+  const conflicts = bookingConflicts(s, app, iv, choices.map(slot => slot.start))
+  return choices.filter((_, i) => !conflicts[i].length)
 }
 
 export function candidateBook(s: State, a: Actor, app: Data, iv: Data, b: Data) {

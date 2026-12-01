@@ -6,6 +6,8 @@ import { sourcingBriefs, staleSourcing } from '../agents/sourcing'
 import { assessmentView } from '../assessments/records'
 import { waitingApprovers } from '../records/approval-chains'
 import { schedulingView } from '../scheduling/planner'
+import { bookingConflicts } from '../scheduling/booking-conflicts'
+import { roomNames } from '../scheduling/pools'
 import { referenceView } from '../references/views'
 import { messageTemplatesView } from '../records/message-templates'
 import { publicReceipt } from '../careers/receipt'
@@ -108,7 +110,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     if (managesVacancy(a, v)) {
       const approval = latestApproval(s, 'vacancy', v.id)
       const version = await versionOf(s, 'vacancy', v)
-      vacancies.push({ ...v, jobPostingSettings: await jobPostingSettings(s, a, v), manages: true, permissions: [...permissionsOn(s, a, v)], version, missing: missingTerms(v), approval: approval ?? null, approvedNow: approval?.status === 'approved' && approval.version === version, funnel: funnel(v, applications) })
+      vacancies.push({ ...v, interviewRooms: roomNames(s, v.id), jobPostingSettings: await jobPostingSettings(s, a, v), manages: true, permissions: [...permissionsOn(s, a, v)], version, missing: missingTerms(v), approval: approval ?? null, approvedNow: approval?.status === 'approved' && approval.version === version, funnel: funnel(v, applications) })
     } else {
       // Panel members see the role, its stages and the rubric they score against.
       const sources = teamOf(v, 'sourcers').includes(scope(a))
@@ -172,9 +174,13 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
       sourceEntry: sourceOf(s, app.source),
     }
   })
-  const interviews = s.all('interview').filter(i => appIds.has(i.application)).map((i): Data => {
+  const allInterviews = s.all('interview')
+  const interviews = allInterviews.filter(i => appIds.has(i.application)).map((i): Data => {
     const app = applications.find(x => x.id === i.application)!
-    return panelView(a, s.all('vacancy').find(v => v.id === app.vacancy), i)
+    const vacancy = s.find('vacancy', app.vacancy)
+    const visible = panelView(a, vacancy, i)
+    if (i.status !== 'proposed' || !vacancy || !managesVacancy(a, vacancy)) return visible
+    return { ...visible, slotConflicts: bookingConflicts(s, app, i, i.slots, allInterviews) }
   })
   const visibleCandidates = new Set(candidates.map(c => c.id))
   const { hiddenCandidate, hiddenVacancy, hiddenApp, concealed } = concealer(s, a, appIds)
