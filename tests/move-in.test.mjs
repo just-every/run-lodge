@@ -217,6 +217,14 @@ test('MIG-001 Greenhouse S3 snapshot imports linked recruiting history once, wit
     assert.ok(!scoped.applications.some(app => app.sourceStatus === 'hired'))
     assert.deepEqual(scoped.importJobs, [])
     assert.equal((await h.send('/api/lodge/command/cutover-preview', { importedJob: job.id }, h.owner)).status, 409)
+    const downloaded = await h.send('/api/lodge/download/candidate/' + person.id, undefined, h.owner)
+    assert.equal(downloaded.status, 200, downloaded.text)
+    assert.equal(downloaded.value.candidate.imported.sourceId, '9021000000000001')
+    assert.deepEqual(downloaded.value.application.map(a => a.sourceStage).sort(), ['Onsite, "Panel"', 'Revisión técnica'])
+    const confidentialJob = s.vacancies.find(v => v.title === 'Head of Acquisitions')
+    for (const path of ['vacancy/' + confidentialJob.id, 'candidate/' + s.candidates.find(c => c.name === 'Kofi Mensah').id]) {
+      assert.equal((await h.send('/api/lodge/download/' + path, undefined, admin)).status, 404)
+    }
 
     const imported = await count()
     const secondPreview = await moveIn('preview', upload)

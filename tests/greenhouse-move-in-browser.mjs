@@ -7,7 +7,8 @@ import { folderEntries, zip } from './zip.mjs'
 export async function greenhouseMoveInPage(browser, { root, origin }) {
   const { context, page } = await session(browser, root, origin, 'owner', browserWidths[0])
   try {
-    await page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name: 'Move in', exact: true }).click()
+    const navigate = name => page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name, exact: true }).click()
+    await navigate('Move in')
     const source = page.getByLabel('Import source')
     await source.selectOption('greenhouse')
     const upload = { name: 'greenhouse-s3.zip', mimeType: 'application/zip', buffer: zip(await folderEntries(join(root, 'fixtures/greenhouse-bic-s3'))) }
@@ -32,6 +33,13 @@ export async function greenhouseMoveInPage(browser, { root, origin }) {
     await batch.getByRole('cell', { name: 'Greenhouse', exact: true }).waitFor()
     const records = await current(context, origin)
     assert.ok(records.candidates.some(c => c.name === 'Inés Muñoz' && c.imported?.source === 'greenhouse'))
+    await navigate('Vacancies')
+    await page.getByRole('button', { name: 'Open Project Engineer, Rail & Transit' }).click()
+    await page.getByText('Imported from Greenhouse (open). This vacancy stays in history.').waitFor()
+    await navigate('Candidates')
+    await page.getByRole('row').filter({ hasText: 'Inés Muñoz' }).getByRole('button', { name: 'Project Engineer, Rail & Transit' }).click()
+    await page.getByText(/Imported from Greenhouse: source stage “Onsite, "Panel"”/).waitFor()
+    await navigate('Move in')
     await batch.getByRole('button', { name: 'Undo unchanged records' }).click()
     await batch.getByRole('cell', { name: 'Undone', exact: true }).waitFor()
     assert.ok(!(await current(context, origin)).candidates.some(c => c.imported?.source === 'greenhouse'))

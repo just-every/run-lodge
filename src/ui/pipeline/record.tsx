@@ -3,7 +3,7 @@ import { nextReviewStage } from '../../lodge/core/blind'
 import { useState, type FormEvent } from 'react'
 import type { PageProps } from '../app'
 import { since, when } from '../format'
-import { person, sentence } from '../names'
+import { importSourceName, person, sentence } from '../names'
 import { Field, Form, memberOptions, Status, type D } from '../shared'
 import { Exception } from './exception'
 import { Answers } from '../questions'
@@ -64,7 +64,7 @@ export function RecordOverview({ app, v, c, w, mutate }: { app: D; v?: D; c: D; 
     {app.manages && (w.actor.owner || w.actor.roles.includes('admin')) && <p><a href={`/candidate/employer/${app.id}`}>Publish candidate progress and request information</a></p>}
     <ApplicationFields app={app} v={v} c={c} mutate={mutate} />
     {app.coverNote && <details><summary>Cover note</summary><p className="pre">{app.coverNote}</p></details>}
-    {app.imported && <p className="hint">Imported from {app.imported.source === 'greenhouse' ? 'Greenhouse' : 'Workable'}{app.sourceStage ? `: source stage “${app.sourceStage}”, ` : ': '}{OUTCOMES[app.outcome] ?? app.outcome}{app.disqualificationReason ? ` (${app.disqualificationReason})` : ''}.</p>}
+    {app.imported && <p className="hint">Imported from {importSourceName(app.imported.source)}{app.sourceStage ? `: source stage “${app.sourceStage}”, ` : ': '}{OUTCOMES[app.outcome] ?? app.outcome}{app.disqualificationReason ? ` (${app.disqualificationReason})` : ''}.</p>}
     {app.manages && active && <Decide app={app} v={v} w={w} mutate={mutate} />}
     {app.manages && ['rejected', 'withdrawn'].includes(app.status) && <Form label="Reopen" compact reset onSubmit={x => mutate('reopen', { application: app.id, to: x.to, reason: x.reason })}>
       <Field label="Reopen into" name="to" options={(v?.stages ?? []).map((s: D) => ({ value: s.id, label: s.name }))} />

@@ -4355,7 +4355,7 @@
       "executable": false
     },
     "src/site/landing/sections/MoveIn.tsx": {
-      "sha256": "9a0b9441aecd2fb75dbdba9d3f32e0a40291ddb14a87a81d87e8491b5f2fc380",
+      "sha256": "42b7b94cdfb059af3d237b2346894e758f703575ae14416793c0b3476d050caa",
       "executable": false
     },
     "src/site/landing/sections/Offer.tsx": {
@@ -4611,11 +4611,11 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "0e949c0686ad62f422ee8d9db5950e19e695d82ce9337c0d9201888bf8658da4",
+      "sha256": "c529849c9dd8e0660499af2217a9ce42cfb4d6cb60bbc54e1b74a0796f71fc49",
       "executable": false
     },
     "src/ui/names.ts": {
-      "sha256": "9121adcf01c804084c59602e9f110a53768d8de4a3892a7bd6b78e542c26d1fc",
+      "sha256": "8ae009adf9fda58fb66de49c03641a5662d4bde3b64a86e1b522dcf3a2c52d31",
       "executable": false
     },
     "src/ui/notes.tsx": {
@@ -4687,7 +4687,7 @@
       "executable": false
     },
     "src/ui/pipeline/record.tsx": {
-      "sha256": "3d384f94ae930ef62c018fe1669d808574ca5fd70bee555eb3ef8dc6503dda30",
+      "sha256": "1edab53b026505d1943b4ff903e0257befab0cb35d19430cb65880a6f8659c27",
       "executable": false
     },
     "src/ui/post-translation.tsx": {
@@ -4795,7 +4795,7 @@
       "executable": false
     },
     "src/ui/vacancies.tsx": {
-      "sha256": "bd8616c690d2ff59f6333e6408e6ab105e9d7fad6fa10f45f8f78d7cc519545e",
+      "sha256": "1452e20b7e9673a73c187484008352d182ef534c1b6a04bc85700c579d60363d",
       "executable": false
     },
     "src/ui/workflow-sandbox-fields.tsx": {
@@ -5135,7 +5135,7 @@
       "executable": false
     },
     "tests/greenhouse-move-in-browser.mjs": {
-      "sha256": "07570f77978ff75bc494552f0ceed418127d1cc95858fab0a027f6f67bfd544b",
+      "sha256": "e4acd10fe50a70c3031f4b18c34bb6689a94e7e44ef2d9ac6a14cd48adeba820",
       "executable": false
     },
     "tests/handoff-exception-browser.mjs": {
@@ -5247,7 +5247,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "1e595c74dce2ecb7db37e4508d62ab8094bd30192effddeda6025a8ad0d2faf5",
+      "sha256": "91a231fe941897b621dd93927fcd777ce5b594c4e9277add17ccf859f6f97f74",
       "executable": false
     },
     "tests/notify-driver.mjs": {

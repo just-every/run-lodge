@@ -1,14 +1,13 @@
 import { useRef, useState } from 'react'
 import type { PageProps } from './app'
 import { day } from './format'
-import { sentence } from './names'
+import { importSourceName, sentence } from './names'
 import { call, Field, fileFrom, Form, readFile, Table, type D } from './shared'
 import { Cutover } from './cutover'
 
 const AREAS: D = { job: 'Jobs', member: 'Team members', candidate: 'Candidates', 'candidate-row': 'Candidate rows set aside', application: 'Applications', file: 'Files', comment: 'Comments', rating: 'Ratings', event: 'Events', 'inbound-message': 'Messages received', 'outbound-message': 'Messages sent' }
 const KINDS: D = { vacancy: 'Job', candidate: 'Candidate', application: 'Application', document: 'File', 'source-member': 'Workable team member', 'imported-note': 'Comment', 'imported-rating': 'Rating', 'imported-message': 'Message' }
-const sourceName = (source: string) => source === 'greenhouse' ? 'Greenhouse' : 'Workable'
-const batchName = (j: D) => [j.package ?? sourceName(j.source) + ' export', day(j.startedAt)].filter(Boolean).join(' · ')
+const batchName = (j: D) => [j.package ?? importSourceName(j.source) + ' export', day(j.startedAt)].filter(Boolean).join(' · ')
 
 /** An imported record by name, from the values the batch wrote: an undone application still names its candidate and job. */
 function imported(w: D, all: D[], d: D) {
@@ -79,13 +78,13 @@ export function MoveIn({ w, mutate, reload, setNotice }: PageProps) {
       const upload = { filename: read.name, base64: read.base64, source, fieldTemplate: values.fieldTemplate || undefined }
       const preview = await call('import/preview', upload)
       if (attempt === previewAttempt.current) setReview({ upload, preview })
-    }} key={source}><label className="wide">{sourceName(source)} export ZIP<input type="file" name="package" accept=".zip" required /></label>
+    }} key={source}><label className="wide">{importSourceName(source)} export ZIP<input type="file" name="package" accept=".zip" required /></label>
       {source === 'workable' && <Field label="Typed field mapping from job (optional)" name="fieldTemplate" required={false} options={w.vacancies.filter((v: D) => v.manages && v.customSchema?.some((f: D) => f.importColumn)).map((v: D) => ({ value: v.id, label: v.title }))} hint="Uses this job’s configured Workable CSV columns for typed fields. Imported jobs remain inert history." />}
     </Form>
     {review && review.upload.source === source && <Preview preview={review.preview} onCommit={async () => { const r = await call('import/commit', { ...review.upload, fingerprint: review.preview.plan.fingerprint }); setReview(null); setNotice(`Import ${r.job.state}: ${r.job.checkpoint} of ${r.job.total} records applied.`); await reload() }} />}
     <h2>Import batches</h2>
     {batchError && <p role="alert">{batchError}</p>}
-    <Table heads={['Batch', 'Source', 'State', 'Progress', '']} empty="No imports yet.">{w.importJobs.map((j: D) => <tr key={j.id}><td title={j.id}>{batchName(j)}</td><td>{sourceName(j.source)}</td><td>{sentence(j.state.replace(/_/g, ' '))}{j.error ? ` · ${j.error}` : ''}</td><td>{j.checkpoint}/{j.total}</td>
+    <Table heads={['Batch', 'Source', 'State', 'Progress', '']} empty="No imports yet.">{w.importJobs.map((j: D) => <tr key={j.id}><td title={j.id}>{batchName(j)}</td><td>{importSourceName(j.source)}</td><td>{sentence(j.state.replace(/_/g, ' '))}{j.error ? ` · ${j.error}` : ''}</td><td>{j.checkpoint}/{j.total}</td>
       <td>{j.mine && <span className="row-actions">{['queued', 'applying', 'undoing', 'rolling_back', 'failed'].includes(j.state) && <button disabled={busy} onClick={() => act('resume', j.id)}>Resume</button>}{j.state === 'completed' && <button disabled={busy} onClick={() => act('undo', j.id)}>Undo unchanged records</button>}<button disabled={busy} onClick={() => act('status', j.id)}>Details</button></span>}</td></tr>)}</Table>
     <Cutover w={w} mutate={mutate} />
     {status && <section className="card"><h3>{batchName(w.importJobs.find((j: D) => j.id === status.job.id) ?? {})}</h3><p>{sentence(status.job.state.replace(/_/g, ' '))} · {status.job.checkpoint}/{status.job.total}</p>
