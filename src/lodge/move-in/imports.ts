@@ -3,16 +3,18 @@ import { fieldTemplate } from '../fields/imports'
 import type { State } from '../core/state'
 import { authority } from '../core/store'
 import { base64ToBytes, Fault, requireThat, text, type Actor, type Data } from '../core/types'
+import { buildGreenhouse, MAPPING_VERSION as GREENHOUSE_VERSION, NAMESPACE as GREENHOUSE } from './greenhouse'
 import { lodgeTargets } from './target'
-import { MAPPING_VERSION, NAMESPACE, buildWorkable } from './workable'
+import { MAPPING_VERSION as WORKABLE_VERSION, NAMESPACE as WORKABLE, buildWorkable } from './workable'
 
-// Workable move-in through Base import-kit's D1 journal: a preview that writes
+// Move-in through Base import-kit's D1 journal: a preview that writes
 // nothing, a commit bound to the exact previewed fingerprint, bounded batches
 // with explicit resume, and conflict-preserving undo. Jobs belong to the owner
 // who started them; every batch re-checks that owner's live session in SQL.
 
-const context = (db: D1Database, a: Actor, template?: { id: string; revision: string | null }): D1ImportContext => ({
-  destination: 'main', namespace: NAMESPACE, mappingVersion: MAPPING_VERSION, reversalPolicy: 'preserve-conflicts',
+type Source = typeof WORKABLE | typeof GREENHOUSE
+const context = (db: D1Database, a: Actor, source: Source, template?: { id: string; revision: string | null }): D1ImportContext => ({
+  destination: 'main', namespace: source, mappingVersion: source === GREENHOUSE ? GREENHOUSE_VERSION : WORKABLE_VERSION, reversalPolicy: 'preserve-conflicts',
   storage: { database: db as any, targets: lodgeTargets },
   authorization: { principalId: a.id, predicate: () => {
     const auth = authority(a, true)
@@ -32,11 +34,18 @@ function summary(plan: ImportPlan) {
 
 async function planFor(db: D1Database, a: Actor, b: Data, retainUntil: string, state: State) {
   const filename = text(b.filename, 'Package file name', 200)
-  requireThat(typeof b.base64 === 'string' && b.base64.length > 0, 'Choose the Workable export ZIP')
+  const source = b.source === undefined ? WORKABLE : b.source
+  requireThat(source === WORKABLE || source === GREENHOUSE, 'Choose Workable or Greenhouse')
+  requireThat(typeof b.base64 === 'string' && b.base64.length > 0, 'Choose the export ZIP')
+  requireThat(source === WORKABLE || !b.fieldTemplate, 'Typed field mappings apply to Workable CSV exports')
   const template = b.fieldTemplate ? fieldTemplate(state.get('vacancy', b.fieldTemplate)) : undefined
   const fence = template ? { id: template.id, revision: state.revisionOf('vacancy', template.id) } : undefined
-  const built = await buildWorkable(filename, base64ToBytes(b.base64), retainUntil, new Date().toISOString().slice(0, 10), template)
-  return { ...built, fence, plan: await planD1Import(built.source, built.mapping, context(db, a, fence)) }
+  const bytes = base64ToBytes(b.base64)
+  const built = source === GREENHOUSE
+    ? await buildGreenhouse(filename, bytes, retainUntil)
+    : await buildWorkable(filename, bytes, retainUntil, new Date().toISOString().slice(0, 10), template)
+  const ctx = context(db, a, source, fence)
+  return { report: built.report, ctx, plan: await planD1Import(built.source, built.mapping, ctx) }
 }
 
 const kitError = (error: unknown) => {
@@ -47,21 +56,22 @@ const kitError = (error: unknown) => {
 }
 
 export async function imports(db: D1Database, a: Actor, op: string, b: Data, retainUntil: string, state: State) {
-  requireThat(a.owner, 'Only the owner moves data in', 403)
+  requireThat(a.owner && !a.agent, 'Only the owner moves data in', 403)
   try {
     if (op === 'preview') {
       const { plan, report } = await planFor(db, a, b, retainUntil, state)
       return { plan: summary(plan), report }
     }
     if (op === 'commit') {
-      const { plan, report, fence } = await planFor(db, a, b, retainUntil, state)
+      const { plan, report, ctx } = await planFor(db, a, b, retainUntil, state)
       requireThat(b.fingerprint === plan.fingerprint, 'The package or mapping changed since your preview; preview it again', 409)
-      const ctx = context(db, a, fence)
       const job = await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: b.fingerprint, operationKey: b.fingerprint })
       return { job: await applyD1ImportBatches(job.id, ctx), report }
     }
     requireThat(typeof b.id === 'string', 'Choose an import batch')
-    const ctx = context(db, a)
+    const row = await db.prepare("SELECT namespace FROM ik_jobs WHERE destination='main' AND principal_id=? AND id=? AND namespace IN (?,?)").bind(a.id, b.id, WORKABLE, GREENHOUSE).first<{ namespace: Source }>()
+    requireThat(row, 'Import batch not found', 404)
+    const ctx = context(db, a, row.namespace)
     if (op === 'resume') return { job: await resumeD1Import(b.id, ctx) }
     if (op === 'undo') return { job: await undoD1Import(b.id, ctx) }
     if (op === 'status') {
@@ -77,8 +87,8 @@ export async function imports(db: D1Database, a: Actor, op: string, b: Data, ret
 
 /** The owner's batches, newest first, without plan contents; each named by the package and day its commit recorded. */
 export async function importJobs(db: D1Database, a: Actor, s: State) {
-  if (!a.owner) return []
-  const { results } = await db.prepare("SELECT id,principal_id AS principalId,state,checkpoint,total,error FROM ik_jobs WHERE destination='main' AND namespace=? ORDER BY rowid DESC").bind(NAMESPACE).all<Data>()
+  if (!a.owner || a.agent) return []
+  const { results } = await db.prepare("SELECT id,namespace AS source,principal_id AS principalId,state,checkpoint,total,error FROM ik_jobs WHERE destination='main' AND namespace IN (?,?) ORDER BY rowid DESC").bind(WORKABLE, GREENHOUSE).all<Data>()
   const commits = new Map(s.all('audit').filter(e => e.action === 'import-commit').map(e => [e.record.slice('import:'.length), e]))
   return results.map(j => ({ ...j, mine: j.principalId === a.id, package: commits.get(j.id)?.package ?? null, startedAt: commits.get(j.id)?.at ?? null }))
 }

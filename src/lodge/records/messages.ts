@@ -28,6 +28,7 @@ function emailAllowed(s: State, app: Data) {
 export function message(s: State, a: Actor, b: Data) {
   const app = requireApplication(s, a, b.application)
   requireMessageContact(s, a, app)
+  requireThat(app.status !== 'imported', 'Imported applications are history and cannot be contacted', 409)
   emailAllowed(s, app)
   requireThat(!app.candidateWithdrawnAt, 'This candidate withdrew; no further messages or sequence', 409)
   const candidate = s.get('candidate', app.candidate)

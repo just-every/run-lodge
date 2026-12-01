@@ -3,7 +3,7 @@ import { nextReviewStage } from '../../lodge/core/blind'
 import { useState, type FormEvent } from 'react'
 import type { PageProps } from '../app'
 import { since, when } from '../format'
-import { person, sentence } from '../names'
+import { importSource, person, sentence } from '../names'
 import { Field, Form, memberOptions, Status, type D } from '../shared'
 import { Exception } from './exception'
 import { Answers } from '../questions'
@@ -13,7 +13,6 @@ import { SourceCredit } from '../sources'
 import { FairChanceSteps } from '../fair-chance'
 import { ApplicationFields } from '../fields'
 
-const OUTCOMES: D = { disqualified: 'disqualified', 'open-in-source': 'still open in Workable' }
 
 /** Advance to the next stage with the reason the history keeps, or close with a DISP-001 reason; any other move sits behind it. */
 function Decide({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate: PageProps['mutate'] }) {
@@ -61,10 +60,10 @@ export function RecordOverview({ app, v, c, w, mutate }: { app: D; v?: D; c: D; 
     {c.headline && <p>{c.headline}</p>}
     <SourceCredit app={app} w={w} mutate={mutate} />
     <Answers app={app} />
-    {app.manages && (w.actor.owner || w.actor.roles.includes('admin')) && <p><a href={`/candidate/employer/${app.id}`}>Publish candidate progress and request information</a></p>}
+    {!app.imported && app.manages && (w.actor.owner || w.actor.roles.includes('admin')) && <p><a href={`/candidate/employer/${app.id}`}>Publish candidate progress and request information</a></p>}
     <ApplicationFields app={app} v={v} c={c} mutate={mutate} />
     {app.coverNote && <details><summary>Cover note</summary><p className="pre">{app.coverNote}</p></details>}
-    {app.imported && <p className="hint">Imported from Workable: source stage “{app.sourceStage}”, {OUTCOMES[app.outcome] ?? app.outcome}{app.disqualificationReason ? ` (${app.disqualificationReason})` : ''}.</p>}
+    {app.imported && <p className="hint">Imported from {importSource(app.imported.source)} at “{app.sourceStage}” with status {app.sourceStatus?.replace(/_/g, ' ') || (app.outcome === 'open-in-source' ? 'open' : app.outcome)}{app.disqualificationReason ? ` (${app.disqualificationReason})` : ''}.</p>}
     {app.manages && active && <Decide app={app} v={v} w={w} mutate={mutate} />}
     {app.manages && ['rejected', 'withdrawn'].includes(app.status) && <Form label="Reopen" compact reset onSubmit={x => mutate('reopen', { application: app.id, to: x.to, reason: x.reason })}>
       <Field label="Reopen into" name="to" options={(v?.stages ?? []).map((s: D) => ({ value: s.id, label: s.name }))} />
@@ -85,7 +84,14 @@ export function RecordOverview({ app, v, c, w, mutate }: { app: D; v?: D; c: D; 
     </Form>}
     {['notes', 'ratings', 'messages'].some(k => imported[k].some((n: D) => n.application === app.id)) && <><h3>Imported history</h3><ul className="plain">
       {imported.notes.filter((n: D) => n.application === app.id).map((n: D) => <li key={n.id}>Comment · {n.createdAt}: {n.body}</li>)}
-      {imported.ratings.filter((n: D) => n.application === app.id).map((n: D) => <li key={n.id}>Rating · {n.stage}: {n.verdict} {n.scoreCard}</li>)}
+      {imported.ratings.filter((n: D) => n.application === app.id).map((n: D) => n.imported?.source === 'greenhouse'
+        ? <li key={n.id}>
+          <strong>{['Greenhouse scorecard', when(n.submittedAt), n.sourceStatus, n.verdict].filter(Boolean).join(' · ')}</strong>
+          {n.scoreCard && <p className="pre">{n.scoreCard}</p>}
+          {n.publicNotes && <p className="pre">Source public notes · {n.publicNotes}</p>}
+          {n.privateNotes && <p className="pre">Source private notes · {n.privateNotes}</p>}
+        </li>
+        : <li key={n.id}>Rating · {n.stage}: {n.verdict} {n.scoreCard}</li>)}
       {imported.messages.filter((n: D) => n.application === app.id).map((n: D) => <li key={n.id}>{sentence(n.direction)} · {n.createdAt}: {n.subject}</li>)}
     </ul></>}
   </>

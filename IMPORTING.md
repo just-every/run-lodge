@@ -1,4 +1,53 @@
-# Moving in from Workable
+# Moving in from Workable or Greenhouse
+
+## Greenhouse Harvest V3 snapshot
+
+In the owner's **Move in** page, choose **Greenhouse** and upload a ZIP you
+assemble from an authorized Harvest V3 snapshot. Combine the response pages
+for each endpoint into a single JSON array. Put these files at the ZIP root.
+
+| File | Records |
+|---|---|
+| `jobs.json` | Jobs from `/v3/jobs`, including names, confidentiality and source status |
+| `candidates.json` | Profiles from `/v3/candidates`, including contact details and privacy flags |
+| `applications.json` | Applications from `/v3/applications`, joined by candidate and job ID, with source stage and disposition |
+| `attachments.json` | Attachment rows from `/v3/attachments`. Only resumes are imported. |
+| `scorecards.json` | Scorecards from `/v3/scorecards`, joined by application ID |
+
+The first three files are required. Include an empty array for an area
+you exported and found empty. Download the resumes while you have access
+and put each file at `resumes/<attachment ID>/<filename>`, using the exact
+`id` and `filename` from its attachment row. You can omit the temporary
+`url` values after downloading. Lodge reads the ZIP locally and matches
+files by attachment ID and name. The journal retains unchanged originals
+for supported files. When the import kit removes credentials or signed URL
+parameters from a JSON file, the journal records its hash and marks the
+original bytes unavailable. Resume downloads always use the file bytes from
+the ZIP.
+
+The preview shows per-area counts, rejected rows, missing resumes,
+unmatched files and unsupported areas. Commit the reviewed fingerprint.
+You can find the history under **Vacancies**, **Candidates** and **Applications**.
+The owner can open an imported application to read its scorecards and
+download its resumes. Because the snapshot cannot recreate Greenhouse
+feedback permissions, only the owner can read its imported scorecards.
+The application history preserves the source status, but all jobs and
+applications stay inert. Recruiter and interviewer IDs are attribution only.
+
+The API uses the same `/api/lodge/import/preview` and `/api/lodge/import/commit`
+routes as Workable. Send `source: "greenhouse"`, `filename` and `base64`,
+plus the preview's `fingerprint` on commit. Use the returned batch ID for
+status, resume or undo. The limits and journal behavior below apply to both
+sources.
+
+Prospect applications, openings, separate tag and custom field definitions,
+notes, interviews, offers, email history and active cutover are outside this
+offline slice. The package shape follows the Harvest V3 reference and is
+covered by a synthetic end-to-end fixture. Authorized source comparison is
+still required for the full MIG-001 acceptance journey.
+[Greenhouse Harvest V3 reference](https://harvestdocs.greenhouse.io/)
+
+## Workable full export
 
 The first move-in kit reads Workable's **full data export**: the ZIP Workable
 support provides on request. The candidate CSV report is not enough: it leaves
@@ -57,4 +106,4 @@ the operator who ran it and sign-in identities are not archived, so the restored
 owner can read a batch but not resume or undo it. Undo before moving if you may
 need to. A reviewed custody hand-over is phase 2.
 
-Greenhouse (Harvest V3 JSON), Lever and Ashby kits are later, in that order.
+Lever and Ashby kits are later, in that order.

@@ -272,7 +272,10 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     importedHistory: {
       // MIG-008: what was said about an imported application is read on the live application it was moved into.
       notes: s.all('imported-note').filter(n => appIds.has(n.application) || movedIn.has(n.application)).map(n => ({ ...n, application: movedIn.get(n.application) ?? n.application })),
-      ratings: s.all('imported-rating').filter(n => appIds.has(n.application) || movedIn.has(n.application)).map(n => ({ ...n, application: movedIn.get(n.application) ?? n.application })),
+      ratings: s.all('imported-rating').filter(n =>
+        // Greenhouse source feedback permissions cannot be reconstructed from this snapshot.
+        (n.imported?.source === 'greenhouse' ? a.owner && !a.agent && appIds.has(n.application) : appIds.has(n.application) || movedIn.has(n.application))
+      ).map(n => ({ ...n, application: movedIn.get(n.application) ?? n.application })),
       messages: s.all('imported-message').map(n => ({ ...n, application: movedIn.get(n.application) ?? n.application })).filter(n => applications.some(app => app.id === n.application && managed.some(v => v.id === app.vacancy))),
       members: admin ? s.all('source-member') : [],
     },

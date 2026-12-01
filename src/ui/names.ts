@@ -16,6 +16,7 @@ export function firstNames(w: D, emails: string[]) {
 const PHRASES: D = { 'approval-approved': 'Approved', 'approval-rejected': 'Rejected', 'import-commit': 'Import committed', 'import-undo': 'Import undone', 'import-resume': 'Import resumed', 'interview-plan': 'Interview plan saved', 'rubric-version': 'Rubric version saved', 'data-request': 'Candidate request recorded', 'data-request-complete': 'Candidate request completed', 'interview-note': 'Interview note saved', 'candidate-availability': 'Candidate availability recorded' }
 export const phrase = (key: string) => PHRASES[key] ?? sentence(key.replace(/-/g, ' '))
 export const sentence = (text: string) => text ? text[0].toUpperCase() + text.slice(1) : text
+export const importSource = (source: string) => source === 'greenhouse' ? 'Greenhouse' : 'Workable'
 /** "1 record", "3 records": a count with its noun in the right number. */
 export const count = (n: number, word: string, plural = word + 's') => `${n} ${n === 1 ? word : plural}`
 
