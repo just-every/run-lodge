@@ -39,7 +39,7 @@ export function interview(s: State, a: Actor, b: Data) {
 /** The candidate's availability link is a credential for the people who run the job only. */
 export function panelView(a: Actor, vacancy: Data | undefined, iv: Data) {
   if (vacancy && managesVacancy(a, vacancy)) return iv
-  return { ...iv, candidateToken: undefined, ...(iv.rebooking ? { rebooking: { pending: iv.rebooking.pending } } : {}) }
+  return { ...iv, candidateToken: undefined, ...(iv.rebooking ? { rebooking: { id: iv.rebooking.id, pending: iv.rebooking.pending } } : {}) }
 }
 
 function chosen(slots: string[], value: unknown) {
@@ -52,6 +52,7 @@ export function availability(s: State, a: Actor, b: Data) {
   requireThat(onPanel(a, iv), 'Only invited interviewers record their own availability', 403)
   const app = requireApplication(s, a, iv.application)
   requireThat(iv.status === 'proposed', 'Availability is closed for this interview', 409)
+  requireThat(!iv.rebooking?.pending || iv.rebooking.id === b.rebooking, 'These interview times changed; reload before saving availability', 409)
   const selected = chosen(iv.slots, b.slots)
   const record = s.put('interview', iv.id, { ...iv, availability: { ...iv.availability, [a.email]: selected }, observations: [...(iv.observations ?? []), { kind: 'panel-availability', participant: iv.participants.indexOf(a.email), at: now(), slots: selected }] })
   s.audit(a, 'availability-recorded', 'interview:' + iv.id)

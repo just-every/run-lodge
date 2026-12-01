@@ -39,7 +39,7 @@ export function Interviews({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate:
       {iv.status === 'proposed' && <>
         <ul>{iv.slots.map((s: string, i: number) => <li key={s}>{when(s)} · available: {Object.entries(iv.availability).filter(([, picks]) => (picks as number[]).includes(i)).map(([who]) => who === 'candidate' ? 'the candidate' : people(w, [who])).join(', ') || 'no answers yet'}</li>)}</ul>
         {iv.candidateToken && <p>Candidate’s private availability link (include it in an approved message): <code>{location.origin}/availability/{iv.candidateToken}</code></p>}
-        {iv.participants.includes(me) && <Form key={iv.slots.join(',')} label="Save my availability" compact onSubmit={x => mutate('availability', { interview: iv.id, slots: iv.slots.map((_: string, i: number) => i).filter((i: number) => x['slot' + i]) })}>
+        {iv.participants.includes(me) && <Form key={iv.rebooking?.id ?? iv.id} label="Save my availability" compact onSubmit={x => mutate('availability', { interview: iv.id, rebooking: iv.rebooking?.id, slots: iv.slots.map((_: string, i: number) => i).filter((i: number) => x['slot' + i]) })}>
           <fieldset className="wide"><legend>Times I can attend</legend>{iv.slots.map((s: string, i: number) => <label key={s} className="check"><input type="checkbox" name={'slot' + i} defaultChecked={iv.availability[me]?.includes(i)} /> {when(s)}</label>)}</fieldset>
         </Form>}
         {app.manages && !iv.rebooking?.pending && <Form label="Schedule" compact onSubmit={x => mutate('schedule', { interview: iv.id, slot: Number(x.slot) })}>

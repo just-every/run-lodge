@@ -45,7 +45,7 @@ export function bookableSlots(s: State, app: Data, iv: Data): { index: number; s
 
 export function candidateBook(s: State, a: Actor, app: Data, iv: Data, b: Data) {
   // A stale page cannot overwrite a staff cancellation, change or another candidate booking.
-  requireThat((iv.start ?? '') === b.previousStart && (!iv.rebooking || iv.rebooking.id === b.rebooking), 'This interview changed; reload before booking', 409)
+  requireThat((iv.start ?? '') === b.previousStart && (!iv.rebooking || s.revisionOf('interview', iv.id) === b.rebooking), 'This interview changed; reload before booking', 409)
   const start = text(b.start, 'Interview time', 40)
   const choices = bookableSlots(s, app, iv)
   requireThat(choices.some((x: Data) => x.start === start), 'This time is no longer available; choose another time', 409)

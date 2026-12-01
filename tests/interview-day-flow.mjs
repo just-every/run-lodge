@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
-import { businessHarness } from './harness.mjs'
+import { businessHarness, harness } from './harness.mjs'
 import { RANGE, RUBRIC } from './hiring-fixture.mjs'
 import { candidateSession, form } from './take-home-flow.mjs'
 
 // One native scheduling journey. Provider boundaries are counted at the network edge.
 export async function checkInterviewDay(t) {
   let providerCalls = 0
-  const h = await businessHarness({ clock: '2027-03-01T12:00:00Z', outboundService: () => { providerCalls++; return new Response('No provider authorized', { status: 503 }) } })
+  const clock = '2027-03-01T12:00:00Z'
+  const h = await businessHarness({ clock, outboundService: () => { providerCalls++; return new Response('No provider authorized', { status: 503 }) } })
   t.after(() => h.close())
   const { command: cmd, state, send } = h
   const address = n => ['synthetic-lodge-' + n, 'example.test'].join('@')
@@ -135,16 +136,20 @@ export async function checkInterviewDay(t) {
   assert.deepEqual(unchanged.filter(r => r.kind !== 'application'), before.filter(r => r.kind !== 'application'), 'all draft alternatives and substitute review preserve production interviews and independent cards')
   const { createPortability, readArchive } = await import('@runeditrun/rer/modules/portability')
   const { default: policy } = await import('../scripts/installer/portability-policy.mjs')
-  const service = await createPortability({ db: h.db, policy }), exportId = await service.exports.create(), records = []
-  try {
-    while ((await service.exports.advance(exportId, { maxParts: 16 })).phase === 'building') {}
-    for await (const record of readArchive(await service.exports.download(exportId))) records.push(record)
-  } finally { await service.exports.abort(exportId) }
-  const dst = await (await import('./harness.mjs')).harness({ claim: false })
-  try {
+  const service = await createPortability({ db: h.db, policy })
+  const restore = async (dst) => {
+    const exportId = await service.exports.create(), records = []
+    try {
+      while ((await service.exports.advance(exportId, { maxParts: 16 })).phase === 'building') {}
+      for await (const record of readArchive(await service.exports.download(exportId))) records.push(record)
+    } finally { await service.exports.abort(exportId) }
     const target = await createPortability({ db: dst.db, policy }), closing = records.at(-1), imported = await target.imports.create(records[0])
     for (const part of records.filter(r => r.kind === 'part')) await target.imports.uploadPart(imported, part.index, part)
     await target.imports.finalize(imported, { contentHash: closing.contentHash, archiveHash: closing.archiveHash })
+  }
+  const dst = await harness({ claim: false, clock })
+  try {
+    await restore(dst)
     const restoredOwner = await dst.signIn((await state()).actor.email)
     const restored = (await dst.state(restoredOwner)).scheduling.drafts.find(d => d.id === substitute.id)
     assert.equal(restored.status, 'draft')
@@ -226,6 +231,31 @@ export async function checkInterviewDay(t) {
   assert.equal((await booking(newTimes[0], '', candidate)).status, 409, 'a stale booking form cannot pick a time from a new offer')
   assert.equal((await booking(newTimes[0], generation, wrongCandidate)).status, 404)
 
+  const restored = await harness({ claim: false, clock })
+  try {
+    await restore(restored)
+    const restoredOwner = await restored.signIn((await state()).actor.email)
+    const restoredState = await restored.state(restoredOwner)
+    assert.deepEqual(restoredState.interviews.find(iv => iv.id === interview.id), pending)
+    assert.deepEqual(restoredState.scheduling.drafts.find(d => d.id === fresh.id), { ...applied.value, stale: false })
+    assert.equal((await restored.send(path, undefined, candidate)).status, 401, 'source sessions do not travel with an archive')
+    const restoredCandidate = await restored.signIn(address(6)), restoredOther = await restored.signIn(address(7))
+    assert.equal((await restored.send(path, undefined, restoredOther)).status, 404)
+    const restoredOffer = await restored.send(path, undefined, restoredCandidate)
+    assert.deepEqual(offered(restoredOffer), newTimes)
+    const rebooking = restoredOffer.text.match(/name="rebooking" value="([^"]+)"/)[1]
+    assert.equal((await restored.send(path, form({ previousStart: '', start: newTimes[0], rebooking }), restoredCandidate)).status, 303)
+    assert.equal((await restored.state(restoredOwner)).interviews.find(iv => iv.id === interview.id).start, newTimes[0])
+    assert.deepEqual(await readInterview(), pending, 'rebooking in the restored installation leaves the source untouched')
+  } finally { await restored.close() }
+
+  await configure({ rooms: [] })
+  assert.deepEqual(offered(await send(path, undefined, candidate)), [], 'removing the room blocks the current offer')
+  const missingRoom = await create({ ...replacementInput, poolVersion: currentPool.version, replacement: { interview: interview.id, outgoing: null } })
+  assert.deepEqual(missingRoom.alternatives, [], 'a revised offer still needs the declared room')
+  assert.match(missingRoom.conflicts.join(' '), /declared room is unavailable/)
+  await configure({})
+
   const other = await cmd('candidate', { vacancy: job.id, name: 'Synthetic other candidate', email: address(7), source: 'Employer referral', consentBasis: 'application' }, manager)
   const occupied = await cmd('interview', { application: other.application.id, planItem: job.plan[1].id, participants: [c], slots: [newTimes[0]], location: 'North room' }, manager)
   await cmd('schedule', { interview: occupied.id, slot: 0 }, manager)
@@ -246,6 +276,10 @@ export async function checkInterviewDay(t) {
   assert.equal((await review(revised)).status, 200)
   assert.deepEqual(offered(await send(path, undefined, candidate)), [], 'review alone leaves the old offer in place')
   assert.equal((await apply(revised)).status, 200)
+  const saveAvailability = rebooking => send('/api/lodge/command/availability', { interview: interview.id, slots: [0], rebooking }, sessions[1])
+  assert.equal((await saveAvailability(undefined)).status, 409)
+  assert.equal((await saveAvailability(pending.rebooking.id)).status, 409, 'slot indices from the previous offer cannot update the revised times')
+  assert.equal((await saveAvailability(revised.id)).status, 200)
   const revisedOffer = await send(path, undefined, candidate)
   assert.deepEqual(offered(revisedOffer), [nextTime])
   const revisedGeneration = revisedOffer.text.match(/name="rebooking" value="([^"]+)"/)[1]

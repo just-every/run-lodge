@@ -183,7 +183,7 @@ for (const path of ['/candidate/receipts/:receipt/interviews/:interview', '/cand
     const current = iv.status === 'scheduled' ? 'Booked: ' + clock.stamped(iv.start)
       : iv.status === 'cancelled' ? 'Canceled' : rebook ? 'Your previous time is no longer booked. Choose a new interview time.' : 'Choose an interview time'
     const action = rebook ? 'Rebook interview' : iv.status === 'scheduled' ? 'Reschedule interview' : 'Book interview'
-    const generation = iv.rebooking ? `<input type="hidden" name="rebooking" value="${esc(iv.rebooking.id)}">` : ''
+    const generation = iv.rebooking ? `<input type="hidden" name="rebooking" value="${esc(state.revisionOf('interview', iv.id))}">` : ''
     const form = choices.length ? `<form method="post"><input type="hidden" name="previousStart" value="${esc(iv.start)}">${generation}<label for="candidate-interview-time">Interview time</label><select id="candidate-interview-time" name="start" required>${choices.map(x => `<option value="${esc(x.start)}"${iv.start === x.start ? ' selected' : ''}>${esc(clock.stamped(x.start))}</option>`).join('')}</select><button type="submit">${action}</button></form>` : '<p>No available times right now. Please contact the employer.</p>'
     return signedPage('Your interview', `<h1>Your interview</h1><p>${esc(iv.title)}</p><p>${iv.durationMinutes} minutes · ${esc(zone)}</p><p>${esc(iv.location || 'Location to be confirmed')}</p><p role="status">${esc(current)}</p>${form}<p>Times use availability recorded in Lodge. Connected calendars and invitations are handled separately.</p><p><a href="${receipt ? accountPath(receipt.id) : '/candidate'}">${receipt ? 'Your application' : 'Your interviews'}</a></p>`)
   })

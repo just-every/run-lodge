@@ -2,6 +2,7 @@ import { validateBackgroundAuthorizations } from './background-authorization-pol
 import { validateAssessments } from './assessment-policy.mjs';
 import { validateReferralRecords } from './referral-policy.mjs';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { PortabilityError } from '@runeditrun/rer/modules/portability';
 import { validateCandidateLineage } from './candidate-lineage.mjs';
 import { validateAgencyRecords } from './agency-policy.mjs';
@@ -63,6 +64,22 @@ export async function validateStaged({ read }) {
   if (row.kind === 'analysis-schedule') reference('analysis-chart', value.chart);
   if (row.kind === 'application') { reference('candidate', value.candidate); reference('vacancy', value.vacancy); }
   if (['interview-day', 'crm-reply', 'crm-enrollment', 'hiring-reminder', 'interview', 'scorecard', 'interview-note', 'stage-event', 'application-email', 'application-submission', 'message', 'offer', 'receipt', 'monitoring'].includes(row.kind)) reference('application', value.application);
+  if (row.kind === 'interview-day' && value.request?.replacement) {
+   const interview = reference('interview', value.request.replacement.interview);
+   refuse(interview.application === value.application && interview.vacancy === value.vacancy);
+  }
+  if (row.kind === 'interview' && value.rebooking) {
+   const { id, previousStart, pending, request } = value.rebooking;
+   const draft = reference('interview-day', id);
+   const replacement = draft.request?.replacement;
+   const choice = draft.alternatives?.[draft.review?.alternative]?.[0];
+   refuse(draft.status === 'applied' && draft.application === value.application && draft.vacancy === value.vacancy &&
+    replacement?.interview === row.id && previousStart === replacement.previousStart && typeof pending === 'boolean' && choice &&
+    Array.isArray(draft.request.sessions) && draft.request.sessions.length === 1 && Array.isArray(choice.participants) && Array.isArray(choice.starts) &&
+    isDeepStrictEqual(choice.participants, value.participants) && isDeepStrictEqual(choice.starts, value.slots));
+   const session = { ...draft.request.sessions[0], starts: choice.starts, required: choice.participants };
+   refuse(isDeepStrictEqual(request, { ...draft.request, sessions: [session] }));
+  }
   if (row.kind === 'coordination-case') {
    const app = reference('application', value.application), interview = reference('interview', value.interview);
    refuse(interview.application === app.id && value.vacancy === app.vacancy && typeof value.panellist === 'string' && Array.isArray(value.history));

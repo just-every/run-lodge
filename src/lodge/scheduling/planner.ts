@@ -133,6 +133,11 @@ function replacementTarget(s: State, app: Data, id: unknown, outgoing: string | 
   return iv
 }
 
+// Removing a room declaration cannot turn a previously managed room into an unrestricted location.
+function declaredRoom(pool: Data, location: string): string {
+  return pool.versions.some((version: Data) => version.rooms.some((room: Data) => room.name === location)) ? location : ''
+}
+
 export async function planDay(s: State, a: Actor, b: Data) {
   const app = requireApplication(s, a, b.application), vacancy = s.get('vacancy', app.vacancy)
   schedulingAuthority(s, a, vacancy)
@@ -153,8 +158,8 @@ export async function planDay(s: State, a: Actor, b: Data) {
     requireThat(required.length <= size, 'Required participants exceed the panel size')
     const starts = [...new Set(list(x.starts, 'Explicit proposed starts', 4, t => instant(t, 'Session start')))].sort()
     requireThat(starts.length > 0, 'Record at least one proposed start')
-    const room = iv ? config.rooms.find((r: Data) => r.name === iv.location)?.name ?? '' : x.room ? text(x.room, 'Room', 80) : ''
-    requireThat(!room || config.rooms.some((r: Data) => r.name === room), 'Choose a declared room')
+    const room = iv ? declaredRoom(pool, iv.location) : x.room ? text(x.room, 'Room', 80) : ''
+    requireThat(iv || !room || config.rooms.some((r: Data) => r.name === room), 'Choose a declared room')
     return { planItem: item.id, title: item.name, durationMinutes: iv?.durationMinutes ?? item.durationMinutes, qualifications: words(x.qualifications, 'Required qualifications'), required, optional, size, starts, room }
   })
   requireThat(sessions.length > 0, 'Choose at least one draft session')
@@ -182,7 +187,9 @@ export async function reviewDay(s: State, a: Actor, b: Data) {
 export function rebookingStarts(s: State, app: Data, iv: Data) {
   const vacancy = s.get('vacancy', app.vacancy), pool = s.find('interviewer-pool', vacancy.id)
   if (!pool || vacancy.status === 'closed' || !applicationCandidate(s, app)) return []
-  return solve(s, app, pool.versions.at(-1), iv.rebooking.request).alternatives[0]?.[0].starts ?? []
+  const request = iv.rebooking.request, [session] = request.sessions
+  const room = session.room || declaredRoom(pool, iv.location)
+  return solve(s, app, pool.versions.at(-1), { ...request, sessions: [{ ...session, room }] }).alternatives[0]?.[0].starts ?? []
 }
 
 export async function applySubstitute(s: State, a: Actor, b: Data) {
