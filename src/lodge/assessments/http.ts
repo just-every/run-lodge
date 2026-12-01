@@ -1,15 +1,28 @@
 import { Hono, type Context } from 'hono'
 import type { Bindings } from '../../auth.server'
 import { candidateActor, ownReceipt } from '../candidate/access'
+import type { State } from '../core/state'
 import { load, readBlob, save, signedIn } from '../core/store'
-import { Fault, requireThat, uid, bytesToBase64, base64ToBytes } from '../core/types'
+import { Fault, requireThat, uid, bytesToBase64, base64ToBytes, type Data } from '../core/types'
 import { times } from '../core/time'
 import { esc, page } from '../http/public'
-import { currentVersion, submissionId, submitTakeHome } from './records'
+import { acceptsTakeHome, currentVersion, submissionId, submitTakeHome } from './records'
 
 export const takeHomePages = new Hono<{ Bindings: Bindings }>()
 type C = Context<{ Bindings: Bindings }>
 const path = (receipt: string, assignment: string) => `/candidate/receipts/${encodeURIComponent(receipt)}/take-home/${encodeURIComponent(assignment)}`
+const REMINDER_WINDOW_MS = 24 * 60 * 60 * 1000
+
+export function candidateTakeHome(state: State, app: Data, record: Data) {
+  const version = currentVersion(record)
+  const submission = state.find('take-home-submission', submissionId(record.id, version.version))
+  const active = acceptsTakeHome(state, app, version), remaining = Date.parse(version.dueAt) - Date.now()
+  const deadline = times(version.timeZone).stamped(version.dueAt)
+  const reminder = !submission && active && remaining >= 0 && remaining <= REMINDER_WINDOW_MS
+    ? `<p role="status"><strong>Your take-home is due soon.</strong> Submit it by ${esc(deadline)} (${esc(version.timeZone)}).</p>`
+    : ''
+  return { version, submission, active, expired: remaining < 0, deadline, reminder }
+}
 
 // Native form posts retain their origin while private receipt paths stay out of referrers.
 takeHomePages.use('*', async (c, next) => {
@@ -30,12 +43,12 @@ async function own(c: C) {
 }
 
 async function render(c: C) {
-  const { state, receipt, app, record } = await own(c), v = currentVersion(record)
-  const p = path(receipt.id, record.id), sub = state.find('take-home-submission', submissionId(record.id, v.version))
-  const active = app.status === 'active' && app.stage === v.stage && app.rubricVersion === v.rubricVersion && state.get('vacancy', app.vacancy).status !== 'closed'
+  const { state, receipt, app, record } = await own(c)
+  const { version: v, submission: sub, active, expired, deadline, reminder } = candidateTakeHome(state, app, record)
+  const p = path(receipt.id, record.id)
   const download = (id: string) => { const doc = state.get('document', id); return `<li><a href="${p}/files/${encodeURIComponent(id)}">Download ${esc(doc.name)}</a></li>` }
-  const receiptBody = sub ? `<h2>Submission received</h2><p role="status">Received ${esc(times(v.timeZone).stamped(sub.receivedAt))}</p>${sub.files.length ? '<ul>' + sub.files.map(download).join('') + '</ul>' : ''}${sub.link ? `<p>Recorded link: ${esc(sub.link)}</p><p>Lodge has not opened or fetched this link.</p>` : ''}` : !active ? '<p>This assignment is no longer accepting submissions.</p>' : Date.now() > Date.parse(v.dueAt) ? '<p>The deadline has passed. Ask your hiring contact for an extension.</p>' : `<form method="post" enctype="multipart/form-data" action="${p}"><input type="hidden" name="version" value="${v.version}"><input type="hidden" name="submissionId" value="${uid()}"><label>Submission file<input type="file" name="file"></label><label>Submission link<input type="url" name="link" maxlength="2000" placeholder="https://"></label><p>Upload a file, provide a link, or both. Links are stored without being opened. Submit once you are ready; received work cannot be replaced.</p><button type="submit">Submit take-home</button></form>`
-  const response = await page('Your take-home', `<h1>Your take-home</h1><p>Assignment version ${v.version}. Instructions not delivered by Lodge.</p><p>Deadline: ${esc(times(v.timeZone).stamped(v.dueAt))} (${esc(v.timeZone)})</p><p class="pre">${esc(v.instructions)}</p>${v.attachment ? '<ul>' + download(v.attachment) + '</ul>' : ''}${v.extensions.length ? '<h2>Recorded extensions</h2><ul>' + v.extensions.map((e: any) => `<li>${esc(times(v.timeZone).stamped(e.from))} → ${esc(times(v.timeZone).stamped(e.to))}: ${esc(e.reason)}</li>`).join('') + '</ul>' : ''}${receiptBody}<p><a href="/candidate/receipts/${encodeURIComponent(receipt.id)}/account">Your application</a></p>`)
+  const receiptBody = sub ? `<h2>Submission received</h2><p role="status">Received ${esc(times(v.timeZone).stamped(sub.receivedAt))}</p>${sub.files.length ? '<ul>' + sub.files.map(download).join('') + '</ul>' : ''}${sub.link ? `<p>Recorded link: ${esc(sub.link)}</p><p>Lodge has not opened or fetched this link.</p>` : ''}` : !active ? '<p>This assignment is no longer accepting submissions.</p>' : expired ? '<p>The deadline has passed. Ask your hiring contact for an extension.</p>' : `<form method="post" enctype="multipart/form-data" action="${p}"><input type="hidden" name="version" value="${v.version}"><input type="hidden" name="submissionId" value="${uid()}"><label>Submission file<input type="file" name="file"></label><label>Submission link<input type="url" name="link" maxlength="2000" placeholder="https://"></label><p>Upload a file, provide a link, or both. Links are stored without being opened. Submit once you are ready; received work cannot be replaced.</p><button type="submit">Submit take-home</button></form>`
+  const response = await page('Your take-home', `<h1>Your take-home</h1><p>Assignment version ${v.version}. Instructions not delivered by Lodge.</p>${reminder || `<p>Deadline: ${esc(deadline)} (${esc(v.timeZone)})</p>`}<p class="pre">${esc(v.instructions)}</p>${v.attachment ? '<ul>' + download(v.attachment) + '</ul>' : ''}${v.extensions.length ? '<h2>Recorded extensions</h2><ul>' + v.extensions.map((e: any) => `<li>${esc(times(v.timeZone).stamped(e.from))} → ${esc(times(v.timeZone).stamped(e.to))}: ${esc(e.reason)}</li>`).join('') + '</ul>' : ''}${receiptBody}<p><a href="/candidate/receipts/${encodeURIComponent(receipt.id)}/account">Your application</a></p>`)
   const html = (await response.text()).replace('</head>', '<link rel="stylesheet" href="/lodge-candidate.css"></head>').replace('class="lodge-public"', 'class="lodge-public candidate-area"')
   return new Response(html, { status: response.status, headers: response.headers })
 }

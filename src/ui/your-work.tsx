@@ -14,7 +14,9 @@ export function YourWork({ w, follow, mutate }: Pick<PageProps, 'w' | 'follow' |
   const h = home(w)
   const rows: { key: string; icon: IconName; label: string; detail: string; link: string | null; mention?: string; status?: ReactNode }[] = [
     ...h.interviews.map((i: D) => ({ key: i.id, icon: 'calendar' as IconName, label: `${short(i.title)} with ${i.candidateName}`, detail: `${i.job} · ${slot(i.start)} · open the kit`, link: i.link, status: i.today ? <Status tone="warn">today</Status> : undefined })),
-    ...h.scorecards.map((x: D) => ({ key: 'card' + x.id, icon: 'clock' as IconName, label: `Scorecard for ${x.candidateName}`, detail: `${x.job} · ${short(x.title)}`, link: x.link, status: x.overdue ? <Status tone="alert">overdue</Status> : x.due ? <Status tone="warn">due {weekday(x.due)}</Status> : undefined })),
+    ...h.scorecards.map((x: D) => x.kind === 'take-home-grade'
+      ? { key: 'take-home-' + x.id, icon: 'clock' as IconName, label: `Grade take-home for ${x.candidateName}`, detail: `${x.job} · Submission received`, link: x.link }
+      : { key: 'card' + x.id, icon: 'clock' as IconName, label: `Scorecard for ${x.candidateName}`, detail: `${x.job} · ${short(x.title)}`, link: x.link, status: x.overdue ? <Status tone="alert">overdue</Status> : x.due ? <Status tone="warn">due {weekday(x.due)}</Status> : undefined }),
     ...h.approvals.map((x: D) => ({ key: x.id, icon: 'approvals' as IconName, label: `Approve ${KINDS[x.subjectKind].toLowerCase()}: ${x.title}`, detail: `Requested by ${person(w, x.requestedBy)}`, link: x.link, status: <Status tone="alert">waiting on you</Status> })),
     ...h.reviews.map((q: D) => ({ key: 'review' + q.id, icon: 'applications' as IconName, label: `Review applications: ${q.job}`, detail: `${count(q.remaining, 'application')} in the queue`, link: q.link })),
     ...h.mentions.map((x: D) => ({ key: 'mention' + x.id, icon: 'mail' as IconName, label: x.title, detail: (x.text ?? '').slice(0, 140), link: x.link, mention: x.id, status: x.textOnly ? <Status>no link</Status> : undefined })),

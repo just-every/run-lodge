@@ -11,6 +11,8 @@ import { businessZone, fromWall, toWall } from '../core/time'
 //   scorecard; due the business's scorecard hours (default 24) after their
 //   latest interview there ends, overdue after that; a review with no
 //   interview has no due time;
+// - take-home scorecards: current submissions they are authorized to grade
+//   and have yet to score, linked to the application's Scorecards tab;
 // - approvals: pending ones naming them whose terms have not changed since;
 // - reviews: their REVIEW-001 queues with something left;
 // - tasks: open follow-ups and tasks they own, overdue after their due day;
@@ -43,13 +45,19 @@ export function home(w: Data, now = Date.now()) {
     .sort((x: Data, y: Data) => x.start.localeCompare(y.start))
     .map((i: Data) => ({ kind: 'interview', id: i.id, title: i.title, start: i.start, today: Date.parse(i.start) < startOfToday + DAY, ...about(app(i.application)), link: link({ kit: i.id }) }))
 
-  const scorecards = w.applications.filter((a: Data) => a.status === 'active').flatMap((a: Data) => {
+  const scorecards: Data[] = w.applications.filter((a: Data) => a.status === 'active').flatMap((a: Data) => {
     const held = w.interviews.filter((i: Data) => i.application === a.id && i.status === 'scheduled' && i.participants.includes(me) && Date.parse(i.start) <= now).sort((x: Data, y: Data) => x.start.localeCompare(y.start)).at(-1)
     if (!(a.reviewers ?? []).includes(me) && !held) return []
     if (w.scorecards.some((c: Data) => c.application === a.id && c.author === me && c.status === 'submitted')) return []
     const due = held ? new Date(Date.parse(held.start) + held.durationMinutes * 60000 + dueHours * 3600000).toISOString() : null
     return [{ kind: 'scorecard', id: a.id, interview: held?.id ?? null, title: held ? held.title : 'Application review', due, overdue: !!due && Date.parse(due) < now, ...about(a), link: link({ application: a.id }) }]
   }).sort((x: Data, y: Data) => (x.due ?? '9').localeCompare(y.due ?? '9'))
+  for (const pending of w.takeHomes?.grading ?? []) {
+    const application = app(pending.application)
+    if (!application) continue
+    scorecards.push({ ...pending, kind: 'take-home-grade', title: 'Take-home assessment', interview: null, due: null, overdue: false,
+      ...about(application), link: link({ application: application.id, panel: 'scorecards' }) })
+  }
 
   const approvals = w.approvals.filter((x: Data) => x.status === 'pending' && x.approver === me && x.currentVersion === x.version)
     .map((x: Data) => ({ kind: 'approval', id: x.id, subjectKind: x.subjectKind, title: x.terms.title ?? x.terms.subject, requestedBy: x.requestedBy, at: x.requestedAt, link: link({ approval: x.id }) }))

@@ -10,6 +10,12 @@ import { rate, RECOMMENDATIONS } from '../records/scorecards'
 export const submissionId = (id: string, version: number) => `${id}:v${version}`
 export const currentVersion = (record: Data): Data => record.versions.at(-1)
 
+const matchesAssignment = (app: Data, version: Data) =>
+  app.status === 'active' && app.stage === version.stage && app.rubricVersion === version.rubricVersion
+
+export const acceptsTakeHome = (s: State, app: Data, version: Data) =>
+  matchesAssignment(app, version) && s.get('vacancy', app.vacancy).status !== 'closed'
+
 /** Designation never supplies application access, a Lodge role or a permission level. */
 export function assessmentReader(s: State, a: Actor, record: Data, version = currentVersion(record)) {
   const app = s.find('application', record.application), job = app && s.find('vacancy', app.vacancy)
@@ -76,7 +82,7 @@ async function assessmentDocument(s: State, app: Data, assessment: string, versi
 /** The caller has already proved native candidate identity and the exact receipt relationship. */
 export async function submitTakeHome(s: State, a: Actor, app: Data, record: Data, b: Data) {
   const v = currentVersion(record)
-  requireThat(app.status === 'active' && app.stage === v.stage && app.rubricVersion === v.rubricVersion && s.get('vacancy', app.vacancy).status !== 'closed', 'This assignment is no longer accepting submissions', 409)
+  requireThat(acceptsTakeHome(s, app, v), 'This assignment is no longer accepting submissions', 409)
   requireThat(b.version === v.version, 'The assignment changed; review the current instructions', 409)
   const key = text(b.submissionId, 'Submission id', 80)
   requireThat(/^[a-zA-Z0-9-]{16,80}$/.test(key), 'Use a durable submission id')
@@ -106,7 +112,7 @@ export async function submitTakeHome(s: State, a: Actor, app: Data, record: Data
 export function gradeTakeHome(s: State, a: Actor, b: Data) {
   const record = s.get('take-home', b.application), v = currentVersion(record), app = requireApplication(s, a, record.application)
   requireThat(assessmentReader(s, a, record) && v.graders.includes(a.email), 'Only a currently authorized designated grader may grade', 403)
-  requireThat(app.status === 'active' && app.rubricVersion === v.rubricVersion && app.stage === v.stage, 'This assignment changed or closed', 409)
+  requireThat(matchesAssignment(app, v), 'This assignment changed or closed', 409)
   requireThat(b.version === v.version && b.rubricVersion === v.rubricVersion, 'Review the current assignment and rubric', 409)
   const submission = s.get('take-home-submission', submissionId(record.id, v.version))
   const id = submission.id + ':' + a.email
@@ -134,7 +140,8 @@ export function releaseTakeHome(s: State, a: Actor, b: Data) {
 }
 
 export function assessmentView(s: State, a: Actor) {
-  const assignments: Data[] = [], submissions: Data[] = [], grades: Data[] = [], editable: string[] = []
+  const assignments: Data[] = [], submissions: Data[] = [], grades: Data[] = []
+  const grading: { id: string; application: string; version: number; receivedAt: string }[] = [], editable: string[] = []
   const graderOptions: Record<string, string[]> = {}
   for (const app of s.all('application')) {
     const job = s.find('vacancy', app.vacancy)
@@ -146,13 +153,18 @@ export function assessmentView(s: State, a: Actor) {
   for (const row of s.all('take-home')) {
     const record = s.get('take-home', row.id), versions = record.versions.filter((v: Data) => assessmentReader(s, a, record, v))
     if (!versions.length) continue
-    const app = s.get('application', record.application), blind = blindFor(s, a, app)
+    const app = s.get('application', record.application), blind = blindFor(s, a, app), current = currentVersion(record)
     assignments.push({ ...record, versions, receipt: blind ? null : s.all('receipt').find(r => r.application === app.id)?.id ?? null })
     for (const v of versions) {
       const sub = s.find('take-home-submission', submissionId(record.id, v.version))
-      if (sub) submissions.push({ id: sub.id, assessment: record.id, application: app.id, version: v.version, files: blind ? [] : sub.files, link: blind ? '' : sub.link, receivedAt: sub.receivedAt, originalsWithheld: blind })
+      if (sub) {
+        submissions.push({ id: sub.id, assessment: record.id, application: app.id, version: v.version, files: blind ? [] : sub.files, link: blind ? '' : sub.link, receivedAt: sub.receivedAt, originalsWithheld: blind })
+        if (v === current && matchesAssignment(app, v) && v.graders.includes(a.email) && !s.find('take-home-grade', sub.id + ':' + a.email)) {
+          grading.push({ id: sub.id, application: app.id, version: v.version, receivedAt: sub.receivedAt })
+        }
+      }
       for (const card of s.all('take-home-grade').filter(g => g.assessment === record.id && g.version === v.version)) if (card.author === scope(a) || v.released) grades.push(card)
     }
   }
-  return { assignments, submissions, grades, editable, graderOptions }
+  return { assignments, submissions, grades, grading, editable, graderOptions }
 }
