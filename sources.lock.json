@@ -5135,7 +5135,7 @@
       "executable": false
     },
     "tests/greenhouse-move-in-browser.mjs": {
-      "sha256": "e4acd10fe50a70c3031f4b18c34bb6689a94e7e44ef2d9ac6a14cd48adeba820",
+      "sha256": "9d5178c9c9431f8305d02396ae9e97674253c4637025baf37aac5d59ccf9a95a",
       "executable": false
     },
     "tests/handoff-exception-browser.mjs": {
