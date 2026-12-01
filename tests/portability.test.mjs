@@ -1,6 +1,6 @@
 import { authorizationReview, authorizationPath } from './background-authorization-flow.mjs'
 import { structuredListings } from './office-job-posting-flow.mjs'
-import { seedTakeHome, file as assessmentFile, original as assessmentOriginal } from './take-home-flow.mjs'
+import { seedTakeHome, form as candidateForm, file as assessmentFile, original as assessmentOriginal } from './take-home-flow.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -9,6 +9,10 @@ import { createPortability, readArchive, makePart } from '@runeditrun/rer/module
 import { ArchiveVerifier, ContentVerifier } from '@runeditrun/rer/modules/portability/format'
 import policy from '../scripts/installer/portability-policy.mjs'
 import { checkCliPolicy } from './portability-cli.mjs'
+
+const surveyRows = async db => (await db.prepare(
+ "SELECT kind,id,revision,value FROM l_records WHERE kind='survey' OR kind LIKE 'survey-%' ORDER BY kind,id"
+).all()).results
 
 test('LDG-015 actual seed restore policy rejects broken records and lineage before publication', async () => {
  const src = await harness()
@@ -75,6 +79,25 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal((await src.send(authorizationPath(assessment.receipt), authorizationAnswer, assessment.cookie)).status, 303)
   const assessmentSurvivor = (await src.command('candidate', { name: 'Synthetic merged assessment applicant', email: assessment.person.email, source: 'Direct', consentBasis: 'manual' })).candidate
   await src.command('review-duplicate', { keep: assessmentSurvivor.id, other: assessment.person.id, decision: 'merge', reason: 'Synthetic same person' })
+  const survey = await src.command('survey-configure', {
+   vacancy: assessment.job.id, trigger: assessment.app.stage, title: 'Archive experience',
+   questions: ['Was the process clear?'], language: 'en', subject: 'Experience',
+   invitation: 'Share voluntary process feedback.', portalEnabled: true, enabled: false,
+  })
+  const surveyPath = '/candidate/receipts/' + assessment.receipt.id + '/account/survey'
+  const surveyPage = await src.send(surveyPath, undefined, assessment.cookie)
+  assert.equal(surveyPage.status, 200)
+  const questionnaire = surveyPage.text.match(/name="questionnaire" value="([^"]+)"/)[1]
+  assert.equal((await src.send(surveyPath, candidateForm({ action: 'opt-in', questionnaire }), assessment.cookie)).status, 303)
+  const surveyAnswer = { action: 'share', questionnaire, mode: 'anonymous', consent: 'yes', 'score-0': '5' }
+  assert.equal((await src.send(surveyPath, candidateForm(surveyAnswer), assessment.cookie)).status, 303)
+  const pendingSurveyPath = '/candidate/receipts/' + assessment.otherReceipt.id + '/account/survey'
+  const pendingSurvey = await src.send(pendingSurveyPath, undefined, assessment.otherCookie)
+  assert.equal(pendingSurvey.status, 200)
+  const pendingQuestionnaire = pendingSurvey.text.match(/name="questionnaire" value="([^"]+)"/)[1]
+  assert.equal((await src.send(pendingSurveyPath, candidateForm({ action: 'opt-in', questionnaire: pendingQuestionnaire }), assessment.otherCookie)).status, 303)
+  const surveySnapshot = await surveyRows(src.db)
+  assert.deepEqual(surveySnapshot.map(row => row.kind), ['survey', 'survey-denominator', 'survey-invitation', 'survey-receipt', 'survey-response'])
   const people=[]
   for (const name of ['Lineage A','Lineage B','Lineage C','Deleted person']) people.push((await src.command('candidate',{name,source:'Direct',consentBasis:'manual'})).candidate)
   const [a,b,c,deleted]=people
@@ -239,6 +262,12 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal((await dst.send('/api/lodge/download/document/' + assessmentRecord.versions[0].attachment, undefined, owner)).text, assessmentOriginal)
   assert.equal((await dst.send(assessment.base, undefined, assessment.cookie)).status, 401, 'source candidate sessions do not travel')
   const restoredCandidate = await dst.signIn(assessment.person.email)
+  assert.deepEqual(await surveyRows(dst.db), surveySnapshot, 'survey configuration, pending opt-in, count, receipt and answer survive restore')
+  assert.equal((await dst.send(surveyPath, undefined, assessment.cookie)).status, 401, 'survey access needs a destination session')
+  assert.match((await dst.send(surveyPath, undefined, restoredCandidate)).text, /Your experience was recorded/)
+  assert.equal((await dst.send(surveyPath, candidateForm(surveyAnswer), restoredCandidate)).status, 409)
+  const restoredSurvey = (await dst.send('/api/lodge/reports/surveys', undefined, owner)).value.surveys.find(row => row.id === survey.id)
+  assert.deepEqual([restoredSurvey.portalOptIns, restoredSurvey.responses, restoredSurvey.identified], [2, 1, []])
   assert.match((await dst.send(assessment.base, undefined, restoredCandidate)).text, /Submission received/)
   assert.equal((await dst.send(assessment.base + '/files/' + assessmentSubmission.files[0], undefined, restoredCandidate)).text, assessmentOriginal)
   const restoredAuthorization = (await dst.state(owner)).backgroundAuthorizations.records.find(r => r.application === assessment.app.id)

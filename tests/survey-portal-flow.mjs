@@ -70,20 +70,24 @@ async function exerciseSurveyPortal(h, browser, evidence) {
   assert.equal((await send(anonymous.path, form({ action: 'opt-in' }), anonymous.cookie, { origin: 'https://foreign.example.test' })).status, 403)
   assert.ok((await get(anonymous, anonymous.account)).text.includes(anonymous.path))
   assert.equal((await report(stage)).invitations, 0, 'account reads do not opt the candidate in')
-  if (browser) {
-    for (const width of [1440, 390]) {
+  const optInFor = async (person, key, index) => {
+    const width = browser && [1440, 390][index]
+    if (width) {
       const context = await browser.newContext({ viewport: { width, height: 950 } })
       try {
-        const [name, ...value] = anonymous.cookie.split('=')
+        const [name, ...value] = person.cookie.split('=')
         await context.addCookies([{ name, value: value.join('='), url: h.origin }])
         const page = await context.newPage()
-        await page.goto(h.origin + anonymous.account)
+        await page.goto(h.origin + person.account)
         await page.getByRole('link', { name: 'Interview experience' }).click()
-        const optIn = page.getByRole('button', { name: 'Opt in to this survey' })
-        await optIn.waitFor()
+        await page.getByRole('button', { name: 'Opt in to this survey' }).click()
+        await page.getByRole('combobox', { name: 'How clear was the process?' }).waitFor()
+        assert.equal(await page.getByRole('combobox', { name: 'Response identity' }).inputValue(), 'anonymous')
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
         await page.screenshot({ path: evidence + '/survey-portal-' + width + '.png', fullPage: true })
       } finally { await context.close() }
+    } else {
+      assert.equal((await post(person, { action: 'opt-in', questionnaire: key })).status, 303)
     }
   }
 
@@ -107,7 +111,7 @@ async function exerciseSurveyPortal(h, browser, evidence) {
       assert.match(page.text, /Opt in to this survey/)
       assert.doesNotMatch(page.text, /How clear was the process/)
       assert.equal((await post(person, answer(key))).status, 409, 'a direct answer cannot skip opt-in')
-      assert.equal((await post(person, { action: 'opt-in', questionnaire: key })).status, 303)
+      await optInFor(person, key, i)
     }
     assert.match((await get(person)).text, /How clear was the process[\s\S]*Anonymous/)
     if (person === optedOut) {

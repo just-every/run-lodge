@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a49c0b8f430955a329ad831f72bbe0abba8147ac0ba025a88805661bdcfaada8",
+      "sha256": "c077da392f3b27770235e618e0f237f0f1befc8d5607c5d31a156eab48c668b5",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dec492cb1ecef43e4958b37fc6c9e922f27408d03f0dc101aabdd5770a518cec",
+      "sha256": "d9af9bd0b323c308c3caa07d9af852b576acc282557e4aef2d667e76c80ab1e7",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f58b34a0db1271d5b22146d3482c27a4ee8d69eea934b211cedab98c3c7cae0a",
+      "sha256": "21e4f3237d1fc996e7d300df074ae53a0a44128f339d07f2433dd9bcd6d3aa23",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -5231,7 +5231,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "a13a68b803fc890c821d8b41b8e277378980edb0f150a31cf06aac5a9349b2ac",
+      "sha256": "619acb1a1241acd9abbbafe285fff10687049bf8af47a03973cebc65425b69c1",
       "executable": false
     },
     "tests/posts-page.mjs": {
@@ -5347,7 +5347,7 @@
       "executable": false
     },
     "tests/survey-portal-flow.mjs": {
-      "sha256": "74593d1347fc499a0aa53eae037fe8abc23b433b5012f367481481b388b1f84a",
+      "sha256": "b1432a598d82a2710a7344cd142323ecc85c14bb1b3a1fe6e4fd42572a2d6065",
       "executable": false
     },
     "tests/surveys-driver.mjs": {
