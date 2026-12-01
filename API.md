@@ -259,6 +259,8 @@ to the selected option's `value` in `selfIdentificationAnswers`. Use
 `selfIdentificationConsent` to `true` when the applicant checks the supplied
 consent statement. Lodge rejects stale versions with 409. Fetch the job again
 and let the applicant review the current questionnaire before resubmitting.
+Existing clients can continue sending applications without these fields.
+Lodge counts those applications as questionnaire not offered.
 
 ```json
 {
@@ -291,7 +293,7 @@ and let the applicant review the current questionnaire before resubmitting.
     "applyUrl": { "type": "string", "format": "uri" },
     "fields": { "type": "array", "items": { "type": "object", "properties": { "name": { "enum": ["name", "email", "phone", "location", "resume", "coverNote", "accommodation", "talentPool"] }, "label": { "type": "string" }, "type": { "type": "string" }, "required": { "type": "boolean" }, "maxBytes": { "type": "integer" }, "fileTypes": { "type": "array", "items": { "type": "string" } } } } },
     "questions": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "text": { "type": "string" }, "type": { "enum": ["yes-no", "single-choice", "multiple-choice", "number", "date", "file", "short-text", "long-text"] }, "required": { "type": "boolean" }, "options": { "type": "array", "items": { "type": "string" } }, "help": { "type": ["string", "null"] } } } },
-    "voluntaryQuestions": { "type": "array", "description": "The legacy voluntary monitoring question. Empty when selfIdentification is present." },
+    "voluntaryQuestions": { "type": "array", "description": "The legacy voluntary monitoring question. Render selfIdentification in its place when supported and present." },
     "selfIdentification": { "type": "object", "description": "Current employer-reviewed questionnaire for the job and language, when published",
       "properties": {
         "version": { "type": "integer" }, "language": { "type": "string" }, "title": { "type": "string" }, "notice": { "type": "string" }, "consentLabel": { "type": "string" }, "declineLabel": { "type": "string" }, "publishedAt": { "type": "string", "format": "date-time" },

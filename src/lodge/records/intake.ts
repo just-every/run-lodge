@@ -24,7 +24,7 @@ export const APPLICATIONS_PER_HOUR = 60
  * SCREEN-002 rules name, the CRM-008 entry the door keeps, and for the board API
  * (ATTR-009) its campaign and the rule that one email applies to a job once.
  */
-export interface Door { source: string; path: string; entry: string; campaign?: Data; oncePerJob?: boolean }
+export interface Door { source: string; path: string; entry: string; campaign?: Data; oncePerJob?: boolean; questionnaireOptional?: boolean }
 export const APPLICATION_PAGE: Door = { source: 'Application page', path: 'Careers page', entry: 'Application page' }
 
 export interface Submission { submissionKey?: unknown; name: unknown; email: unknown; phone?: unknown; location?: unknown; coverNote?: unknown; noticeVersion: unknown; cpraNoticeVersion?: unknown; consent: unknown; talentPool?: unknown; accommodation?: unknown; monitoring?: unknown; selfIdentificationVersion?: unknown; selfIdentificationConsent?: unknown; selfIdentificationAnswers?: unknown; customValues?: Data; resume?: { name: string; mediaType: string; base64: string } | null; answers?: Record<string, Answer> }
@@ -77,7 +77,10 @@ export async function submit(s: State, vacancy: Data, input: Submission, door: D
   const fields = candidateFields({ name: about('name', () => text(input.name, 'Full name', 160)), email: address, phone: about('phone', () => optionalText(input.phone, 'Phone', 40)), location: about('location', () => optionalText(input.location, 'Location', 160)) })
   // SCREEN-001: each answer keeps the question version the applicant was shown.
   const answered = answers(s, vacancy, input.answers ?? {}, post)
-  const questionnaire = questionnaireSettings(s, vacancy.id, post?.language ?? 'en').questionnaire
+  // Older board clients may submit an application without having shown the new questionnaire.
+  const omittedQuestionnaire = door.questionnaireOptional && input.selfIdentificationVersion == null &&
+    input.selfIdentificationAnswers == null && input.selfIdentificationConsent == null
+  const questionnaire = omittedQuestionnaire ? null : questionnaireSettings(s, vacancy.id, post?.language ?? 'en').questionnaire
   const voluntary = about('selfIdentification', () => questionnaireResponse(questionnaire, input.selfIdentificationVersion, input.selfIdentificationConsent, input.selfIdentificationAnswers))
   const talentPool = input.talentPool === 'yes'
   ensureSource(s, door.entry, 'careers-site')

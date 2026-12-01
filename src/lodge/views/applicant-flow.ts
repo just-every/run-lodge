@@ -1,15 +1,14 @@
 import { canSeeCompliance, isCompliance } from '../core/access'
 import type { State } from '../core/state'
 import { requireThat, type Actor, type Data } from '../core/types'
-import { history } from '../records/pipeline'
 import type { SelfIdentification } from '../records/self-identification'
-import { complianceVacancies, restrictedMonitoring } from './workspace'
+import { complianceVacancies } from './workspace'
 
 const DEFINITIONS = {
-  applicants: 'Each visible Lodge application counts once for its job and original intake path. Repeat receipts, inert imports and applications marked as spam are excluded. Transfers count separately for each job.',
+  applicants: 'Each visible Lodge application counts once for its job and recorded intake path. Repeat receipts, inert imports and applications marked as spam are excluded. Transfers count separately for each job. Older public records without a known path are grouped as unrecorded.',
   responses: 'Answered means at least one answer. Declined means at least one explicit decline and no answers. No response means the reviewed questionnaire was offered and every question was left blank. Not offered means no reviewed questionnaire or invitation was recorded. Legacy monitoring is outside these totals.',
   questions: 'Per-question counts are grouped by job, intake path, language and questionnaire version. An application may answer one question and decline another.',
-  dispositions: 'Each application has its current disposition. Rejected and withdrawn applications carry the listed reason from their current close when available.',
+  dispositions: 'Each application has its current disposition. Rejected and withdrawn applications carry the listed reason from their current close when available. A withdrawal through the candidate account is identified separately.',
 }
 const counts = () => ({ applicants: 0, answered: 0, declined: 0, noResponse: 0, notOffered: 0 })
 
@@ -27,12 +26,11 @@ function intakePath(app: Data, publicReceipt: boolean): string {
   return 'Public intake (unrecorded path)'
 }
 
-function disposition(s: State, app: Data) {
+function disposition(app: Data, event?: Data) {
   const status: string = app.status
   const close = status === 'rejected' || status === 'withdrawn'
-  const event = close ? history(s, app.id).findLast(e => e.to === status && e.at === app.closedAt) : null
-  if (event?.closeReason) s.get('stage-event', event.id)
-  return { status, reason: (event?.closeReason ?? null) as string | null, label: (event?.closeReason ? event.reason : close ? 'No listed reason' : '') as string }
+  const selfWithdrawn = status === 'withdrawn' && event?.reason === 'Withdrawn by candidate' && app.candidateWithdrawnAt
+  return { status, reason: (event?.closeReason ?? null) as string | null, label: (event?.closeReason ? event.reason : selfWithdrawn ? 'Withdrawn by candidate' : close ? 'No listed reason' : '') as string }
 }
 
 type Counts = ReturnType<typeof counts>
@@ -55,24 +53,34 @@ function responseStatus(record?: SelfIdentification): Exclude<keyof Counts, 'app
 
 export function applicantFlow(s: State, a: Actor, filters: { job?: string; path?: string } = {}, detail = false) {
   requireThat(isCompliance(a), 'A human compliance grant is required', 403)
-  const jobs = complianceVacancies(s, a).filter(v => !v.imported).map(v => ({ id: v.id, title: v.title as string }))
-    .sort((x, y) => x.title.localeCompare(y.title))
+  const jobs = complianceVacancies(s, a).filter(v => !v.imported).map(v => ({ id: v.id, title: s.get('vacancy', v.id).title as string }))
+    .sort((x, y) => x.title.localeCompare(y.title) || x.id.localeCompare(y.id))
   requireThat(!filters.job || jobs.some(j => j.id === filters.job), 'Job not found', 404)
   const allowed = new Set(jobs.filter(j => !filters.job || j.id === filters.job).map(j => j.id))
   const applications = s.all('application').filter(app => allowed.has(app.vacancy) && !app.imported && app.status !== 'spam' && canSeeCompliance(s, a, app))
   const receipts = new Set(s.all('receipt').filter(r => !r.repeat).map(r => r.application))
-  const paths = [...new Set(applications.map(app => intakePath(app, receipts.has(app.id))))].sort()
+  const paths = new Set<string>()
+  const selected = new Map<string, { app: Data; path: string }>()
+  for (const app of applications) {
+    const path = intakePath(app, receipts.has(app.id))
+    paths.add(path)
+    if (!filters.path || filters.path === path) selected.set(app.id, { app, path })
+  }
   const records = new Map<string, SelfIdentification>()
-  for (const row of restrictedMonitoring(s, a)) {
-    if (row.type === 'self-identification') records.set(row.application, s.get('monitoring', row.id) as SelfIdentification)
+  for (const row of s.all('monitoring')) {
+    if (row.type === 'self-identification' && selected.has(row.application)) records.set(row.application, s.get('monitoring', row.id) as SelfIdentification)
+  }
+  const closes = new Map<string, Data>()
+  for (const event of s.all('stage-event')) {
+    if (!['rejected', 'withdrawn'].includes(event.to)) continue
+    const app = selected.get(event.application)?.app
+    if (app?.status === event.to && app?.closedAt === event.at) closes.set(event.application, s.get('stage-event', event.id))
   }
   const totals = counts()
   const rows = []
   const groups = new Map<string, Group>()
-  for (const app of applications) {
-    const path = intakePath(app, receipts.has(app.id))
-    if (filters.path && filters.path !== path) continue
-    const record = records.get(app.id), status = responseStatus(record), current = disposition(s, app)
+  for (const { app, path } of selected.values()) {
+    const record = records.get(app.id), status = responseStatus(record), current = disposition(app, closes.get(app.id))
     const key = JSON.stringify([app.vacancy, path])
     if (!groups.has(key)) groups.set(key, { job: app.vacancy as string, path, counts: counts(), dispositions: new Map(), questions: new Map() })
     const group = groups.get(key)!
@@ -111,13 +119,13 @@ export function applicantFlow(s: State, a: Actor, filters: { job?: string; path?
     })
   }
   return {
-    definitions: DEFINITIONS, jobs, paths, totals,
+    definitions: DEFINITIONS, jobs, paths: [...paths].sort(), totals,
     groups: [...groups.values()].sort((x, y) => x.job.localeCompare(y.job) || x.path.localeCompare(y.path))
       .map(g => ({
         ...g,
         dispositions: [...g.dispositions.values()].sort((x, y) => x.status.localeCompare(y.status) || x.label.localeCompare(y.label)),
         questions: [...g.questions.values()].sort((x, y) => x.language.localeCompare(y.language) || x.version - y.version || Number(x.question) - Number(y.question)),
       })),
-    ...(detail ? { rows } : {}),
+    ...(detail ? { rows: rows.sort((x, y) => x.job.localeCompare(y.job) || x.path.localeCompare(y.path) || x.application.localeCompare(y.application)) } : {}),
   }
 }

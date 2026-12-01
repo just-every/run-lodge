@@ -64,7 +64,7 @@ export function publishQuestionnaire(s: State, a: Actor, input: Data) {
 
 export function questionnaireResponse(form: Questionnaire | null, version: unknown, consent: unknown, input: unknown) {
   const changed = 'The voluntary questionnaire changed. Reload the application and review it again.'
-  requireThat(form ? String(version) === String(form.version) : version == null || version === '', changed, 409)
+  requireThat(form ? String(version) === String(form.version) : (version == null || version === '') && input == null && consent == null, changed, 409)
   if (!form) return []
   requireThat(input == null || typeof input === 'object' && !Array.isArray(input), 'Send voluntary choices by question ID')
   const values = input as Data | undefined

@@ -43,7 +43,7 @@ export function startApplication(s: State, actor: Actor | null, candidate: Data,
 }
 
 /** Staff add a candidate with where they came from and on what basis Lodge keeps them. */
-export async function candidate(s: State, a: Actor, b: Data) {
+export async function candidate(s: State, a: Actor, b: Data, intakePath = 'Staff entry') {
   const vacancy = b.vacancy ? s.get('vacancy', b.vacancy) : null
   // REQ-003: a sourcer on the job adds candidates to it without running it.
   if (!vacancy || !teamOf(vacancy, 'sourcers').includes(scope(a))) {
@@ -60,7 +60,7 @@ export async function candidate(s: State, a: Actor, b: Data) {
   })
   s.audit(a, 'candidate-added', 'candidate:' + record.id, { source: record.source })
   let application = null
-  if (vacancy) application = startApplication(s, a, record, vacancy, record.source, { credit: initialCredit(s, a, vacancy, b), customValues: b.customValues ?? {} })
+  if (vacancy) application = startApplication(s, a, record, vacancy, record.source, { intakePath, credit: initialCredit(s, a, vacancy, b), customValues: b.customValues ?? {} })
   if (b.resume) await storeDocument(s, { candidate: record.id, application: application?.id ?? null, name: b.resume.name, mediaType: b.resume.mediaType, base64: b.resume.base64, kind: 'resume', source: 'uploaded by ' + a.email })
   return { candidate: s.get('candidate', record.id), application }
 }
@@ -87,13 +87,13 @@ export function correctCandidate(s: State, a: Actor, b: Data) {
 }
 
 /** Link an existing candidate to another vacancy: one person, several applications. */
-export function apply(s: State, a: Actor, b: Data) {
+export function apply(s: State, a: Actor, b: Data, intakePath = 'Staff entry') {
   const vacancy = s.get('vacancy', b.vacancy)
   requireManages(a, vacancy)
   const person = s.get('candidate', b.candidate)
   requireThat(canSeeContact(s, a, person), 'Candidate not found', 404)
   requireThat(!person.mergedInto && !person.deleted, 'This candidate record is closed', 409)
-  const application = startApplication(s, a, person, vacancy, text(b.source, 'Source', 200), { credit: initialCredit(s, a, vacancy, b), customValues: b.customValues ?? {} })
+  const application = startApplication(s, a, person, vacancy, text(b.source, 'Source', 200), { intakePath, credit: initialCredit(s, a, vacancy, b), customValues: b.customValues ?? {} })
   s.audit(a, 'application-linked', 'application:' + application.id, { candidate: person.id, vacancy: vacancy.id })
   return application
 }

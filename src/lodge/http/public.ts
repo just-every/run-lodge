@@ -129,17 +129,18 @@ export const cpraFor = (s: Parameters<typeof cpraNotice>[0], l: Listing) => inCa
 export const cpraSection = (n: Data) => `<details><summary>California applicant privacy notice (version ${esc(n.version)})</summary>${n.intro ? paragraphs(n.intro) : ''}<dl>${n.categories.map((c: Data) => `<dt>${esc(c.category)}</dt><dd>${esc(c.collected)} Used for: ${esc(c.purposes)} ${esc(c.retention)}</dd>`).join('')}</dl><p>${esc(n.saleStatement)}</p><p>You may ask to see, correct or delete your information at <a href="/privacy-requests">/privacy-requests</a>.</p></details>
 <input type="hidden" name="cpraNoticeVersion" value="${esc(n.version)}">`
 
-function questionnaireFields(q: Questionnaire, copy: Record<string, string>) {
+function questionnaireFields(q: Questionnaire, copy: Record<string, string>, values: Data) {
+  const sameVersion = String(values.selfIdentificationVersion) === String(q.version)
   return `<fieldset data-draft-private><legend>${esc(q.title)}</legend>${paragraphs(q.notice)}
 <input type="hidden" name="selfIdentificationVersion" value="${q.version}">
-${q.questions.map(question => `<label>${esc(question.text)}${esc(copy.optional)}<select name="self-id-${question.id}"><option value="">${esc(copy.choose)}</option>${questionnaireChoices(q, question).map(choice => `<option value="${choice.value}">${esc(choice.label)}</option>`).join('')}</select></label>`).join('')}
-<label><input type="checkbox" name="selfIdentificationConsent" value="yes"> ${esc(q.consentLabel)}</label></fieldset>`
+${q.questions.map(question => `<label>${esc(question.text)}${esc(copy.optional)}<select name="self-id-${question.id}"><option value="">${esc(copy.choose)}</option>${questionnaireChoices(q, question).map(choice => `<option value="${choice.value}"${sameVersion && values['self-id-' + question.id] === choice.value ? ' selected' : ''}>${esc(choice.label)}</option>`).join('')}</select></label>`).join('')}
+<label><input type="checkbox" name="selfIdentificationConsent" value="yes"${sameVersion && values.selfIdentificationConsent === 'yes' ? ' checked' : ''}> ${esc(q.consentLabel)}</label></fieldset>`
 }
 
 export function form(v: Data, business: Data, error = '', values: Data = {}, questions: Data[] = [], action = `/jobs/${v.slug}`, hidden: Record<string, string> = {}, cpra: Data | null = null, questionnaire: Questionnaire | null = null) {
   hidden = { ...hidden, submissionKey: values.submissionKey || crypto.randomUUID() }
   const copy = v.language && v.language !== 'en' ? uiCopy(v) : SOURCE_UI
-  const voluntary = questionnaire ? questionnaireFields(questionnaire, copy) : ''
+  const voluntary = questionnaire ? questionnaireFields(questionnaire, copy, values) : ''
   if (v.language && v.language !== 'en') return translatedForm(v, business, error, values, questions, action, hidden, cpra, questionFields, copy, voluntary)
   const notice = business.notices.at(-1)
   const pay = !v.payTransparency && v.compensation ? payRange(v.compensation) : ''
@@ -246,12 +247,13 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
     if (q.type === 'multiple-choice') values[name] = given[q.question]
   }
   const questionnaire = questionnaireSettings(s, v.id, l.post?.language ?? 'en').questionnaire
-  const selfIdentificationAnswers = Object.fromEntries(Object.entries(values).filter(([name]) => name.startsWith('self-id-')).map(([name, value]) => [name.slice(8), value]))
+  const voluntaryEntries = Object.entries(values).filter(([name]) => name.startsWith('self-id-')).map(([name, value]) => [name.slice(8), value])
+  const selfIdentificationAnswers = values.selfIdentificationVersion || voluntaryEntries.length ? Object.fromEntries(voluntaryEntries) : undefined
   try {
     const resume = await upload(data.get('resume'))
     // A resume restored from a saved draft is held to the same type and size rules as one chosen just now.
     if (resume) requireThat(RESUME_TYPES[resume.name.split('.').pop()?.toLowerCase() ?? ''] !== undefined, `Resumes may be ${Object.keys(RESUME_TYPES).join(', ')} files`)
-    const { receipt, accommodationContact } = await submit(s, v, { ...values, noticeVersion: values.noticeVersion, cpraNoticeVersion: values.cpraNoticeVersion, consent: values.consent, resume, answers: given, selfIdentificationAnswers: values.selfIdentificationVersion ? selfIdentificationAnswers : undefined, customValues: submittedCustomFields(v, values) } as any, door, l.post)
+    const { receipt, accommodationContact } = await submit(s, v, { ...values, noticeVersion: values.noticeVersion, cpraNoticeVersion: values.cpraNoticeVersion, consent: values.consent, resume, answers: given, selfIdentificationAnswers, customValues: submittedCustomFields(v, values) } as any, door, l.post)
     const copy = receipt.language !== 'en' ? uiCopy(l.post!) : SOURCE_UI
     const code = await receiptRecoveryCode(s, receipt, copy)
     await save(c.env.DB, s, null)

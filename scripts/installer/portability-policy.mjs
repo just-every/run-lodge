@@ -2,11 +2,67 @@ import { validateBackgroundAuthorizations } from './background-authorization-pol
 import { validateAssessments } from './assessment-policy.mjs';
 import { validateReferralRecords } from './referral-policy.mjs';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { PortabilityError } from '@runeditrun/rer/modules/portability';
 import { validateCandidateLineage } from './candidate-lineage.mjs';
 import { validateAgencyRecords } from './agency-policy.mjs';
 
 const refuse = condition => { if (!condition) throw new PortabilityError('lodge_staged_validation', 409); };
+const version = value => Number.isSafeInteger(value) && value > 0;
+const timestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+const label = value => typeof value === 'string' && value.trim().length > 0;
+const questionSlots = { eeo: 4, 'ofccp-disability': 2, 'ofccp-veteran': 2 };
+
+function validateSelfIdentification(rows, get, reference) {
+ const snapshots = new Map(), answeredApplications = new Set();
+ const validateForm = (form, vacancy, language) => {
+  refuse(form && version(form.version) && form.language === language && timestamp(form.publishedAt));
+  refuse([form.title, form.notice, form.consentLabel, form.declineLabel].every(label));
+  refuse(Array.isArray(form.questions) && form.questions.length > 0 && form.questions.length <= 8);
+  const used = new Map();
+  for (const [i, question] of form.questions.entries()) {
+   refuse(question && question.id === String(i + 1) && Object.hasOwn(questionSlots, question.group) && label(question.text));
+   used.set(question.group, (used.get(question.group) ?? 0) + 1);
+   refuse(used.get(question.group) <= questionSlots[question.group]);
+   refuse(Array.isArray(question.options) && question.options.length >= 2 && question.options.length <= 25 && question.options.every(label));
+   refuse(new Set([...question.options, form.declineLabel].map(value => value.toLowerCase())).size === question.options.length + 1);
+  }
+  const key = JSON.stringify([vacancy, language, form.version]), previous = snapshots.get(key);
+  if (previous) refuse(isDeepStrictEqual(form, previous));
+  else snapshots.set(key, form);
+ };
+ for (const row of rows) {
+  if (row.kind !== 'self-identification-form') continue;
+  const value = get(row.kind, row.id);
+  reference('vacancy', value.vacancy);
+  refuse(typeof value.language === 'string' && /^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/.test(value.language));
+  refuse(row.id === value.vacancy + ':' + value.language && version(value.version));
+  if (value.questionnaire === null) continue;
+  validateForm(value.questionnaire, value.vacancy, value.language);
+  refuse(value.questionnaire.version === value.version);
+ }
+ for (const row of rows) {
+  if (row.kind !== 'monitoring') continue;
+  const value = get(row.kind, row.id);
+  if (value.type !== 'self-identification') continue;
+  const app = reference('application', value.application), language = app.language ?? 'en';
+  refuse(!answeredApplications.has(app.id));
+  answeredApplications.add(app.id);
+  const form = value.questionnaire;
+  validateForm(form, app.vacancy, language);
+  const settings = reference('self-identification-form', app.vacancy + ':' + language);
+  refuse(form.version <= settings.version);
+  refuse(version(value.noticeVersion) && (value.cpraNoticeVersion === null || version(value.cpraNoticeVersion)));
+  refuse(typeof value.consent === 'boolean' && timestamp(value.at) && Array.isArray(value.responses));
+  const questions = new Map(form.questions.map(question => [question.id, question]));
+  for (const response of value.responses) {
+   const question = response && questions.get(response.question);
+   refuse(question && (response.status === 'declined' && response.answer === undefined ||
+    response.status === 'answered' && value.consent && question.options.includes(response.answer)));
+   questions.delete(response.question);
+  }
+ }
+}
 
 /** Validate the staged copy before Base publishes any installation records. */
 export async function validateStaged({ read }) {
@@ -32,6 +88,7 @@ export async function validateStaged({ read }) {
  };
  validateBackgroundAuthorizations({ rows, get, reference, refuse });
  validateAssessments({ rows, get, reference, refuse });
+ validateSelfIdentification(rows, get, reference);
  validateCandidateLineage(rows.filter(row => row.kind === 'candidate').map(row => get(row.kind, row.id)), refuse);
  const referralFiles = validateReferralRecords({ rows, get, reference, refuse, original });
  const agencyFiles = validateAgencyRecords({ rows, get, reference, refuse, original });
@@ -61,7 +118,6 @@ export async function validateStaged({ read }) {
   if (row.kind === 'weekly-report') refuse(value.enabled === false && value.status === 'withheld');
   if (row.kind === 'weekly-report-attempt') reference('weekly-report', value.schedule);
   if (row.kind === 'analysis-schedule') reference('analysis-chart', value.chart);
-  if (row.kind === 'self-identification-form') reference('vacancy', value.vacancy);
   if (row.kind === 'application') { reference('candidate', value.candidate); reference('vacancy', value.vacancy); }
   if (['interview-day', 'crm-reply', 'crm-enrollment', 'hiring-reminder', 'interview', 'scorecard', 'interview-note', 'stage-event', 'application-email', 'application-submission', 'message', 'offer', 'receipt', 'monitoring'].includes(row.kind)) reference('application', value.application);
   if (row.kind === 'coordination-case') {

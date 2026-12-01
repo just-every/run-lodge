@@ -127,7 +127,7 @@ boardApi.post('/v1/:token/jobs/:id/applications', async c => {
     consent: b.consent === true || b.consent === 'yes' ? 'yes' : 'no', talentPool: b.talentPool === true || b.talentPool === 'yes' ? 'yes' : 'no',
     accommodation: b.accommodation, monitoring: b.monitoring, selfIdentificationVersion: b.selfIdentificationVersion, selfIdentificationConsent: b.selfIdentificationConsent,
     selfIdentificationAnswers: b.selfIdentificationAnswers, resume: resumeFile(b.resume), answers, customValues: b.customValues,
-  }, { source, path: BOARD_SOURCE, entry: BOARD_SOURCE, campaign: campaign(b.campaign), oncePerJob: true }, l.post)
+  }, { source, path: BOARD_SOURCE, entry: BOARD_SOURCE, campaign: campaign(b.campaign), oncePerJob: true, questionnaireOptional: true }, l.post)
   rememberReceipt(fresh, once, receipt.id)
   await save(c.env.DB, fresh, null)
   return c.json({ receipt: receipt.id, language: receipt.language, message: receipt.language !== 'en' ? uiCopy(l.post!).received : 'Application received', submittedAt: receipt.submittedAt, noticeVersion: receipt.noticeVersion, cpraNoticeVersion: receipt.cpraNoticeVersion ?? null, accommodationContact }, 201, headers)
