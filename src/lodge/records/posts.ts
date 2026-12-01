@@ -7,6 +7,7 @@ import type { State } from '../core/state'
 import { requireCan, requireManages } from '../core/access'
 import { email, list, now, oneOf, optionalText, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { approvedNow } from './approvals'
+import { US_STATE_NAMES } from './fair-chance'
 import { publicPosting } from './intake'
 import { attachable } from './questions'
 
@@ -54,8 +55,8 @@ function locations(s: State, v: Data, value: unknown) {
 /** Lodge's approved offices are named by the employer (US city/state or Remote (US)). */
 export function indeedLocation(name: string, workMode: string) {
   if (workMode === 'remote' && /^remote \(us\)$/i.test(name)) return { city: 'Remote', state: '' }
-  const match = /^(.+),\s*([A-Z]{2})$/.exec(name)
-  return match ? { city: match[1].trim(), state: match[2] } : null
+  const match = /^([^,]+),\s*([A-Z]{2})$/.exec(name)
+  return match && match[1].trim() && US_STATE_NAMES[match[2]] ? { city: match[1].trim(), state: match[2] } : null
 }
 
 function feedSettings(s: State, v: Data, post: Data, input: Data) {
@@ -138,19 +139,24 @@ const goneLive = (v: Data) => (v.posts ?? []).some((p: Data) => p.status !== 'dr
 /**
  * What a destination lists: published jobs that are not internal-only; the
  * careers page shows a confidential job under its neutral title only, and the
- * embed and board API never show one. A job any of whose posts has gone live
- * lists only its live posts on their chosen destinations.
+ * other destinations never show one. The free boards list only opted-in posts.
+ * A job any of whose posts has gone live lists only its live posts on their
+ * chosen destinations.
  */
 export function listings(s: State, destination: Destination, vacancies = s.all('vacancy')): Listing[] {
   const out: Listing[] = []
   const feed = destination === 'linkedin' || destination === 'indeed'
   for (const v of vacancies) {
-    if (v.status !== 'open' || v.imported || payProblems(s, v).length) continue
+    if (v.status !== 'open' || v.imported) continue
     const shown = publicPosting(v)
     if (!shown || (v.confidential && destination !== 'careers')) continue
-    if (feed && !goneLive(v)) continue
-    const offices = [...approvedOffices(v), ...(v.openings ?? []).filter((o: Data) => o.status === 'open').map((o: Data) => o.officeId)].filter(Boolean) as string[]
-    if (v.confidential || !goneLive(v)) { out.push({ v, post: null, id: v.id, slug: v.slug, title: shown.title, description: v.description || '', offices: [...new Set(offices)] }); continue }
+    if (feed && !v.posts?.some((p: Data) => p.status === 'live' && p.destinations.includes(destination))) continue
+    if (payProblems(s, v).length) continue
+    if (v.confidential || !goneLive(v)) {
+      const offices = [...approvedOffices(v), ...(v.openings ?? []).filter((o: Data) => o.status === 'open').map((o: Data) => o.officeId)].filter(Boolean) as string[]
+      out.push({ v, post: null, id: v.id, slug: v.slug, title: shown.title, description: v.description || '', offices: [...new Set(offices)] })
+      continue
+    }
     for (const p of v.posts) if (p.status === 'live' && p.destinations.includes(destination) && translationReady(s, v, p)) out.push({ v, post: p, id: p.id, slug: p.slug, title: p.title, description: p.description, offices: p.locations })
   }
   return out.sort((x, y) => x.title.localeCompare(y.title))

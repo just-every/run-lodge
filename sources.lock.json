@@ -1787,7 +1787,7 @@
       "executable": false
     },
     "src/lodge/records/fair-chance.ts": {
-      "sha256": "912f1a69bdc9564f0bbbcff9411bdeaf07c5a4865a865c3052c7d87a4c68df8b",
+      "sha256": "02be7e398be02eab1373031a8d2cf1192c43d81233144989f34c59195682a64e",
       "executable": false
     },
     "src/lodge/records/intake.ts": {
@@ -1855,7 +1855,7 @@
       "executable": false
     },
     "src/lodge/records/posts.ts": {
-      "sha256": "7241f7dda2d645e235cf23d473aeda5c28899fc58ae111524c5473bfd3283696",
+      "sha256": "c9b754b1cf085a5093c5d6a4f71094ea4c7dee889966c6a9cbe0af0b321d81bb",
       "executable": false
     },
     "src/lodge/records/privacy.ts": {
@@ -5099,7 +5099,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "a3dd5b815965f8c1a0ea0e0627b6a7f2f9fefd4e5689d3e7465c3dfab1fde62a",
+      "sha256": "97c5630c87e0ce49b086acc505b3ad882bcc2bfcaa355911f1af02eb54accbf7",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {
