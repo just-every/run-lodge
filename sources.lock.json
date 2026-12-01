@@ -5255,7 +5255,7 @@
       "executable": false
     },
     "tests/rejection-browser.mjs": {
-      "sha256": "8ba2616ecb221225562101c7d94595fdffba0c2c4494bd0b7beaab47d1312c02",
+      "sha256": "5e4ad687740cfdd65e77d743113f86e74e11edd180581cf10ea0ad63410ff54f",
       "executable": false
     },
     "tests/reminders-browser.mjs": {
