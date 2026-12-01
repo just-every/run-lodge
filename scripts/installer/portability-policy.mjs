@@ -7,6 +7,7 @@ import { validateCandidateLineage } from './candidate-lineage.mjs';
 import { validateAgencyRecords } from './agency-policy.mjs';
 
 const refuse = condition => { if (!condition) throw new PortabilityError('lodge_staged_validation', 409); };
+const calendarDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
 /** Validate the staged copy before Base publishes any installation records. */
 export async function validateStaged({ read }) {
@@ -61,6 +62,11 @@ export async function validateStaged({ read }) {
   if (row.kind === 'weekly-report') refuse(value.enabled === false && value.status === 'withheld');
   if (row.kind === 'weekly-report-attempt') reference('weekly-report', value.schedule);
   if (row.kind === 'analysis-schedule') reference('analysis-chart', value.chart);
+  if (row.kind === 'recruiting-expense') {
+   const job = reference('vacancy', value.vacancy);
+   refuse(!job.imported && calendarDate(value.date) && typeof value.label === 'string' && value.label.trim().length > 0 && value.label.length <= 200);
+   refuse(Number.isSafeInteger(value.amountCents) && value.amountCents > 0 && value.amountCents <= 100_000_000_00);
+  }
   if (row.kind === 'application') { reference('candidate', value.candidate); reference('vacancy', value.vacancy); }
   if (['interview-day', 'crm-reply', 'crm-enrollment', 'hiring-reminder', 'interview', 'scorecard', 'interview-note', 'stage-event', 'application-email', 'application-submission', 'message', 'offer', 'receipt', 'monitoring'].includes(row.kind)) reference('application', value.application);
   if (row.kind === 'coordination-case') {

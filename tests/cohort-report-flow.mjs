@@ -58,7 +58,10 @@ export async function cohortFixture() {
     }
     await hire(hireB, jobB, '2026-10-07T14:00:00.000Z')
     const withFee = await h.command('agency-fee', { id: submission.id, label: 'Placement fee', amountCents: 30000, status: 'due' })
+    // A fee from before the report has only its last recorded timestamp.
+    await h.db.prepare("UPDATE l_records SET value=json_remove(value,'$.fees[0].recordedAt') WHERE kind='agency-submission' AND id=?").bind(submission.id).run()
     await hire(hireA, jobA, '2026-10-11T04:30:00.000Z')
+    await h.setTime('2026-10-12T00:30:00.000Z')
     await h.command('referral-bonus', { id: referral.id, label: 'First day bonus', amountCents: 150000, status: 'approved', approved: true })
     await h.setTime('2026-10-12T14:00:00.000Z')
     const event = await h.command('event', { name: 'Synthetic job fair', kind: 'career-fair', date: '2026-10-12', location: 'New York, NY', jobs: [jobA.id, jobB.id], budget: 99000 })
@@ -81,6 +84,7 @@ export async function checkCohortReport(t) {
   await h.command('recruiting-expense', { ...expense, amountCents: 42000.5 }, h.manager, 400)
   await h.command('recruiting-expense', { ...expense, amountCents: 0 }, h.manager, 400)
   await h.command('recruiting-expense', expense, h.interviewer, 403)
+  assert.equal((await h.send('/api/lodge/command/recruiting-expense', expense, h.manager, { origin: 'https://other-company.example.test' })).status, 403)
   await h.command('recruiting-expense', { ...expense, vacancy: h.hiddenJob.id }, h.manager, 404)
   await h.command('recruiting-expense', { ...expense, vacancy: h.hiddenJob.id, label: 'Restricted job cost' })
   await h.command('recruiting-expense', expense, h.manager)
@@ -115,6 +119,7 @@ export async function checkCohortReport(t) {
     ['Referral bonus', 'First day bonus', 150000, '2026-10-11'],
   ])
   assert.deepEqual((await read(north, h.manager, '/api/lodge/download/cohort')).costs, costReport.costs)
+  assert.deepEqual((await read(north + '&timeZone=UTC')).costs.lines.map(c => [c.origin, c.date]), [['Entered expense', '2026-10-03']], 'the entered date stays fixed while the bonus follows the report time zone')
   const zero = '?vacancy=' + h.jobA.id + '&from=2026-10-03&to=2026-10-03'
   const noHires = (await read(zero)).costs
   assert.deepEqual([noHires.hires, noHires.totalCents, noHires.perHireCents], [0, 42000, null])
@@ -168,6 +173,8 @@ export async function checkCohortReport(t) {
   assert.equal(report.rows.find(r => r.application === h.reopened.id).candidateName, 'Application ' + h.reopened.id)
   await h.command('hiring-team', { id: h.jobA.id, hiringManagers: ['owner@example.test'], recruiters: [], coordinators: [] })
   assert.deepEqual(rows(await read()), [h.hireB.id, h.withdrawn.id].sort())
+  assert.deepEqual((await read()).costs.lines.map(c => [c.origin, c.jobs.map(j => j.id)]), [['Event cost', [h.jobB.id]]], 'revoking a job removes its expenses, bonuses and event links')
+  await h.command('recruiting-expense', expense, h.manager, 404)
   for (const path of [cohortApi + '/' + h.hireA.id, cohortApi + '?vacancy=' + h.jobA.id, '/api/lodge/download/cohort?vacancy=' + h.jobA.id]) assert.equal((await h.send(path, undefined, h.manager)).status, 404, 'revoked job authority refuses old drill and export links')
   assert.equal((await h.send(cohortApi + '?vacancy=' + h.jobB.id, undefined, h.admin)).status, 200)
   await h.command('vacancy-privacy', { id: h.jobB.id, confidential: true, namedPeople: [], publicTitle: 'Confidential role' })

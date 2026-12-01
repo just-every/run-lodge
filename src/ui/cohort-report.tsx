@@ -13,7 +13,9 @@ export function CohortReport({ w, follow, mutate }: Pick<PageProps, 'w' | 'follo
     return () => { current = false }
   }, [w, query])
   const dates = times(report?.filter.timeZone ?? businessZone(w.business))
-  const expenseJobs = report?.jobs.filter((job: D) => w.vacancies.some((v: D) => v.id === job.id && !v.imported)) ?? []
+  const expenseJobs = report && report.filter.history !== 'imported'
+    ? report.jobs.filter((job: D) => (!report.filter.vacancy || job.id === report.filter.vacancy) && w.vacancies.some((v: D) => v.id === job.id && !v.imported))
+    : []
   return <div className="page wide">
     <h1>Recruiting cohort report</h1>
     <p>Submission cohorts, accepted-offer timing, current close reasons and recruiting costs.</p>
@@ -37,7 +39,7 @@ export function CohortReport({ w, follow, mutate }: Pick<PageProps, 'w' | 'follo
         <summary>Add a recruiting expense</summary>
         <Form label="Record expense" reset onSubmit={x => mutate('recruiting-expense', { vacancy: x.expenseVacancy, date: x.expenseDate, label: x.expenseLabel, amountCents: cents(x.expenseAmount) })}>
           <Field label="Expense job" name="expenseVacancy" defaultValue={report.filter.vacancy ?? ''} options={expenseJobs.map((job: D) => ({ value: job.id, label: job.title }))} />
-          <Field label="Expense date" name="expenseDate" type="date" defaultValue={dates.dateOf(new Date().toISOString())} />
+          <Field label="Expense date" name="expenseDate" type="date" defaultValue={dates.dateOf(new Date().toISOString())} hint="Expenses appear when their date matches the report filters." />
           <Field label="Expense description" name="expenseLabel" />
           <Field label="Amount in USD" name="expenseAmount" type="number" min={0.01} step={0.01} />
         </Form>
