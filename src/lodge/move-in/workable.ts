@@ -3,6 +3,7 @@ import { canonicalJson, sha256, type ImportMapping, type SourceBundle, type Sour
 import { bytesToBase64, requireThat, type Data } from '../core/types'
 import { parseCsv } from './csv'
 import { readZip, type ZipEntry } from './zip'
+import type { Built, Report } from './types'
 
 // The first move-in kit: Workable's full data export, the ZIP its support team
 // provides (one CSV per area plus resume folders named by job id, one
@@ -40,19 +41,6 @@ const mediaType = (name: string) => MEDIA[name.split('.').pop()!.toLowerCase()] 
 // Sparse exports omit columns; source projections preserve that absence as JSON.
 const columns = (row: Data, names: string[]) => Object.fromEntries(names.filter(name => Object.hasOwn(row, name)).map(name => [name, row[name]]))
 const EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]+$/
-
-export interface Quarantined { file: string; line?: number; reason: string }
-export interface Report {
-  package: { name: string; files: number; bytes: number }
-  areas: Record<string, number>
-  quarantined: Quarantined[]
-  omitted: { file: string; reason: string }[]
-  orphanedAttachments: string[]
-  missingAttachments: { candidate: string; name: string; file: string }[]
-  notes: string[]
-}
-
-interface Built { source: SourceBundle; mapping: ImportMapping; report: Report }
 
 // Mapping is deterministic for the same bytes on the same day, so a commit can be bound to its preview.
 export async function buildWorkable(filename: string, zipBytes: Uint8Array, retainUntil: string, importedOn: string, template?: FieldTemplate): Promise<Built> {

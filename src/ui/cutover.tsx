@@ -8,7 +8,7 @@ import { Check, Field, Form, Status, Table, type D } from './shared'
 
 /** The owner's cutover tool, on the move-in screen. */
 export function Cutover({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {
-  const sources = w.vacancies.filter((v: D) => v.imported && w.applications.some((a: D) => a.vacancy === v.id && a.status === 'imported' && a.outcome === 'open-in-source'))
+  const sources = w.vacancies.filter((v: D) => v.imported?.source === 'workable' && w.applications.some((a: D) => a.vacancy === v.id && a.status === 'imported' && a.outcome === 'open-in-source'))
   const targets = w.vacancies.filter((v: D) => !v.imported && v.manages && ['draft', 'open'].includes(v.status))
   const [job, setJob] = useState(sources[0]?.id ?? ''), [target, setTarget] = useState(''), [shown, setShown] = useState<D | null>(null), [draft, setDraft] = useState<D | null>(null)
   const source = sources.find((v: D) => v.id === job), live = targets.find((v: D) => v.id === target)

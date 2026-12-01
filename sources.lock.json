@@ -1651,11 +1651,15 @@
       "executable": false
     },
     "src/lodge/move-in/cutover.ts": {
-      "sha256": "830a81b9809d5ca02a5818a0e223d771453b77cdac9903096214dadd00e31e8b",
+      "sha256": "46b915b995334d983dfdf97d0c6eca5a683dc9346c08ca4f5fabe4d3825e9397",
+      "executable": false
+    },
+    "src/lodge/move-in/greenhouse.ts": {
+      "sha256": "7bbcb5f948476b5341d474806155acb9e779ad727ea0fd78853b853c64da449a",
       "executable": false
     },
     "src/lodge/move-in/imports.ts": {
-      "sha256": "639ca7e240e2e65a9b240bc101606b327a3d6b8aa677ef9434d7cde7eda29657",
+      "sha256": "a000ab2a3bb9ac419a54cad73e84f69fd3f94efac67418111a2d8df552ee99a9",
       "executable": false
     },
     "src/lodge/move-in/legacy-links.ts": {
@@ -1666,8 +1670,12 @@
       "sha256": "e22a44476ece070263d9e4951f85b093d080caa22a97e81aec5ea5402c8f5873",
       "executable": false
     },
+    "src/lodge/move-in/types.ts": {
+      "sha256": "8c9ce92e5597db71f145fdb3cf78b6820bf68812e2568191d930bf5a2b2ec01f",
+      "executable": false
+    },
     "src/lodge/move-in/workable.ts": {
-      "sha256": "654c5235c46c63a4740d397971c9460bc9ea94c9dd6a9c6a1520471733e3805a",
+      "sha256": "857c14d44e8bc7931f17ce6df18d9dc166443f021fbdd282640c6d287c2e0b0a",
       "executable": false
     },
     "src/lodge/move-in/zip.ts": {
@@ -4451,7 +4459,7 @@
       "executable": false
     },
     "src/ui/cutover.tsx": {
-      "sha256": "5d6eddefc79be524e196bd3f323d4c86ec9245133f0aee4aaa13f5285bea8170",
+      "sha256": "d1e5ecfba909271428f00bc686b4502ee366c242a4ada41e99e3a2cc4b997001",
       "executable": false
     },
     "src/ui/debriefs.tsx": {
@@ -4555,7 +4563,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "057343dc739bdcc11735f2389e2f9f2a4efccae4f7abf093b64c08a143be91b2",
+      "sha256": "f8e5d5ec9cc6f278a2525ac32452ef035f968e2af49485706c50544a2cf2242a",
       "executable": false
     },
     "src/ui/names.ts": {
@@ -4631,7 +4639,7 @@
       "executable": false
     },
     "src/ui/pipeline/record.tsx": {
-      "sha256": "4e7b78f33499b8e384d0fdb0ea8c80bc3f7220b2057f48cb7f6807e69e208f09",
+      "sha256": "3d384f94ae930ef62c018fe1669d808574ca5fd70bee555eb3ef8dc6503dda30",
       "executable": false
     },
     "src/ui/post-translation.tsx": {
