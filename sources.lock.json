@@ -5087,7 +5087,7 @@
       "executable": false
     },
     "tests/handoff-exception-flow.mjs": {
-      "sha256": "d45d278e9dd40e20b23e30d67bf0e679cf0d8f9b15ce6d0ac002206890539024",
+      "sha256": "4962f0617382179462b3efaa118f30f9139ca60839d83cd62ea9b61b9229cc4f",
       "executable": false
     },
     "tests/handoff-review-flow.mjs": {

@@ -11,7 +11,8 @@ export async function handoffJob(run, ownerEmail, manager = ownerEmail, suffix =
   const approval = await run('request-vacancy-approval', { id: job.id, approver: ownerEmail })
   await run('decide-approval', { id: approval.id, version: approval.version, decision: 'approved', reason: 'Headcount reviewed' })
   job = await run('publish', { id: job.id })
-  const template = await run('offer-template', { name: 'Synthetic Lodge handoff terms' + suffix, reviewed: true, native: true, body: 'Dear {{candidateName}}, {{title}}. {{pay}}. {{startDate}}. {{terms}} {{contingencies}}', normalApprover: offerApprover, exceptionApprover: offerApprover, contingencies })
+  const body = 'Dear {{candidateName}}, {{title}}. {{pay}}. {{startDate}}. {{terms}}'
+  const template = await run('offer-template', { name: 'Synthetic Lodge handoff terms' + suffix, reviewed: true, native: true, body: contingencies ? body + ' {{contingencies}}' : body, normalApprover: offerApprover, exceptionApprover: offerApprover, contingencies })
   const offers = [], people = []
   for (let index = 0; index < 3; index++) {
     const person = await run('candidate', { name: 'Synthetic Lodge hire ' + index + suffix, email: handoffAddress(index + suffix), source: 'Direct', consentBasis: 'manual', vacancy: job.id })
