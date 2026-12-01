@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import type { Bindings } from '../../auth.server'
 import { runtimeBindings } from '../../auth.server'
 import type { State } from '../core/state'
@@ -13,8 +14,8 @@ export function verificationMail(app: Data, link: string) {
     requireThat(copy.language === language && copy.reviewedBy, 'A reviewed verification email in the application language is required', 409)
     return { subject: copy.subject, text: copy.text.replaceAll('{link}', link) }
   }
-  if (language === 'en') return { subject: 'Confirm your new email for Lodge', text: `Confirm your new email: ${link}\n\nSign in to your existing candidate account first. This link works once for 15 minutes. Ignore it if you did not request this change.` }
-  if (language === 'es') return { subject: 'Confirma tu nuevo correo para Lodge', text: `Confirma tu nuevo correo: ${link}\n\nPrimero inicia sesión en tu cuenta de candidatura actual. Este enlace funciona una sola vez durante 15 minutos. Ignóralo si no solicitaste este cambio.` }
+  if (language === 'en') return { subject: `Confirm your new email for ${branding.name}`, text: `Confirm your new email: ${link}\n\nSign in to your existing candidate account first. This link works once for 15 minutes. Ignore it if you did not request this change.` }
+  if (language === 'es') return { subject: `Confirma tu nuevo correo para ${branding.name}`, text: `Confirma tu nuevo correo: ${link}\n\nPrimero inicia sesión en tu cuenta de candidatura actual. Este enlace funciona una sola vez durante 15 minutos. Ignóralo si no solicitaste este cambio.` }
   requireThat(false, 'A reviewed verification email in the application language is required', 409)
   throw new Error('unreachable')
 }
@@ -22,8 +23,8 @@ export function verificationMail(app: Data, link: string) {
 /** A security notice to the former inbox never discloses the replacement address. */
 export function changedMail(app: Data) {
   const language = app.language ?? 'en'
-  if (language === 'en') return { subject: 'Your Lodge email was changed', text: 'Your candidate account email was changed. Other sessions and old sign-in links have ended. If you did not request this, contact the employer.' }
-  if (language === 'es') return { subject: 'Tu correo de Lodge ha cambiado', text: 'El correo de tu cuenta de candidatura ha cambiado. Las otras sesiones y los enlaces anteriores han finalizado. Si no solicitaste este cambio, contacta con la empresa.' }
+  if (language === 'en') return { subject: `Your ${branding.name} email was changed`, text: 'Your candidate account email was changed. Other sessions and old sign-in links have ended. If you did not request this, contact the employer.' }
+  if (language === 'es') return { subject: `Tu correo de ${branding.name} ha cambiado`, text: 'El correo de tu cuenta de candidatura ha cambiado. Las otras sesiones y los enlaces anteriores han finalizado. Si no solicitaste este cambio, contacta con la empresa.' }
   const copy = app.candidateAccount?.verificationCopy
   requireThat(copy?.language === language && copy.reviewedBy && copy.changedSubject && copy.changedText, 'A reviewed email-change notice in the application language is required', 409)
   return { subject: copy.changedSubject, text: copy.changedText }

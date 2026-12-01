@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 (1 Dec 2026)
+
+- The signed-in workspace, portals, agent door, browser title and staff email subjects use the application name entered during setup, with long names wrapping cleanly on desktop and mobile.
+- Updates the pinned RER CLI to 0.2.161 and aligns the agent door's unbound Business admission check.
+
 ## 0.1.2 (30 Nov 2026)
 
 - Release carries the site bundle.

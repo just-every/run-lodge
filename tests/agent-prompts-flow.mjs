@@ -48,6 +48,7 @@ export async function checkAgentPrompts() {
     const fixtures = await prepareFixtures({ request: ownerRequest, origin: h.origin, cookie: h.owner, email, phase: 'autonomous' })
     const snapshot = async () => (await h.db.prepare('SELECT kind,id,revision,value FROM l_records ORDER BY kind,id').all()).results
     const before = await snapshot()
+    await c.adopt(autonomousPolicy())
     const discover = await c.mcp(method('server', 'discover'))
     assert.equal(discover.status, 200)
     assert.deepEqual(discover.result.capabilities.prompts, { listChanged: false })

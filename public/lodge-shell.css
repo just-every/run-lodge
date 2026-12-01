@@ -11,7 +11,7 @@ main.loading h1{margin:0}
 .rail-top{padding:0 8px}
 .lockup{min-width:0;display:flex;align-items:center;gap:9px;color:var(--rer-text);text-decoration:none}
 .lockup img{flex:none;width:38px;height:26px}
-.lockup strong{font-family:var(--rer-font-heading);font-size:22px;font-weight:var(--rer-wordmark-weight);letter-spacing:var(--rer-wordmark-tracking);line-height:1;white-space:nowrap}
+.lockup strong{min-width:0;overflow-wrap:anywhere;font-family:var(--rer-font-heading);font-size:17px;font-weight:var(--rer-wordmark-weight);letter-spacing:var(--rer-wordmark-tracking);line-height:1.15}
 .business{margin:4px 0 0 47px;color:var(--rer-muted);font-size:13px;font-weight:500}
 .jobs h2{margin:0 0 4px;padding:0 12px;color:var(--rer-muted);font-size:12.5px;font-weight:600}
 .jobs ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
@@ -54,8 +54,8 @@ button[aria-current=page] .count{background:var(--rer-surface)}
 @media (max-width:900px){
  .shell{grid-template-columns:minmax(0,1fr)}
  .rail{min-width:0;position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:14px 16px 0;border-right:0;border-bottom:1px solid var(--line);overflow:visible}
- .rail-top{display:flex;align-items:baseline;gap:10px;padding:0;min-width:0}
- .lockup strong{font-size:25px}
+ .rail-top{display:flex;flex:1 1 0;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:0;min-width:0;max-width:260px}
+ .lockup strong{font-size:clamp(16px,5vw,22px);line-height:1.1}
  .lockup img{width:40px;height:27px}
  .business{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .jobs{display:none}

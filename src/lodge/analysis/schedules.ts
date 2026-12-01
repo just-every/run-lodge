@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import type { Bindings } from '../../auth.server'
 import { runtimeBindings } from '../../auth.server'
 import type { MailMessage } from '../../modules/operator-auth/index.mjs'
@@ -13,7 +14,7 @@ import { METRICS } from './query'
 import { reopenChart } from './saved'
 import { analysisScope } from './scope'
 
-export const SCHEDULE_SUBJECT = 'Lodge: scheduled recruiting analysis'
+export const SCHEDULE_SUBJECT = `${branding.name}: scheduled recruiting analysis`
 export const SCHEDULE_FORMAT = 'One English email with the metric definition, exact saved query, current total, numerator, denominator, missing-data count, computation time and private authenticated chart link. Grouped results and source rows stay behind sign-in. Current authorized data is recomputed when due. No candidate details or saved evidence rows are emailed.'
 export function scheduleAccess(a: Actor) {
   requireThat(!a.agent && isAdmin(a), 'Only a native owner or hiring admin can review scheduled chart delivery', 403)

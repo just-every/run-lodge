@@ -1,4 +1,5 @@
 import { lodgeTeam } from './team.ts'
+import branding from '../../branding.json'
 import { createAgentDoor } from '../../modules/agent-door/index.ts'
 import { createBusinessSettings } from '../../modules/business-settings/index.ts'
 import { runtimeBindings, type Bindings } from '../../auth.server.ts'
@@ -16,7 +17,7 @@ export async function agentResponse(request: Request, original: Bindings): Promi
   const settings=createBusinessSettings({db:env.DB,business:{settings:1,values:['display_name'],team:{roles:{admin:'admin',member:'member'}}},team:lodgeTeam(env),trust:trust?{v:1,issuer:trust.issuer,audience:trust.appOrigin,subject:trust.installationId,email:env.OWNER_EMAIL,keys:trust.publicKeys}:null})
   const business=await settings.handle(request)
   if(business)return business
-  return createAgentDoor({seed:'lodge',name:'Lodge',specialist:'Recruiting coordinator',db:env.DB,origin:env.AUTH_ORIGIN,trust,capabilities,
+  return createAgentDoor({seed:'lodge',name:branding.name,specialist:'Recruiting coordinator',db:env.DB,origin:env.AUTH_ORIGIN,trust,capabilities,
     people:lodgePeople(env),tools:lodgeTools(env),resources:lodgeResources(env),prompts:lodgePrompts,notTools,
   }).handle(request)
 }

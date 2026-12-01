@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import { Referrals } from './referrals'
 import type { PageProps } from './app'
 import { daysSince, recent, since, weekday } from './format'
@@ -17,10 +18,10 @@ export function Overview({ w, mutate, go, follow }: PageProps) {
   const { actor } = w
   if (!w.business) {
     return actor.owner
-      ? <div className="page narrow"><h1>Welcome to Lodge</h1><p className="lead">Start with your business, the time zone it works in, the privacy notice applicants will read and who to contact for adjustments. Then add your hiring team and your first vacancy.</p><BusinessForm w={w} mutate={mutate} /></div>
-      : <div className="page narrow"><h1>Lodge is not set up yet</h1><p className="lead">The owner has not finished setting up this business.</p></div>
+      ? <div className="page narrow"><h1>Welcome to {branding.name}</h1><p className="lead">Start with your business, the time zone it works in, the privacy notice applicants will read and who to contact for adjustments. Then add your hiring team and your first vacancy.</p><BusinessForm w={w} mutate={mutate} /></div>
+      : <div className="page narrow"><h1>{branding.name} is not set up yet</h1><p className="lead">The owner has not finished setting up this business.</p></div>
   }
-  if (!actor.owner && !actor.roles.length) return <div className="page narrow"><h1>No Lodge role yet</h1><p className="lead">You are signed in as {actor.email}. Ask the owner or a hiring admin to add you under People with the role you need.</p></div>
+  if (!actor.owner && !actor.roles.length) return <div className="page narrow"><h1>No {branding.name} role yet</h1><p className="lead">You are signed in as {actor.email}. Ask the owner or a hiring admin to add you under People with the role you need.</p></div>
   const work = home(w)
   const pending = w.approvals.filter((x: D) => x.status === 'pending'), mine = pending.filter((x: D) => x.approver === actor.email)
   const open = w.vacancies.filter((v: D) => v.status === 'open')

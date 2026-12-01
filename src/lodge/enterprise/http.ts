@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import { isCompliance } from '../core/access'
 import { workspaceRecords } from '../views/workspace'
 import { vacancyCompliance } from './grants'
@@ -44,7 +45,7 @@ enterprisePages.get('/enterprise/compliance', async c => {
   const s = await load(c.env.DB), a = actorFor(await signedIn(c.req.raw, c.env), s)
   requireThat(isCompliance(a), 'A human compliance grant is required', 403)
   const view = await workspaceRecords(s, a, c.env)
-  return page('Compliance records', `<h1>Compliance records</h1><p><a href="/app">Back to Lodge</a></p>${view.vacancies.length ? view.vacancies.map((v: Data) => {
+  return page('Compliance records', `<h1>Compliance records</h1><p><a href="/app">Back to ${esc(branding.name)}</a></p>${view.vacancies.length ? view.vacancies.map((v: Data) => {
     const onJob = (id: string) => s.find('application', id)?.vacancy === v.id
     const documents = view.documents.filter((d: Data) => d.restricted && onJob(d.application))
     const answers = view.restricted.filter((m: Data) => onJob(m.application))

@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import type { Bindings } from '../../auth.server'
 import { runtimeBindings } from '../../auth.server'
 import { operatorMail } from '../../mail.server.mjs'
@@ -12,7 +13,7 @@ import { analysisScope, type AnalysisScope } from '../analysis/scope'
 import { addDays, CADENCE, occurrence, periodFor } from './calendar'
 import { calculate, FUNNEL } from './calculate'
 
-export const SUBJECT = 'Lodge: weekly source and funnel report'
+export const SUBJECT = `${branding.name}: weekly source and funnel report`
 export function reportAdmin(a: Actor) { requireThat(!a.agent && isAdmin(a), 'Only a current human owner or hiring admin can configure weekly reports', 403) }
 type Operator = { id: string; email: string; role: string; status: string; version: number }
 async function native(env: Bindings, s: State, email: string, id?: string) {

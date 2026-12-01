@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import { JobPostingSettings } from './job-posting'
 import { CandidateItinerarySettings } from './candidate-itinerary'
 import { HandoffSettings } from './handoff-exceptions'
@@ -71,7 +72,7 @@ export function App() {
     return result
   }
   useZone(businessZone(w?.business ?? { timeZone: w?.agencyPortal?.timeZone ?? w?.referralPortal?.timeZone }))
-  if (!w) return <main className="loading"><img src="/brand/mark.svg" alt="" width="52" height="34" /><h1>Lodge</h1>{error ? <p role="alert">{error} · <a href="/signin?returnTo=%2Fapp">Sign in</a></p> : <p>Opening your hiring workspace…</p>}</main>
+  if (!w) return <main className="loading"><img src="/brand/mark.svg" alt="" width="52" height="34" /><h1>{branding.name}</h1>{error ? <p role="alert">{error} · <a href="/signin?returnTo=%2Fapp">Sign in</a></p> : <p>Opening your hiring workspace…</p>}</main>
   if (w.agencyPortal) return <AgencyPortal w={w} mutate={mutate} reload={reload} notice={notice} />
   if (w.referralPortal) return <ReferralPortal w={w} mutate={mutate} reload={reload} notice={notice} />
   const { actor } = w
@@ -119,7 +120,7 @@ export function App() {
         {!kit && tab === 'Audit' && <Audit {...props} />}
         {!kit && tab === 'Workflow sandbox' && <WorkflowSandbox {...props} />}
       </main>
-      <footer className="shell-foot">Lodge keeps the hiring record. It sends no email, ranks no one and makes no hiring decision; people do.</footer>
+      <footer className="shell-foot">{branding.name} keeps the hiring record. It sends no email, ranks no one and makes no hiring decision; people do.</footer>
     </div>
   </div>
 }

@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import { runtimeBindings, type Bindings } from '../../auth.server'
 import { load, save } from '../core/store'
 import type { State } from '../core/state'
@@ -10,13 +11,13 @@ import { describe, memberActor, reach } from './describe'
 // worked out from live records at that moment: a person who has lost access, or a subject that has gone, is sent nothing.
 
 const origin = (env: Bindings) => runtimeBindings(env).AUTH_ORIGIN
-const FOOT = 'You get this email because of your notification settings in Lodge (Overview, Notification settings).'
+const FOOT = `You get this email because of your notification settings in ${branding.name} (Overview, Notification settings).`
 
 function single(s: State, env: Bindings, alert: Data) {
   const who = memberActor(s, s.find('member', alert.to))
   if (!who || !reach(s, who, alert)) return null
   const d = describe(s, alert, who)
-  const link = d.link ? `\n\nOpen it: ${origin(env)}${d.link}` : '\n\nYou cannot open the candidate this note is about, so Lodge gives no link or contact details. Ask a hiring admin for access if you need it.'
+  const link = d.link ? `\n\nOpen it: ${origin(env)}${d.link}` : `\n\nYou cannot open the candidate this note is about, so ${branding.name} gives no link or contact details. Ask a hiring admin for access if you need it.`
   return { subject: d.title, text: `${d.title}\n${d.detail ? '\n' + d.detail : ''}${link}\n\n${FOOT}\n` }
 }
 
@@ -30,7 +31,7 @@ function digest(s: State, env: Bindings, to: string, alerts: Data[]) {
     jobs.set(job, [...(jobs.get(job) ?? []), `- ${d.title}${d.detail && x.event !== 'mention' ? ' (' + d.detail + ')' : ''}${d.link ? '\n  ' + origin(env) + d.link : ''}`])
   }
   const body = [...jobs].map(([job, lines]) => `${job}\n${lines.join('\n')}`).join('\n\n')
-  return { send, skipped, message: send.length ? { subject: `Lodge daily digest: ${send.length} ${send.length === 1 ? 'update' : 'updates'}`, text: `Your daily Lodge digest\n\n${body}\n\n${FOOT}\n` } : null }
+  return { send, skipped, message: send.length ? { subject: `${branding.name} daily digest: ${send.length} ${send.length === 1 ? 'update' : 'updates'}`, text: `Your daily ${branding.name} digest\n\n${body}\n\n${FOOT}\n` } : null }
 }
 
 const done = (s: State, ids: string[], state: string, delivery?: Delivery) => {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import branding from '../branding.json'
 import type { PageProps } from './app'
 import { amount, pay, when } from './format'
 import { Icon } from './icons'
@@ -48,13 +49,13 @@ export function AgencyPortal({ w, mutate, reload, notice }: Pick<PageProps, 'w' 
     setSignOutError('')
     try {
       const response = await fetch('/auth/signout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
-      if (!response.ok) throw new Error('Lodge could not be reached to sign out; try again.')
+      if (!response.ok) throw new Error(`${branding.name} could not be reached to sign out; try again.`)
       location.href = '/signin'
     } catch (e) { setSignOutError((e as Error).message) }
   }
   return <div className="shell">
     <aside className="rail">
-      <div className="rail-top"><a className="lockup" href="/app"><img src="/brand/mark.svg" alt="" width="46" height="31" /><strong data-rer-name>Lodge</strong></a><p className="business">{portal.name}</p></div>
+      <div className="rail-top"><a className="lockup" href="/app"><img src="/brand/mark.svg" alt="" width="46" height="31" /><strong data-rer-name>{branding.name}</strong></a><p className="business">{portal.name}</p></div>
       <nav aria-label="Workspace"><a href="/app" aria-current="page"><Icon name="vacancies" /><span>Agency portal</span></a></nav>
       <div className="me"><Avatar name={w.actor.name} /><p><strong>{w.actor.name}</strong><small>Agency</small></p></div>
       <div className="sign-out"><button className="link" onClick={signOut}>Sign out</button>{signOutError && <p role="alert">{signOutError}</p>}</div>
@@ -76,7 +77,7 @@ export function AgencyPortal({ w, mutate, reload, notice }: Pick<PageProps, 'w' 
           <AgencySubmission submission={s} />
         </section>)}
       </div></main>
-      <footer className="shell-foot">Fees are employer records in USD. Lodge does not make payments.</footer>
+      <footer className="shell-foot">Fees are employer records in USD. {branding.name} does not make payments.</footer>
     </div>
   </div>
 }

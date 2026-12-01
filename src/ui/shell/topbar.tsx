@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import branding from '../../branding.json'
 import type { Target } from '../app'
 import { day, zoneName } from '../format'
 import { Icon } from '../icons'
@@ -38,7 +39,7 @@ function Search({ w, go }: { w: D; go: (tab: string, target?: Target) => void })
 export function TopBar({ w, go, manager }: { w: D; go: (tab: string, target?: Target) => void; manager: boolean }) {
   return <header className="topbar">
     {w.business && <Search w={w} go={go} />}
-    <span className="today" title="Every time in Lodge is in your business’s time zone">{day(new Date().toISOString())}<small> · {zoneName()}</small></span>
+    <span className="today" title={`Every time in ${branding.name} is in your business’s time zone`}>{day(new Date().toISOString())}<small> · {zoneName()}</small></span>
     {manager && w.business && <button className="primary new" onClick={() => go('Vacancies', { vacancy: 'new' })}><Icon name="plus" />New vacancy</button>}
   </header>
 }

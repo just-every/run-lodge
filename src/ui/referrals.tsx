@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import branding from '../branding.json'
 import { Avatar } from './shared'
 import { Icon } from './icons'
 import type { PageProps } from './app'
@@ -96,7 +97,7 @@ export function ReferralPortal({ w, mutate, reload, notice }: Pick<PageProps, 'w
     try { const response = await fetch('/auth/signout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); if (!response.ok) throw new Error('Could not sign out; try again.'); location.href = '/signin' }
     catch (e) { setError((e as Error).message) }
   }
-  return <div className="shell"><aside className="rail"><div className="rail-top"><a className="lockup" href="/app"><img src="/brand/mark.svg" alt="" width="46" height="31" /><strong data-rer-name>Lodge</strong></a><p className="business">{w.referralPortal.name}</p></div>
+  return <div className="shell"><aside className="rail"><div className="rail-top"><a className="lockup" href="/app"><img src="/brand/mark.svg" alt="" width="46" height="31" /><strong data-rer-name>{branding.name}</strong></a><p className="business">{w.referralPortal.name}</p></div>
     <nav aria-label="Workspace"><a href="/app" aria-current="page"><Icon name="people" /><span>Employee referrals</span></a></nav>
     <div className="me"><Avatar name={w.actor.name} /><p><strong>{w.actor.name}</strong><small>Employee</small></p></div><div className="sign-out"><button className="link" onClick={signOut}>Sign out</button>{error && <p role="alert">{error}</p>}</div>
   </aside><div className="work"><header className="topbar"><Form compact label="Refresh" onSubmit={reload} /></header><main><p aria-live="polite" className="notice">{notice}</p><div className="page"><h1>Referral portal</h1><p className="hint">Times shown in {w.referralPortal.timeZone}.</p><Referrals w={w} mutate={mutate} /></div></main></div></div>
