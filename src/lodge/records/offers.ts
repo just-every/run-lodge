@@ -82,7 +82,7 @@ export async function reviseOfferStartDate(s: State, a: Actor, b: Data) {
 
 function currentSignedOffer(s: State, offer: Data, app: Data) {
   const previous = s.find('offer', offer.replaces)
-  return previous?.application === app.id && previous.status === 'accepted' && previous.signature?.kind === 'native' ? previous : undefined
+  return previous && previous.application === app.id && previous.status === 'accepted' && previous.signature?.kind === 'native' ? previous : undefined
 }
 
 export function signableOffer(s: State, offer: Data, app: Data) {

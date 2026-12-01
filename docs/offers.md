@@ -1,7 +1,7 @@
 # Offers and the hire
 
-Messages and offers are approved as exact text and terms, then recorded.
-Lodge never sends anything itself.
+Messages and offers are approved as exact text and terms. Lodge can email signing
+links for offers configured to use native signature.
 
 ## Messages to the candidate
 
@@ -50,3 +50,16 @@ emails, IP addresses, user agents, times and every fingerprint. Completion recor
 the signature record. Changing the offer, the candidate's email or the application, or recording an outcome, voids
 the signing request. The seal is tamper-evident by its SHA-256; it is not a PKI digital signature, and Lodge does not
 verify anyone's authority to sign.
+
+### Change the start date after signing
+
+In the hired application's **Decisions** tab, open **Revise start date and re-sign**
+on the current offer signed in Lodge. Enter the new start date and choose **Prepare
+replacement offer**. Review the document, request approval and use **Send for native
+signature** once approved. The candidate and any required countersigner sign the replacement.
+
+The existing signed date stays in **HR handoff (JSON)** while the replacement is
+pending or if you withdraw it. When signing is complete, the handoff appears on the
+replacement and carries the new date and signature. Saved handoff links also return the
+current signed terms. Both signed PDFs and completion certificates remain in offer
+history. The original hire and opening fill still count once.

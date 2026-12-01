@@ -480,9 +480,9 @@ api.get('/api/lodge/download/audit', async c => {
 
 api.get('/api/lodge/download/handoff/:id', async c => {
   const { state, actor } = await context(c)
-  const result = handoff(await workspace(state, actor), c.req.param('id'))
-  state.audit(actor, 'handoff-exported', 'offer:' + c.req.param('id'))
-  return recorded(c, state, actor, json(result, 'hr-handoff.json'))
+  const { offerId, data } = handoff(await workspace(state, actor), c.req.param('id'))
+  state.audit(actor, 'handoff-exported', 'offer:' + offerId)
+  return recorded(c, state, actor, json(data, 'hr-handoff.json'))
 })
 
 api.get('/api/lodge/download/take-home/:id', async c => {

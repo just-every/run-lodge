@@ -54,9 +54,14 @@ function packetOf(offer: Data, app: Data, vacancy: Data, candidate: Data, cards:
 }
 
 export function handoff(w: Workspace, id: string) {
-  const { offer: o, application: app, vacancy, candidate } = offerContext(w, id)
+  const requested = offerContext(w, id)
+  // The original handoff URL remains valid after a replacement has been signed.
+  const current = requested.offer.status === 'superseded'
+    ? w.offers.find(o => o.application === requested.application.id && o.status === 'accepted')
+    : undefined
+  const { offer: o, application: app, vacancy, candidate } = current ? offerContext(w, current.id) : requested
   requireThat(o.status === 'accepted', 'Only an accepted offer has an HR handoff', 409)
-  return {
+  const data = {
     format: 'lodge-hr-handoff-1', exportedAt: now(), exportedBy: w.actor.email,
     complete: false, employeeCreated: false, destinationReadback: 'unknown',
     person: { name: candidate.name, email: candidate.email, phone: candidate.phone, location: candidate.location },
@@ -69,4 +74,5 @@ export function handoff(w: Workspace, id: string) {
     documents: w.documents.filter(d => d.candidate === candidate.id && (d.application === app.id || !d.application)).map(d => ({ id: d.id, name: d.name, kind: d.kind, sha256: d.sha256, restricted: d.restricted })),
     note: 'Lodge records the hiring decision only. Contracts, payroll and right-to-work checks happen in your HR process.',
   }
+  return { offerId: o.id, data }
 }
