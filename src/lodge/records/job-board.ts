@@ -5,6 +5,7 @@ import { requireAdmin } from '../core/access'
 import { Fault, about, bytesToBase64, list, now, optionalText, requireThat, sha256, text, uid, type Actor, type Data } from '../core/types'
 import { MAX_DOCUMENT_BYTES } from './documents'
 import { MONITORING_OPTIONS } from './intake'
+import { questionnaireChoices, questionnaireSettings } from './self-identification'
 import { listings, type Listing } from './posts'
 import { jobForm } from './questions'
 import { departmentPath } from './org'
@@ -131,6 +132,7 @@ export function boardJob(s: State, l: Listing, origin: string, token: string, co
   if (content || detail) job.content = l.description
   if (!detail) return job
   const business = s.get('business', 'main'), notice = business.notices.at(-1)
+  const questionnaire = questionnaireSettings(s, v.id, job.language).questionnaire
   return {
     ...job,
     applyUrl: `${origin}/api/board/v1/${token}/jobs/${l.id}/applications`,
@@ -145,7 +147,10 @@ export function boardJob(s: State, l: Listing, origin: string, token: string, co
       { name: 'talentPool', label: 'You may contact me about other suitable roles while you keep my details', type: 'yes-no', required: false },
     ].map(f => ({ ...f, label: copy ? copy[f.name === 'accommodation' ? 'accommodation' : f.name] : f.label })),
     questions: jobForm(s, v, l.post).map((q: Data) => ({ id: q.question, text: q.text, type: q.type, required: !!q.required, options: q.options ?? [], ...(q.optionLabels ? { optionLabels: q.optionLabels } : {}), help: q.help || null, ...(q.type === 'file' ? { maxBytes: MAX_DOCUMENT_BYTES } : {}) })),
-    voluntaryQuestions: [{ id: 'monitoring', text: translated ? tr.monitoring : 'How do you describe your gender?', options: MONITORING_OPTIONS, ...(translated ? { optionLabels: tr.monitoringOptions } : {}), required: false, note: translated ? copy!.monitoringHelp : 'Kept apart from the application and never shown to the people assessing it.' }],
+    voluntaryQuestions: questionnaire ? [] : [{ id: 'monitoring', text: translated ? tr.monitoring : 'How do you describe your gender?', options: MONITORING_OPTIONS, ...(translated ? { optionLabels: tr.monitoringOptions } : {}), required: false, note: translated ? copy!.monitoringHelp : 'Kept apart from the application and never shown to the people assessing it.' }],
+    ...(questionnaire ? { selfIdentification: {
+      ...questionnaire, questions: questionnaire.questions.map(q => ({ ...q, options: questionnaireChoices(questionnaire, q), required: false })),
+    } } : {}),
     privacyNotice: { version: notice.version, text: translated ? tr.notice : notice.text },
     // PRIV-001: a California job carries the CPRA notice; submit its version as cpraNoticeVersion.
     californiaNotice: inCalifornia(s, v, l.post) ? { ...cpraNotice(s), ...(translated ? tr.cpra : {}) } : null,

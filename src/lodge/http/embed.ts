@@ -11,6 +11,7 @@ import { MAX_DOCUMENT_BYTES } from '../records/documents'
 import { boardSettings } from '../records/job-board'
 import { listingBySlug, listings, shownJob, type Listing } from '../records/posts'
 import { departmentPath, subtree } from '../records/org'
+import { questionnaireSettings } from '../records/self-identification'
 import { jobForm } from '../records/questions'
 import { apply, cpraFor, esc, form, page, careersDocument, recoveryForm, recoverPage } from './public'
 
@@ -136,7 +137,7 @@ embedPages.get('/embed/jobs/:slug', async c => {
   const values = c.req.query(), campaign = campaignOf(values)
   const back = query(Object.fromEntries(FILTERS.concat(CAMPAIGN).filter(k => values[k]).map(k => [k, values[k]])))
   const v: Data = { ...shownJob(s, l), slug: l.slug }
-  return page(v.title, `<p><a href="/embed/jobs${esc(back)}">${l.post && l.post.language !== 'en' ? '← ' + esc(uiCopy(l.post).back) : '← All open roles'}</a></p>${form(v, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), `/embed/jobs/${l.slug}`, campaign, cpraFor(s, l))}`, 200, embed, l.post?.language ?? 'en')
+  return page(v.title, `<p><a href="/embed/jobs${esc(back)}">${l.post && l.post.language !== 'en' ? '← ' + esc(uiCopy(l.post).back) : '← All open roles'}</a></p>${form(v, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), `/embed/jobs/${l.slug}`, campaign, cpraFor(s, l), questionnaireSettings(s, l.v.id, l.post?.language ?? 'en').questionnaire)}`, 200, embed, l.post?.language ?? 'en')
 })
 
 embedPages.post('/embed/jobs/:slug', async c => {

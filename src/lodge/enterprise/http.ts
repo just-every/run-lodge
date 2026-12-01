@@ -1,5 +1,6 @@
 import { isCompliance } from '../core/access'
 import { workspaceRecords } from '../views/workspace'
+import { applicantFlowPages } from './applicant-flow'
 import { vacancyCompliance } from './grants'
 import { Hono } from 'hono'
 import { createAuthHandler } from '../../modules/operator-auth/index.mjs'
@@ -16,8 +17,11 @@ enterprisePages.use('*', async (c, next) => { await next(); c.header('cache-cont
 enterprisePages.onError((e, c) => {
   const fault = e instanceof Fault ? e : new Fault(500, 'Enterprise identity request failed')
   if (c.req.path.startsWith('/scim/')) return c.json({ schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'], status: String(fault.status), detail: fault.message }, fault.status as 400)
+  if (c.req.path === '/enterprise/applicant-flow') return page('Applicant flow', `<h1>Applicant flow</h1><p role="alert">${esc(fault.message)}</p><p><a href="/enterprise/applicant-flow">Back to applicant flow</a></p>`, fault.status)
   return c.req.path.startsWith('/api/') ? c.json({ error: fault.message }, fault.status as 400) : page('Enterprise identity', `<h1>Enterprise identity</h1><p role="alert">${esc(fault.message)}</p><p><a href="/enterprise/settings">Identity settings</a></p>`, fault.status)
 })
+enterprisePages.route('/', applicantFlowPages)
+
 async function input(request: Request): Promise<Data> {
   requireThat(Number(request.headers.get('content-length') ?? 0) <= 65536, 'Request too large', 413)
   const raw = await request.text(); requireThat(raw.length <= 65536, 'Request too large', 413)
@@ -44,10 +48,10 @@ enterprisePages.get('/enterprise/compliance', async c => {
   const s = await load(c.env.DB), a = actorFor(await signedIn(c.req.raw, c.env), s)
   requireThat(isCompliance(a), 'A human compliance grant is required', 403)
   const view = await workspaceRecords(s, a, c.env)
-  return page('Compliance records', `<h1>Compliance records</h1><p><a href="/app">Back to Lodge</a></p>${view.vacancies.length ? view.vacancies.map((v: Data) => {
+  return page('Compliance records', `<h1>Compliance records</h1><p><a href="/app">Back to Lodge</a> · <a href="/enterprise/applicant-flow">Applicant flow</a></p>${view.vacancies.length ? view.vacancies.map((v: Data) => {
     const onJob = (id: string) => s.find('application', id)?.vacancy === v.id
     const documents = view.documents.filter((d: Data) => d.restricted && onJob(d.application))
-    const answers = view.restricted.filter((m: Data) => onJob(m.application))
+    const answers = view.restricted.filter((m: Data) => m.type !== 'self-identification' && onJob(m.application))
     return `<section><h2>${esc(v.title)}</h2><h3>Restricted originals</h3>${documents.length ? documents.map((d: Data) => `<p><a href="/api/lodge/view/document/${encodeURIComponent(d.id)}">${esc(d.name)}</a></p>`).join('') : '<p>No restricted originals.</p>'}<h3>Monitoring and accommodation</h3>${answers.length ? answers.map((m: Data) => `<article><h4>${m.type === 'accommodation' ? 'Accommodation request' : 'Voluntary monitoring answer'}</h4><p>${esc(m.answer)}</p></article>`).join('') : '<p>No restricted answers.</p>'}</section>`
   }).join('') : '<p>No compliance jobs assigned.</p>'}`)
 })

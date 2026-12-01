@@ -43,6 +43,7 @@ import { approvedNow } from '../records/approvals'
 import { kitView } from '../views/kits'
 import { board } from '../views/board'
 import { home } from '../views/home'
+import { applicantFlow } from '../views/applicant-flow'
 import { openingsReport } from '../views/openings-report'
 import { rejectionsReport } from '../views/rejections-report'
 import { sourcesReport } from '../views/sources-report'
@@ -292,6 +293,20 @@ api.get('/api/lodge/download/cohort', async c => {
   state.audit(actor, 'cohort-report-exported', 'business:main', { filter: report.filter, applications: report.rows.length })
   await save(c.env.DB, state, actor)
   return json(report, 'lodge-cohort-report.json')
+})
+
+const applicantFlowFilters = (c: C) => ({ job: c.req.query('job'), path: c.req.query('path') })
+api.get('/api/lodge/reports/applicant-flow', async c => {
+  const { state, actor } = await context(c)
+  return c.json(applicantFlow(state, actor, applicantFlowFilters(c)))
+})
+api.get('/api/lodge/download/applicant-flow', async c => {
+  const { state, actor } = await context(c), filters = applicantFlowFilters(c)
+  const detail = c.req.query('detail') === '1'
+  const report = applicantFlow(state, actor, filters, detail)
+  state.audit(actor, 'applicant-flow-exported', filters.job ? 'vacancy:' + filters.job : 'business:main', { detail, applications: report.totals.applicants })
+  await save(c.env.DB, state, actor)
+  return json(report, detail ? 'lodge-restricted-applicant-flow.json' : 'lodge-applicant-flow.json')
 })
 
 api.get('/api/lodge/reports/openings', async c => {

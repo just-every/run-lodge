@@ -23,6 +23,7 @@ import { listingBySlug, listings, shownJob } from '../records/posts'
 import { RESUME_TYPES, countAttempt } from '../records/job-board'
 import { candidateAvailability } from '../records/interviews'
 import { jobForm } from '../records/questions'
+import { questionnaireChoices, questionnaireSettings, type Questionnaire } from '../records/self-identification'
 import { departmentPath, subtree } from '../records/org'
 import { cpraNotice, inCalifornia } from '../records/privacy'
 import type { Listing } from '../records/posts'
@@ -128,9 +129,18 @@ export const cpraFor = (s: Parameters<typeof cpraNotice>[0], l: Listing) => inCa
 export const cpraSection = (n: Data) => `<details><summary>California applicant privacy notice (version ${esc(n.version)})</summary>${n.intro ? paragraphs(n.intro) : ''}<dl>${n.categories.map((c: Data) => `<dt>${esc(c.category)}</dt><dd>${esc(c.collected)} Used for: ${esc(c.purposes)} ${esc(c.retention)}</dd>`).join('')}</dl><p>${esc(n.saleStatement)}</p><p>You may ask to see, correct or delete your information at <a href="/privacy-requests">/privacy-requests</a>.</p></details>
 <input type="hidden" name="cpraNoticeVersion" value="${esc(n.version)}">`
 
-export function form(v: Data, business: Data, error = '', values: Data = {}, questions: Data[] = [], action = `/jobs/${v.slug}`, hidden: Record<string, string> = {}, cpra: Data | null = null) {
+function questionnaireFields(q: Questionnaire, copy: Record<string, string>) {
+  return `<fieldset data-draft-private><legend>${esc(q.title)}</legend>${paragraphs(q.notice)}
+<input type="hidden" name="selfIdentificationVersion" value="${q.version}">
+${q.questions.map(question => `<label>${esc(question.text)}${esc(copy.optional)}<select name="self-id-${question.id}"><option value="">${esc(copy.choose)}</option>${questionnaireChoices(q, question).map(choice => `<option value="${choice.value}">${esc(choice.label)}</option>`).join('')}</select></label>`).join('')}
+<label><input type="checkbox" name="selfIdentificationConsent" value="yes"> ${esc(q.consentLabel)}</label></fieldset>`
+}
+
+export function form(v: Data, business: Data, error = '', values: Data = {}, questions: Data[] = [], action = `/jobs/${v.slug}`, hidden: Record<string, string> = {}, cpra: Data | null = null, questionnaire: Questionnaire | null = null) {
   hidden = { ...hidden, submissionKey: values.submissionKey || crypto.randomUUID() }
-  if (v.language && v.language !== 'en') return translatedForm(v, business, error, values, questions, action, hidden, cpra, questionFields)
+  const copy = v.language && v.language !== 'en' ? uiCopy(v) : SOURCE_UI
+  const voluntary = questionnaire ? questionnaireFields(questionnaire, copy) : ''
+  if (v.language && v.language !== 'en') return translatedForm(v, business, error, values, questions, action, hidden, cpra, questionFields, copy, voluntary)
   const notice = business.notices.at(-1)
   const pay = !v.payTransparency && v.compensation ? payRange(v.compensation) : ''
   const field = (name: string, label: string, type = 'text', extra = '') => `<label>${label}<input name="${name}" type="${type}" value="${esc(values[name])}" ${extra}></label>`
@@ -149,7 +159,7 @@ ${customFieldControls(v, values)}
 ${questions.length ? `<fieldset><legend>Questions from the employer</legend>${questionFields(questions, values)}</fieldset>` : ''}
 <label>Cover note (optional)<textarea name="coverNote" rows="5" maxlength="8000">${esc(values.coverNote)}</textarea></label>
 <label>Adjustments you need (optional)<textarea name="accommodation" rows="3" maxlength="4000">${esc(values.accommodation)}</textarea></label>
-<fieldset><legend>Voluntary equal-opportunity question (optional)</legend><p>How do you describe your gender? Your answer is kept apart from your application and never shown to the people assessing it.</p><label>Answer<select name="monitoring">${MONITORING_OPTIONS.map(o => `<option${values.monitoring === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label></fieldset>
+${voluntary || `<fieldset><legend>Voluntary equal-opportunity question (optional)</legend><p>How do you describe your gender? Your answer is kept apart from your application and never shown to the people assessing it.</p><label>Answer<select name="monitoring">${MONITORING_OPTIONS.map(o => `<option${values.monitoring === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label></fieldset>`}
 <details><summary>Privacy notice (version ${esc(notice.version)})</summary>${paragraphs(notice.text)}</details>
 <input type="hidden" name="noticeVersion" value="${esc(notice.version)}">
 ${cpra ? cpraSection(cpra) : ''}
@@ -203,7 +213,7 @@ publicPages.get('/jobs/:slug', async c => {
   const details = reviewed ? `<section aria-label="Reviewed listing details"><h2>Listing details</h2><p>${esc(reviewed.employerName)} · <a href="${esc(reviewed.employerUrl)}">Employer website</a></p><p>Posted ${esc(reviewed.datePosted)} · Listing expires ${esc(reviewed.validThrough)}</p>${reviewed.addresses.map((x: Data) => `<p>${esc(s.get('office', x.officeId).name)}: ${esc([x.streetAddress, x.addressLocality, x.addressRegion, x.postalCode, x.addressCountry].join(', '))}</p>`).join('')}${l.v.workMode === 'remote' ? `<p>Remote applicant countries: ${esc(reviewed.applicantCountries.join(', '))}</p>` : ''}</section>` : ''
   const alternatives = listings(s, 'careers').filter(x => x.v.id === l.v.id)
   const languages = alternatives.length > 1 ? `<nav aria-label="${esc(shown.language && shown.language !== 'en' ? uiCopy(l.post!).language : 'Language')}">${alternatives.map(x => `<a href="/jobs/${esc(x.slug)}" lang="${esc(x.post?.language ?? 'en')}">${esc(new Intl.DisplayNames([x.post?.language ?? 'en'], { type: 'language' }).of(x.post?.language ?? 'en'))}</a>`).join(' · ')}</nav>` : ''
-  return page(shown.title, structured + languages + form({ ...shown, customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), undefined, undefined, cpraFor(s, l)) + details, 200, undefined, shown.language ?? 'en')
+  return page(shown.title, structured + languages + form({ ...shown, customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), undefined, undefined, cpraFor(s, l), questionnaireSettings(s, l.v.id, l.post?.language ?? 'en').questionnaire) + details, 200, undefined, shown.language ?? 'en')
 })
 
 publicPages.post('/jobs/:slug', c => apply(c, APPLICATION_PAGE))
@@ -235,11 +245,13 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
     given[q.question] = q.type === 'file' ? await upload(data.get(name)) : q.type === 'multiple-choice' ? data.getAll(name).map(String) : values[name]
     if (q.type === 'multiple-choice') values[name] = given[q.question]
   }
+  const questionnaire = questionnaireSettings(s, v.id, l.post?.language ?? 'en').questionnaire
+  const selfIdentificationAnswers = Object.fromEntries(Object.entries(values).filter(([name]) => name.startsWith('self-id-')).map(([name, value]) => [name.slice(8), value]))
   try {
     const resume = await upload(data.get('resume'))
     // A resume restored from a saved draft is held to the same type and size rules as one chosen just now.
     if (resume) requireThat(RESUME_TYPES[resume.name.split('.').pop()?.toLowerCase() ?? ''] !== undefined, `Resumes may be ${Object.keys(RESUME_TYPES).join(', ')} files`)
-    const { receipt, accommodationContact } = await submit(s, v, { ...values, noticeVersion: values.noticeVersion, cpraNoticeVersion: values.cpraNoticeVersion, consent: values.consent, resume, answers: given, customValues: submittedCustomFields(v, values) } as any, door, l.post)
+    const { receipt, accommodationContact } = await submit(s, v, { ...values, noticeVersion: values.noticeVersion, cpraNoticeVersion: values.cpraNoticeVersion, consent: values.consent, resume, answers: given, selfIdentificationAnswers, customValues: submittedCustomFields(v, values) } as any, door, l.post)
     const copy = receipt.language !== 'en' ? uiCopy(l.post!) : SOURCE_UI
     const code = await receiptRecoveryCode(s, receipt, copy)
     await save(c.env.DB, s, null)
@@ -247,7 +259,7 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
   } catch (error) {
     if (!(error instanceof Fault)) throw error
     const shown: Data = { ...shownJob(s, l), customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }
-    return page(shown.title, form(shown, s.get('business', 'main'), error.message, values, questions, embed?.action, embed?.hidden, cpraFor(s, l)), error.status, embed, shown.language ?? 'en')
+    return page(shown.title, form(shown, s.get('business', 'main'), error.message, values, questions, embed?.action, embed?.hidden, cpraFor(s, l), questionnaire), error.status, embed, shown.language ?? 'en')
   }
 }
 

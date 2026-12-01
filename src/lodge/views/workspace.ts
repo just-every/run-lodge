@@ -254,7 +254,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     candidateUpdates: candidateUpdatesView(s, a),
     sourcingBriefs: sourcingBriefs(s, a),
     messages, messageTemplates: messageTemplatesView(s, a), offers, approvals,
-    restricted: isCompliance(a) ? s.all('monitoring').filter(m => { const app = s.find('application', m.application); return !!app && canSeeCompliance(s, a, app) }) : [],
+    restricted: restrictedMonitoring(s, a),
     // HIRE-007: fair-chance places and records are restricted material: the owner and hiring admins (people, not agents) only.
     backgroundAuthorizations: authorizationView(s, a),
     fairChance: admin ? fairChanceView(s, a, appIds) : null,
@@ -291,12 +291,25 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
       if (['actor', 'business', 'referrals', 'internalBoard'].includes(key)) continue
       ;(view as Data)[key] = empty((view as Data)[key])
     }
-    view.vacancies = s.all('vacancy').filter(v => isCompliance(a) && (v.compliancePeople ?? []).includes(scope(a))).map(v => ({ id: v.id, title: v.title, stages: [], rubrics: [], plan: [], manages: false, permissions: [], compliance: true }))
+    view.vacancies = complianceVacancies(s, a).map(v => ({ id: v.id, title: v.title, stages: [], rubrics: [], plan: [], manages: false, permissions: [], compliance: true }))
     view.documents = complianceDocuments
-    view.restricted = s.all('monitoring').filter(m => { const app = s.find('application', m.application); return !!app && canSeeCompliance(s, a, app) })
+    view.restricted = restrictedMonitoring(s, a)
   }
   view.debriefs = view.debriefs.filter(d => canSeeDebrief(view, d))
   return view
+}
+
+export function complianceVacancies(s: State, a: Actor) {
+  if (!isCompliance(a)) return []
+  return s.all('vacancy').filter(v => isAdmin(a) ? cleared(a, v, 'confidential') : (v.compliancePeople ?? []).includes(scope(a)))
+}
+
+export function restrictedMonitoring(s: State, a: Actor) {
+  if (!isCompliance(a)) return []
+  return s.all('monitoring').filter(m => {
+    const app = s.find('application', m.application)
+    return !!app && canSeeCompliance(s, a, app)
+  })
 }
 
 export type WorkspaceRecords = Awaited<ReturnType<typeof workspaceRecords>>
