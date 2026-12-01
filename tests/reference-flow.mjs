@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { hiringScenario } from './hiring-fixture.mjs'
+import { candidateSession, form } from './take-home-flow.mjs'
 
 export async function checkReferences({ h, cmd, state, send, owner, manager, ivy, ian, openJob }) {
   const job = await openJob('Reference call supervisor')
@@ -147,4 +149,114 @@ export async function checkReferences({ h, cmd, state, send, owner, manager, ivy
   assert.equal((await send(exportPath, undefined, owner)).status, 404)
   const rows = await h.db.prepare("SELECT kind,value FROM l_records WHERE kind IN ('reference-record','reference-questionnaire','audit','task')").all()
   assert.ok(!JSON.stringify(rows.results).includes(input.refereeName), 'erasure removes referee identity and personal audit copies')
+}
+
+export async function checkOnlineReferences(t) {
+  const { h, cmd, state, send, owner, ivy, ian, openJob } = await hiringScenario(t, { clock: '2027-03-14T12:00:00.000Z' })
+  const job = await openJob('Online reference supervisor')
+  const recruiterEmail = 'reference-recruiter@example.test'
+  const recruiter = await h.member(recruiterEmail, ['manager'])
+  await cmd('hiring-team', { id: job.id, recruiters: [recruiterEmail], interviewers: ['ivy@example.test'] })
+  const name = 'Lodge Finalist', email = 'lodge-finalist@example.test'
+  const applied = await send('/jobs/' + job.slug, form({ name, email, noticeVersion: '1', consent: 'yes' }))
+  assert.equal(applied.status, 200)
+  const receipt = (await state()).receipts.find(r => r.id === /LDG-[A-F0-9]{8}/.exec(applied.text)?.[0])
+  assert.ok(receipt, 'a candidate receipt was issued')
+  const account = '/candidate/receipts/' + receipt.id + '/account'
+  const candidate = await candidateSession(h, email), other = await candidateSession(h, 'other-finalist@example.test')
+  const application = receipt.application
+  const stage = job.stages.at(-1).id
+  await cmd('move', { application, to: stage, reason: 'Finalist selected for references' }, recruiter)
+  await cmd('assign-reviewers', { application, reviewers: ['ivy@example.test'] }, recruiter)
+  const before = (await state()).applications.find(a => a.id === application)
+  const questions = ['Describe their work on your team', 'What would you rely on them for?']
+  await cmd('reference-questionnaire', { application, version: 0, questions, roles: ['owner', 'manager', 'interviewer'] }, recruiter)
+  const request = { application, stage }
+  assert.doesNotMatch((await send(account, undefined, candidate)).text, /References requested/)
+  await cmd('reference-request', request, ian, 404)
+  await cmd('reference-request', { ...request, stage: job.stages[0].id }, recruiter, 409)
+  await cmd('reference-request', request, recruiter)
+  await cmd('reference-request', request, recruiter, 409)
+  assert.match((await send(account, undefined, candidate)).text, /References requested/)
+  const nominate = (fields, who = candidate) => send(account + '/references', form(fields), who)
+  const first = { name: 'Nominated Supervisor', email: 'nominated-supervisor@example.test', relationship: 'Former supervisor' }
+  assert.equal((await nominate(first)).status, 400, 'record consent before nominating')
+  assert.equal((await nominate({ ...first, consent: 'yes' }, other)).status, 404)
+  assert.equal((await nominate({ ...first, consent: 'yes' }, '')).status, 401)
+  assert.equal((await nominate({ ...first, consent: 'yes' })).status, 303)
+  assert.equal((await nominate({ ...first, email: first.email.toUpperCase(), consent: 'yes' })).status, 409)
+  assert.equal((await nominate({ name: 'Nominated Colleague', email: 'nominated-colleague@example.test', relationship: 'Former colleague', consent: 'yes' })).status, 303)
+  const view = (await state(recruiter)).references
+  const nominations = view.requests.find(r => r.application === application)
+  assert.deepEqual(nominations.referees.map(r => r.name), [first.name, 'Nominated Colleague'])
+  const [supervisor, colleague] = nominations.referees
+  await cmd('reference-link', { application, referee: supervisor.id }, ivy, 403)
+  const issue = (referee, days) => cmd('reference-link', { application, referee: referee.id, days }, recruiter)
+  const original = await issue(supervisor, 7), active = await issue(supervisor, 7), expiring = await issue(colleague, 1)
+  assert.equal((await send(original.path)).status, 404, 'replacing a link revokes it')
+  assert.ok(!(await send('/api/lodge/state', undefined, recruiter)).text.includes(active.path), 'the shareable link is absent from workspace reads')
+  assert.ok(!(await send(account, undefined, candidate)).text.includes(active.path), 'the shareable link is absent from the candidate account')
+  const newQuestion = 'Describe their work on a safety incident'
+  await cmd('reference-questionnaire', { application, version: 1, questions: [newQuestion], roles: ['owner', 'manager', 'interviewer'] }, recruiter)
+  const firstPage = await send(active.path)
+  assert.equal(firstPage.status, 200)
+  assert.equal(firstPage.headers.get('cache-control'), 'no-store')
+  assert.equal(firstPage.headers.get('referrer-policy'), 'strict-origin')
+  assert.match(firstPage.text, /Questionnaire version 1/)
+  assert.ok(firstPage.text.includes(questions[0]) && !firstPage.text.includes(newQuestion))
+  assert.ok(firstPage.text.includes(first.name) && !firstPage.text.includes(colleague.name))
+  const answerFields = [...firstPage.text.matchAll(/<textarea name="([^"]+)"/g)].map(match => match[1])
+  assert.equal(answerFields.length, 2)
+  const answer = 'Led the kickoff and identified a delivery risk'
+  const answers = { [answerFields[0]]: answer, [answerFields[1]]: 'Planning and incident response' }
+  assert.equal((await send(active.path, form(answers))).status, 400)
+  const submission = () => form({ ...answers, consent: 'yes' })
+  assert.equal((await send(active.path, submission(), '', { origin: 'https://foreign.example.test' })).status, 403)
+  const simultaneous = await Promise.all([send(active.path, submission()), send(active.path, submission())])
+  assert.deepEqual(simultaneous.map(r => r.status).sort(), [200, 409])
+  assert.match(simultaneous.find(r => r.status === 200).text, /Reference received/)
+  assert.equal((await send(active.path, submission())).status, 409)
+  await cmd('reference-link', { application, referee: supervisor.id }, recruiter, 409)
+  await h.setTime(expiring.expiresAt)
+  assert.equal((await send(expiring.path)).status, 410)
+  assert.equal((await send(expiring.path, submission())).status, 410)
+
+  const exportPath = '/api/lodge/download/references/' + application
+  const authorized = await send(exportPath, undefined, recruiter)
+  assert.equal(authorized.status, 200)
+  const { records } = authorized.value
+  assert.equal(records.length, 1)
+  assert.equal(records[0].versions.length, 1)
+  const response = records[0].versions[0]
+  assert.deepEqual(response.referee, first)
+  assert.deepEqual([response.method, response.questionnaireVersion, response.answers[0].answer], ['online-submission', 1, answer])
+  assert.equal(response.consentConfirmedAt, response.at)
+  assert.equal((await state(recruiter)).references.records.find(r => r.id === supervisor.id).versions[0].answers[0].answer, answer)
+  for (const who of [ivy, ian]) {
+    assert.equal((await send(exportPath, undefined, who)).status, 404)
+    assert.ok(!(await send('/api/lodge/state', undefined, who)).text.includes(answer))
+  }
+  assert.ok(!(await send(account, undefined, candidate)).text.includes(answer))
+  const candidateExport = '/api/lodge/download/candidate/' + before.candidate
+  assert.ok((await send(candidateExport, undefined, owner)).text.includes(answer))
+  await cmd('reference-questionnaire', { application, version: 2, questions, roles: ['owner'] }, recruiter)
+  assert.equal((await send(exportPath, undefined, recruiter)).status, 404, 'removing the reader role immediately hides responses')
+  assert.ok(!(await send('/api/lodge/state', undefined, recruiter)).text.includes(answer))
+  const after = (await state()).applications.find(a => a.id === application)
+  assert.deepEqual([after.status, after.stage, after.history], [before.status, before.stage, before.history])
+
+  const replacement = await issue(colleague, 7)
+  await cmd('move', { application, to: 'withdrawn', closeReason: 'other-offer', reason: 'Candidate withdrew' }, recruiter)
+  assert.equal((await send(replacement.path, submission())).status, 410, 'a closed application no longer accepts references')
+  await h.setTime(new Date(Date.parse(expiring.expiresAt) + 60_000).toISOString())
+  await cmd('reopen', { application, to: stage, reason: 'Candidate returned' }, recruiter)
+  assert.equal((await send(replacement.path)).status, 410, 'reopening never reactivates an old link')
+  assert.equal((await state(recruiter)).references.requests.find(r => r.application === application).referees.find(r => r.id === colleague.id).needsNewLink, true)
+  const reissued = await issue(colleague, 7)
+  assert.equal((await send(reissued.path)).status, 200)
+  await cmd('move', { application, to: 'withdrawn', closeReason: 'other-offer', reason: 'Candidate withdrew again' }, recruiter)
+  const erased = await send('/api/lodge/delete-candidate', { candidate: before.candidate, confirm: name, reason: 'Applicant asked' }, owner)
+  assert.equal(erased.status, 200)
+  assert.deepEqual([erased.value.counts['reference-request'], erased.value.counts['reference-record']], [1, 1])
+  assert.equal((await send(reissued.path)).status, 404)
 }

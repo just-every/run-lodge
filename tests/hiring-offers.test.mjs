@@ -1,7 +1,7 @@
 import { checkBackgroundAuthorization } from './background-authorization-flow.mjs'
 import { checkWorkflowChains } from './workflow-chain-flow.mjs'
-import { checkReferences } from './reference-flow.mjs'
 import { checkHandoffReview } from './handoff-review-flow.mjs'
+import { checkOnlineReferences, checkReferences } from './reference-flow.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -14,7 +14,10 @@ test('Lodge offers through native sessions and real D1', async t => {
   const vacancy = await openJob('Site supervisor', 'Brooklyn, NY'), slug = vacancy.slug
   await h.member('una@example.test', ['interviewer'], 'Una Diaz')
   await h.member('ivy-agent@example.test', [], 'Ivy’s coding agent', { agent: true, actsFor: 'ivy@example.test' })
-  await t.test('HIRE-008 native task-linked phone references preserve versions, authority, stage and lifecycle', () => checkReferences({ h, cmd, send, state, owner, manager, ivy, ian, openJob }))
+  await t.test('HIRE-008 native phone and private online references preserve versions, authority, stage and lifecycle', async t => {
+    await checkReferences({ h, cmd, send, state, owner, manager, ivy, ian, openJob })
+    await checkOnlineReferences(t)
+  })
   await t.test('Headcount chains require every exact-term decision and preserve isolated configuration and new-job independence', () => checkWorkflowChains({ h, cmd, send, state, owner, manager, ivy }))
   await t.test('HIRE-002 local background authorization preserves exact review, native consent, restricted custody and lifecycle', checkBackgroundAuthorization)
   await t.test('HIRE-001 a human authorizes an exact signed HR packet and retries reuse it', checkHandoffReview)

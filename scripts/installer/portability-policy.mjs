@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { PortabilityError } from '@runeditrun/rer/modules/portability';
 import { validateCandidateLineage } from './candidate-lineage.mjs';
 import { validateAgencyRecords } from './agency-policy.mjs';
+import { validateOnlineReferences } from './reference-policy.mjs';
 
 const refuse = condition => { if (!condition) throw new PortabilityError('lodge_staged_validation', 409); };
 const inactiveGate = gate => gate?.current === null && Array.isArray(gate.sessions) && gate.sessions.length === 0;
@@ -41,6 +42,7 @@ export async function validateStaged({ read }) {
  validateBackgroundAuthorizations({ rows, get, reference, refuse });
  validateAssessments({ rows, get, reference, refuse });
  validateCandidateLineage(rows.filter(row => row.kind === 'candidate').map(row => get(row.kind, row.id)), refuse);
+ validateOnlineReferences({ rows, get, reference, refuse });
  const referralFiles = validateReferralRecords({ rows, get, reference, refuse, original });
  const agencyFiles = validateAgencyRecords({ rows, get, reference, refuse, original });
  const captureFiles = new Set();
@@ -290,6 +292,14 @@ export const policy = {
   if (table === 'l_records' && row.kind === 'candidate-email-change') {
    const value = JSON.parse(row.value);
    return { ...row, value: JSON.stringify({ id: row.id, candidate: value.candidate, application: value.application, expiresAt: 0 }) };
+  }
+  if (table === 'l_records' && row.kind === 'reference-request') {
+   const value = JSON.parse(row.value);
+   for (const referee of value.referees) {
+    // Preserve the nomination and its historical deadline, but leave the link credential behind.
+    if (referee.invite) delete referee.invite.hash;
+   }
+   return { ...row, value: JSON.stringify(value) };
   }
   if (table === 'l_records' && row.kind === 'receipt') {
    const value = JSON.parse(row.value);

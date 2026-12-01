@@ -6,6 +6,13 @@ import { list, now, oneOf, requireThat, text, uid, type Actor, type Data } from 
 
 export const REFERENCE_ROLES = ['owner', 'admin', 'manager', 'interviewer'] as const
 
+export function referenceAnswers(form: Data, answers: unknown) {
+  requireThat(answers && typeof answers === 'object' && !Array.isArray(answers), 'Record structured answers')
+  const fields = answers as Data
+  requireThat(Object.keys(fields).length === form.questions.length && form.questions.every((q: Data) => Object.hasOwn(fields, q.id)), 'Answer exactly the questionnaire')
+  return form.questions.map((q: Data) => ({ question: q.id, text: q.text, answer: text(fields[q.id], 'Answer', 8000) }))
+}
+
 /** A selected role never adds application or contact authority. Agents do not read referee records. */
 export function canReadReference(s: State, a: Actor, app: Data, questionnaire: Data) {
   const v = s.get('vacancy', app.vacancy)
@@ -51,9 +58,7 @@ export function recordReference(s: State, a: Actor, b: Data) {
   const current = s.find('reference-record', task.id)
   requireThat(Number(b.version) === (current?.versions.length ?? 0), 'The answers changed; reload before recording', 409)
   requireThat(b.consentConfirmed === true, 'Record the referee consent evidence before recording answers')
-  requireThat(b.answers && typeof b.answers === 'object' && !Array.isArray(b.answers), 'Record structured answers')
-  requireThat(Object.keys(b.answers).length === form.questions.length && Object.keys(b.answers).every(id => form.questions.some((q: Data) => q.id === id)), 'Answer exactly the current questionnaire')
-  const answers = form.questions.map((q: Data) => ({ question: q.id, text: q.text, answer: text(b.answers[q.id], 'Answer', 8000) }))
+  const answers = referenceAnswers(form, b.answers)
   const version = {
     version: (current?.versions.length ?? 0) + 1, questionnaireVersion: form.version,
     referee: { name: text(b.refereeName, 'Referee name', 200), relationship: text(b.relationship, 'Referee relationship', 500) },
