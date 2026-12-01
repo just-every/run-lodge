@@ -1,6 +1,6 @@
 id,first_name,last_name,preferred_name,migrated,company,title,created_at,updated_at,private,organization_id
 9021000000000001,"Inés","Muñoz","Inés","false","Atelier ""Nord"", Inc.","Bridge Engineer","2025-10-02 14:35:19.125","2025-10-14 09:01:00.250","false",80427
-9021000000000002,"Kofi","Mensah","","false","","Site Lead","2025-10-02 14:35:19.125","2025-10-14 09:01:00.250","true",80427
+9021000000000002,"Kofi","Mensah","","false","","Site Lead","2025-10-02 14:35:19.125","2025-10-14 09:01:00.250","f",80427
 9021000000000003,"Renée","O’Connor","","false","Tern Works","Quality Engineer","2025-10-02 14:35:19.125","2025-10-14 09:01:00.250","true",80427
 9021000000000004,"李","美玲","","false","","Rail Designer","2025-10-02 14:35:19.125","2025-10-14 09:01:00.250","false",80427
 9021000000000005,"Ari","Fischer","","false","","Surveyor","2025-10-02 14:35:19.125","2025-10-14 09:01:00.250","false",80427

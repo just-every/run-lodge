@@ -51,7 +51,8 @@ has touched since and keeps any that were moved, noted or scored.
 person has since changed or that another record relies on. The batch details
 say which were kept and why.
 
-Packages up to 20 MB are accepted, with files up to 1 MB each.
+Packages can be up to 20 MB zipped and 60 MB unpacked, with up to 5,000 files.
+Workable document files can be up to 1 MB each.
 
 ## Move in from Greenhouse
 
@@ -64,14 +65,25 @@ and `applications_jobs.csv`. Include `jobs_stages.csv`, `sources.csv`,
 and Pro. [Greenhouse S3 export instructions](https://support.greenhouse.io/hc/en-us/articles/4405507275547-Enable-Business-Intelligence-Connector)
 
 As the Lodge owner, open **Move in**, select **Greenhouse**, upload the ZIP
-and press **Preview package**. Review the counts and set-aside rows, then
-press **Commit this exact preview**. Identical imports reuse the batch, and
-the batch can be resumed or undone from **Import batches**.
+and press **Preview package**. Review the counts, set-aside rows and omitted
+files. Open **CSV row counts and fields without a Lodge mapping** to see what
+each recognized table contributed and which columns have no Lodge field.
+The preview lists whether each original CSV will be retained. Then press
+**Commit this exact preview**. The same ZIP reuses its batch, which you can
+resume or undo from **Import batches**.
 
 Lodge keeps jobs, candidate profiles and applications as history, including
-the current source stage, status, and private and confidential flags. When
-the export includes multiple contact values, Lodge uses the first readable
-one of each kind. Candidate retention starts from the last available source
-date. The kit reports omitted files, including tables for earlier stage moves,
-interviews, scorecards and offers. Resume files and live Greenhouse cutover
-are outside this import.
+the current source stage, status, and private and confidential flags. Profiles
+linked only to confidential jobs also stay private. Lodge uses the first valid
+email address and phone number per candidate and reports how many additional
+contact rows it skipped. Source timestamps are stored in UTC to millisecond
+precision. Candidate retention starts from the last available source date.
+
+Original CSVs for recognized tables are kept in import custody when their rows
+are readable and their organization can be verified. A file with unreadable
+rows is marked unavailable and its original bytes are discarded. Omitted files
+are outside import custody. Keep the source export for reconciliation. Earlier
+stage moves, openings, interviews, scorecards, offers and resume bytes are
+outside this mapping, as is live Greenhouse cutover. Lodge currently refuses
+individual erasure for imported candidates. Undo handles unchanged native
+records and the import journal keeps its retained originals.

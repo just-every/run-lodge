@@ -25,12 +25,33 @@ const OPTIONAL = {
 } as const
 const TABLES = { ...REQUIRED, ...OPTIONAL }
 type TableName = keyof typeof TABLES
+// Dedicated history fields and lookup keys. Other source columns may be
+// retained in custody, but are not available as Lodge fields.
+const USED_COLUMNS: Record<TableName, readonly string[]> = {
+  organizations: ['id'],
+  jobs: [...REQUIRED.jobs, 'status', 'requisition_id', 'created_at', 'opened_at', 'closed_at'],
+  candidates: [...REQUIRED.candidates, 'preferred_name', 'title', 'company', 'created_at', 'updated_at'],
+  applications: [...REQUIRED.applications, 'stage_id', 'stage_name', 'applied_at', 'rejected_at', 'rejection_reason_id', 'source_id'],
+  applications_jobs: REQUIRED.applications_jobs,
+  jobs_stages: OPTIONAL.jobs_stages,
+  sources: OPTIONAL.sources,
+  rejection_reasons: OPTIONAL.rejection_reasons,
+  candidate_email_addresses: OPTIONAL.candidate_email_addresses,
+  candidate_phone_numbers: OPTIONAL.candidate_phone_numbers,
+}
 type Artifact = SourceBundle['artifacts'][number]
 type Row = CsvRow & { artifact: Artifact }
 
 const isId = (value: string | undefined) => !!value && /^[1-9][0-9]{0,18}$/.test(value)
 const OUTCOMES = new Map([['active', 'open-in-source'], ['rejected', 'disqualified'], ['hired', 'hired']])
 const EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]+$/
+
+function flag(value: string) {
+  switch (value.trim().toLowerCase()) {
+    case 'true': case 't': return true
+    case 'false': case 'f': return false
+  }
+}
 
 // BIC writes UTC timestamps without an offset. Validate the calendar date
 // before normalizing, since JavaScript otherwise rolls dates like Feb 30 over.
@@ -46,10 +67,14 @@ function utc(value: string | undefined) {
 export async function buildGreenhouse(filename: string, bytes: Uint8Array, retentionDays: number): Promise<Built> {
   requireThat(bytes.length <= 20_000_000, 'Packages may be at most 20 MB in this release', 413)
   const entries = await readZip(bytes)
+  const csvCoverage: NonNullable<Report['csvCoverage']> = []
   const report: Report = {
     package: { name: filename, files: entries.length, bytes: bytes.length },
-    areas: {}, quarantined: [], omitted: [], orphanedAttachments: [], missingAttachments: [],
-    notes: ['Greenhouse records stay in history. The export grants no Lodge access or permission to contact.'],
+    areas: {}, quarantined: [], omitted: [], orphanedAttachments: [], missingAttachments: [], csvCoverage,
+    notes: [
+      'Greenhouse records stay in history. The export grants no Lodge access or permission to contact.',
+      'Lodge currently refuses individual erasure for imported candidates. An import batch can be undone, preserving records that changed or are still in use.',
+    ],
   }
   const source: SourceBundle = { records: [], artifacts: [], diagnostics: [] }
   const tables = new Map<TableName, Row[]>()
@@ -70,11 +95,21 @@ export async function buildGreenhouse(filename: string, bytes: Uint8Array, reten
     requireThat(new Set(parsed.headers).size === parsed.headers.length, basename + ' has duplicate columns')
     const missing = TABLES[table].filter(column => !parsed.headers.includes(column))
     requireThat(!missing.length, basename + ' is missing columns: ' + missing.join(', '))
+    if (table === 'organizations') requireThat(!parsed.malformed.length, 'organizations.csv has unreadable rows. Use a snapshot from one Greenhouse organization.')
     // A malformed row's organization cannot be verified. Keep the hash and
     // parsed in-scope rows, but do not keep that CSV's original bytes.
     const artifact: Artifact = { name: entry.name, sha256: sha256(entry.bytes), size: entry.bytes.length }
     if (!parsed.malformed.length) artifact.original = { status: 'available', base64: bytesToBase64(entry.bytes) }
     source.artifacts.push(artifact)
+    const unmapped = parsed.headers.filter(column => !USED_COLUMNS[table].includes(column))
+    const populated = new Map(unmapped.map(column => [column, 0]))
+    for (const { values } of parsed.rows) {
+      for (const column of unmapped) if (values[column] !== '') populated.set(column, populated.get(column)! + 1)
+    }
+    csvCoverage.push({
+      file: entry.name, rows: parsed.rows.length, unreadable: parsed.malformed.length,
+      originalRetained: !!artifact.original, unmapped: [...populated].map(([column, count]) => ({ column, populated: count })),
+    })
     tables.set(table, parsed.rows.map(row => ({ ...row, artifact })))
     for (const row of parsed.malformed) {
       const reason = 'Row ' + row.reason
@@ -163,16 +198,18 @@ export async function buildGreenhouse(filename: string, bytes: Uint8Array, reten
   }
 
   const contacts = (table: 'candidate_email_addresses' | 'candidate_phone_numbers') => {
-    const values = new Map<string, Set<string>>()
+    const values = new Map<string, string>()
+    let skipped = 0
     for (const row of rows(table)) {
       const v = row.values
       if (!people.has(v.candidate_id)) { reject(table, row, 'Contact refers to a candidate outside the accepted candidates.'); continue }
-      if (!v.value.trim()) continue
-      if (table === 'candidate_email_addresses' && !EMAIL.test(v.value.trim())) { reject(table, row, 'Invalid email address.'); continue }
-      const list = values.get(v.candidate_id) ?? new Set<string>()
-      list.add(v.value.trim())
-      values.set(v.candidate_id, list)
+      const value = v.value.trim()
+      if (!value) { reject(table, row, 'Blank contact value.'); continue }
+      if (table === 'candidate_email_addresses' && !EMAIL.test(value)) { reject(table, row, 'Invalid email address.'); continue }
+      if (values.has(v.candidate_id)) { skipped++; continue }
+      values.set(v.candidate_id, table === 'candidate_email_addresses' ? value.toLowerCase() : value)
     }
+    if (skipped) report.notes.push(`${table}.csv: ${skipped} additional contact rows skipped. Lodge uses the first valid value per candidate.`)
     return values
   }
   const emails = contacts('candidate_email_addresses'), phones = contacts('candidate_phone_numbers')
@@ -182,8 +219,9 @@ export async function buildGreenhouse(filename: string, bytes: Uint8Array, reten
   const linked: { row: Row; job: string; stage: string; stageName: string }[] = []
   for (const row of applications.values()) {
     const v = row.values, job = affiliations.get(v.id)?.values.job_id
-    if (v.prospect === 'true') { reject('application', row, 'Prospect record; candidate profile only.'); continue }
-    if (v.prospect !== 'false') { reject('application', row, 'Application has no valid prospect flag.'); continue }
+    const prospect = flag(v.prospect)
+    if (prospect === true) { reject('application', row, 'Prospect record; candidate profile only.'); continue }
+    if (prospect === undefined) { reject('application', row, 'Application has no valid prospect flag.'); continue }
     if (!people.has(v.candidate_id)) { reject('application', row, 'Application refers to a candidate outside the accepted candidates.'); continue }
     if (!job || !jobs.has(job)) { reject('application', row, 'Application has no link to an accepted job in applications_jobs.csv.'); continue }
     const jobStages = stages.get(job) ?? new Map()
@@ -197,6 +235,18 @@ export async function buildGreenhouse(filename: string, bytes: Uint8Array, reten
   for (const [id, row] of affiliations) {
     if (!applications.has(id)) reject('job-link', row, 'Job link refers to an application outside the accepted applications.')
   }
+  const confidentialJobs = new Set([...jobs].filter(([, row]) => flag(row.values.confidential) !== false).map(([id]) => id))
+  // Candidate and application rows can be published in separate batches.
+  // Keep identities protected even while their confidential links are absent.
+  const confidentialCandidates = new Set<string>()
+  for (const { values } of rows('applications_jobs')) {
+    const candidate = applications.get(values.application_id)?.values.candidate_id
+    if (candidate && people.has(candidate) && confidentialJobs.has(values.job_id)) confidentialCandidates.add(candidate)
+  }
+  for (const { row, job } of linked) {
+    if (!confidentialJobs.has(job)) confidentialCandidates.delete(row.values.candidate_id)
+  }
+  if (confidentialCandidates.size) report.notes.push(`${confidentialCandidates.size} candidate profiles linked only to confidential jobs will also be private in Lodge.`)
 
   for (const [id, row] of jobs) {
     const v = row.values
@@ -204,7 +254,7 @@ export async function buildGreenhouse(filename: string, bytes: Uint8Array, reten
     mapped('job', 'vacancy', row, {
       title: v.name || '(untitled job)', department: '', location: '', description: '',
       manager: '', compensation: null, headcount: null, status: 'imported', hires: 0,
-      confidential: v.confidential !== 'false', sourceState: v.status ?? '', sourceRequisition: v.requisition_id ?? '',
+      confidential: confidentialJobs.has(id), sourceState: v.status ?? '', sourceRequisition: v.requisition_id ?? '',
       createdAt: timestamp(row, 'created_at'), sourceOpenedAt: timestamp(row, 'opened_at'), sourceClosedAt: timestamp(row, 'closed_at'),
       stages: ordered, rubrics: [], plan: [],
     })
@@ -216,8 +266,8 @@ export async function buildGreenhouse(filename: string, bytes: Uint8Array, reten
     if (!knownDate) warn(row, 'No source date for the retention deadline; set one in Lodge.')
     mapped('candidate', 'candidate', row, {
       name: [v.first_name, v.last_name].map(s => s.trim()).filter(Boolean).join(' ') || v.preferred_name || '(no name)',
-      preferredName: v.preferred_name ?? '', email: [...emails.get(id) ?? []][0]?.toLowerCase() ?? '', phone: [...phones.get(id) ?? []][0] ?? '',
-      location: '', headline: [v.title, v.company].filter(Boolean).join(' · '), skills: '', private: v.private !== 'false',
+      preferredName: v.preferred_name ?? '', email: emails.get(id) ?? '', phone: phones.get(id) ?? '',
+      location: '', headline: [v.title, v.company].filter(Boolean).join(' · '), skills: '', private: flag(v.private) !== false || confidentialCandidates.has(id),
       source: 'Greenhouse import', createdAt: created, sourceUpdatedAt: updated,
       consent: { basis: 'imported', talentPool: false, at: created, recordedBy: 'import' },
       retainUntil: knownDate ? new Date(Date.parse(knownDate) + retentionDays * 86_400_000).toISOString().slice(0, 10) : '',
@@ -225,19 +275,24 @@ export async function buildGreenhouse(filename: string, bytes: Uint8Array, reten
   }
   for (const { row, job, stage, stageName } of linked) {
     const v = row.values, outcome = OUTCOMES.get(v.status.trim().toLowerCase())
+    const sourceName = sources.get(v.source_id)?.values.name
+    const rejectionName = reasons.get(v.rejection_reason_id)?.values.name
     if (!outcome) warn(row, 'Unrecognized application status; kept as history.')
+    if (v.stage_id && !stageName) warn(row, 'The source stage ID has no mapped name.')
+    if (v.source_id && !sourceName) warn(row, 'The source attribution ID has no mapped name.')
+    if (v.rejection_reason_id && !rejectionName) warn(row, 'The rejection reason ID has no mapped name.')
     mapped('application', 'application', row, {
       candidate: targetId('candidate', v.candidate_id), vacancy: targetId('job', job), stage, sourceStage: stageName,
       status: 'imported', sourceStatus: v.status, outcome: outcome ?? 'unknown',
       submittedAt: timestamp(row, 'applied_at'), disqualifiedAt: timestamp(row, 'rejected_at'),
-      disqualificationReason: reasons.get(v.rejection_reason_id)?.values.name ?? v.rejection_reason_id ?? '',
-      source: sources.get(v.source_id)?.values.name || 'Greenhouse', sourceAttributionId: v.source_id ?? '',
+      disqualificationReason: rejectionName || v.rejection_reason_id || '',
+      source: sourceName || 'Greenhouse', sourceAttributionId: v.source_id ?? '',
       coverNote: '', answers: '', rubricVersion: null, reviewers: [], feedbackReleased: false,
     })
   }
 
-  for (const [table, label] of [['candidate_email_addresses', 'Email addresses'], ['candidate_phone_numbers', 'Phone numbers']] as const) {
-    if (!tables.has(table)) report.omitted.push({ file: table + '.csv', reason: label + ' were not in this export.' })
+  for (const table of Object.keys(OPTIONAL) as (keyof typeof OPTIONAL)[]) {
+    if (!tables.has(table)) report.omitted.push({ file: table + '.csv', reason: 'This optional table was absent from the export.' })
   }
   return {
     source, report,

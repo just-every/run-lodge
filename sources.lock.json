@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "caca5f07bfeaae475ddd0c1261004676836dd4147903ce10f8cec798ad737268",
+      "sha256": "b25e3ed472e0b90c050612c51620d236d133fcd2232517ecb46d6c15a9a3f014",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "38afa05ef71103d0ec3ba6a8079f183af67adc2eac380157b036ad8dcda6dfc1",
+      "sha256": "f1fb9b9f1ab53c383c4e6334d1e8181a368a4b52df42667930f7a50c82e374e6",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f2957640a69f5e30d0d6f1fa5006ac5c5243fc09badda36f6872902019c83b3d",
+      "sha256": "42b89883e5a84e43f7ced5a398a95230b5865ac120eada3436897f6d509a21e9",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -239,7 +239,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "09f4684834f8131bcecc653225c72c1a689b7ee3e0a673d00817fd991bdf6512",
+      "sha256": "b51df2034cba3d2792b61899f4c71c9f499c4dbb15919bd0f76bb84b92541a93",
       "executable": false
     },
     "docs/offers.md": {
@@ -271,7 +271,7 @@
       "executable": false
     },
     "fixtures/greenhouse-bic-s3/applications.csv": {
-      "sha256": "f18ec38d48c46e3e4b0f77ea8b22fbb66857a592d2d8f6944d8ac43c2725d771",
+      "sha256": "01ddbcf10f14359bef86e31f511a1ab0f47a9191af226bf570b6a3b2c1d4d5f0",
       "executable": false
     },
     "fixtures/greenhouse-bic-s3/candidate_email_addresses.csv": {
@@ -283,7 +283,7 @@
       "executable": false
     },
     "fixtures/greenhouse-bic-s3/candidates.csv": {
-      "sha256": "dcb61b0056a9dc3d421da5f2e106376b6671e8757ea7b1b05d292c399d1ef039",
+      "sha256": "03d9d35e95ce7fcb146e30a16de99080a959d69d9ccbfc7eb9c321e1efc8670c",
       "executable": false
     },
     "fixtures/greenhouse-bic-s3/jobs_stages.csv": {
@@ -291,7 +291,7 @@
       "executable": false
     },
     "fixtures/greenhouse-bic-s3/jobs.csv": {
-      "sha256": "319c6fe069d99dfb4bf19e42d1bb959d6a0173960bf2d96b93dfe19a631c5833",
+      "sha256": "ec031d8fa1b082a335088f743cf1b80f659d4e7bc076f617d46f51f66fc02d49",
       "executable": false
     },
     "fixtures/greenhouse-bic-s3/organizations.csv": {
@@ -299,7 +299,7 @@
       "executable": false
     },
     "fixtures/greenhouse-bic-s3/README.md": {
-      "sha256": "7f2f49cae1cf8614bf6bbfd7300c6a285fd9a00f25216d471e33fb4c852c46a5",
+      "sha256": "675d67e6f457c5874159e8d771d552366aa15f57ba5a3ba13bc5e794572f875d",
       "executable": false
     },
     "fixtures/greenhouse-bic-s3/rejection_reasons.csv": {
@@ -371,7 +371,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "e87be1710286435e63d22cd8849df31551eba3fd8af3b06a80a7ff35f6b77196",
+      "sha256": "2767427eaeeb4a7a4ceaab87440c162b7df8d85237de79112d2f72651e7c2829",
       "executable": false
     },
     "LICENSE": {
@@ -1703,11 +1703,11 @@
       "executable": false
     },
     "src/lodge/move-in/greenhouse.ts": {
-      "sha256": "7bbcb5f948476b5341d474806155acb9e779ad727ea0fd78853b853c64da449a",
+      "sha256": "42387c67ec3345aa0bd2f184040354a389c09155162c57e9155ba37c3274913d",
       "executable": false
     },
     "src/lodge/move-in/imports.ts": {
-      "sha256": "a000ab2a3bb9ac419a54cad73e84f69fd3f94efac67418111a2d8df552ee99a9",
+      "sha256": "347de6235eed1a9a553a10818c14455b9850d542119f928a5a618888da603e35",
       "executable": false
     },
     "src/lodge/move-in/legacy-links.ts": {
@@ -1719,7 +1719,7 @@
       "executable": false
     },
     "src/lodge/move-in/types.ts": {
-      "sha256": "8c9ce92e5597db71f145fdb3cf78b6820bf68812e2568191d930bf5a2b2ec01f",
+      "sha256": "cf90f7ef17a328b6f88e46616dcc98ce26f29312998bb9363a9c3ff02b6663fa",
       "executable": false
     },
     "src/lodge/move-in/workable.ts": {
@@ -4611,7 +4611,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "f8e5d5ec9cc6f278a2525ac32452ef035f968e2af49485706c50544a2cf2242a",
+      "sha256": "0e949c0686ad62f422ee8d9db5950e19e695d82ce9337c0d9201888bf8658da4",
       "executable": false
     },
     "src/ui/names.ts": {
@@ -4943,7 +4943,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "a43a3942b5aaa03d87bf1ccdd994aeef1bee61f07b2f389447fcd285cbc842f0",
+      "sha256": "8c6cf6b4fc2d8d487c77e1467620ecde2c2da1667575a3467f5849a85268ed4d",
       "executable": false
     },
     "tests/bulk-invitations-browser.mjs": {
@@ -4999,7 +4999,7 @@
       "executable": false
     },
     "tests/clause-browser.mjs": {
-      "sha256": "a3cb21dae857167a4f408e28ac3ff61add3860480e5b358836d671b7103c5c3e",
+      "sha256": "170f03edcd349b26d900e05d1b1066d0f324ac5faec09c4551ff9215d36c66ce",
       "executable": false
     },
     "tests/cohort-report-browser.mjs": {
@@ -5134,6 +5134,10 @@
       "sha256": "0c1659f45bf2d78dfec43f1521c8fe7d1431a8ac5b3b25cb74ffba8bd1e2d3bb",
       "executable": false
     },
+    "tests/greenhouse-move-in-browser.mjs": {
+      "sha256": "07570f77978ff75bc494552f0ceed418127d1cc95858fab0a027f6f67bfd544b",
+      "executable": false
+    },
     "tests/handoff-exception-browser.mjs": {
       "sha256": "4de888486ebaad35d5be3ae58c6f26f09064267d752ad2b22058d50c6ae37d00",
       "executable": false
@@ -5243,7 +5247,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "f4d708ea1605a560eccf28db412b00403ab70921d0156b8232438e4365c9068f",
+      "sha256": "1e595c74dce2ecb7db37e4508d62ab8094bd30192effddeda6025a8ad0d2faf5",
       "executable": false
     },
     "tests/notify-driver.mjs": {
