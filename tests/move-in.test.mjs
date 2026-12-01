@@ -134,6 +134,7 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     const json = (name, rows) => ({ name: name + '.json', bytes: Buffer.from(JSON.stringify(rows, null, 2) + '\r\n') })
     const at = '2026-10-05T13:00:00.000Z'
     const resume = { name: 'resumes/500/lee.pdf', bytes: Buffer.concat([Buffer.from('%PDF-1.7\r\n'), Buffer.from([0, 255, 128, 10])]) }
+    const candidateResume = { name: 'resumes/502/pat.txt', bytes: Buffer.from('Candidate profile resume\r\n') }
     const entries = [
       json('jobs', [{ id: 10, name: 'Estimator', status: 'open' }, { id: 11, name: 'Private search', status: 'closed', confidential: true }]),
       json('candidates', [
@@ -149,13 +150,16 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
       json('attachments', [
         { id: 500, type: 'resume', application_id: 31, candidate_id: 20, filename: 'lee.pdf', url: 'https://example.test/lee.pdf?X-Amz-Signature=removed', created_at: at },
         { id: 501, type: 'resume', application_id: 30, candidate_id: 20, filename: 'missing.pdf', url: 'https://example.test/missing.pdf' },
+        { id: 502, type: 'resume', application_id: null, candidate_id: 21, filename: 'pat.txt' },
+        { id: 503, type: 'resume', application_id: 30, candidate_id: 21, filename: 'wrong-person.pdf' },
       ]),
       json('scorecards', [
         { id: 60, application_id: 31, interviewer_id: 40, submitter_id: 41, status: 'complete', candidate_rating: 'strong_yes', private_notes: 'Independent feedback', submitted_at: at },
         { id: 61, application_id: 33, status: 'draft' },
+        { id: 62, application_id: 31, candidate_id: 21, status: 'complete' },
       ]),
       json('offers', [{ id: 70, application_id: 31 }]),
-      resume, { name: 'resumes/999/stray.pdf', bytes: Buffer.from('unmatched file') },
+      resume, candidateResume, { name: 'resumes/999/stray.pdf', bytes: Buffer.from('unmatched file') },
     ]
     const pkg = { source: 'greenhouse', filename: 'greenhouse-snapshot.zip', base64: zip(entries).toString('base64') }
     const jobs = async () => (await h.db.prepare('SELECT id FROM ik_jobs ORDER BY id').all()).results
@@ -169,13 +173,15 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     assert.deepEqual(await recordSnapshot(h), before, 'preview writes no rows or audit events')
     assert.deepEqual(await jobs(), journalBefore, 'preview creates no journal batch')
     const { plan, report } = preview.value
-    assert.deepEqual(report.areas, { job: 2, candidate: 2, application: 4, resume: 2, scorecard: 2 })
+    assert.deepEqual(report.areas, { job: 2, candidate: 2, application: 4, resume: 4, scorecard: 3 })
     assert.deepEqual(report.missingAttachments, [{ candidate: '20', name: 'Lee Moreno', file: 'resumes/501/missing.pdf' }])
     assert.deepEqual(report.orphanedAttachments, ['resumes/999/stray.pdf'])
     assert.deepEqual(report.omitted.map(o => o.file), ['offers.json'])
     assert.ok(report.notes.some(note => note.includes('1 candidate records have no readable activity or creation date')))
-    assert.equal(plan.counts.effects, 9)
-    assert.equal(plan.counts.rejected, 3)
+    assert.equal(plan.counts.effects, 10)
+    assert.equal(plan.counts.rejected, 5)
+    assert.match(plan.rejected.find(r => r.sourceId === '503').reason, /imported candidate/)
+    assert.match(plan.rejected.find(r => r.sourceId === '62').reason, /candidate does not match/)
 
     const packageChanged = zip(entries.map(e => e.name === 'offers.json' ? json('offers', []) : e)).toString('base64')
     assert.equal((await importAt('commit', { ...pkg, base64: packageChanged, fingerprint: plan.fingerprint })).status, 409)
@@ -195,9 +201,11 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     assert.deepEqual(history.map(a => [a.vacancy, a.status, a.sourceStatus, a.sourceStage]).sort((a, b) => a[2].localeCompare(b[2])), [
       [estimator.id, 'imported', 'in_process', 'Phone Screen'], [estimator.id, 'imported', 'rejected', 'Onsite'],
     ])
-    const rejected = history.find(a => a.sourceStatus === 'rejected'), [card] = s.importedHistory.ratings, [doc] = s.documents
+    const rejected = history.find(a => a.sourceStatus === 'rejected'), [card] = s.importedHistory.ratings
+    const doc = s.documents.find(d => d.name === 'lee.pdf'), profileDoc = s.documents.find(d => d.name === 'pat.txt')
     assert.deepEqual([card.application, card.candidate, card.verdict, card.privateNotes, card.sourceMember], [rejected.id, lee.id, 'strong_yes', 'Independent feedback', '40'])
     assert.deepEqual([doc.application, doc.candidate, doc.kind, doc.addedAt], [rejected.id, lee.id, 'resume', at])
+    assert.deepEqual([profileDoc.application, profileDoc.candidate, profileDoc.kind], [null, s.candidates.find(c => c.name === 'Pat Vale').id, 'resume'])
     assert.equal(s.scorecards.length, 0, 'historical feedback does not enter live scoring')
     assert.equal(s.members.length, 3, 'source users do not become members')
     assert.deepEqual([lee.consent.basis, lee.consent.talentPool], ['imported', false])
@@ -211,6 +219,10 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     const download = await h.mf.dispatchFetch(h.origin + '/api/lodge/download/document/' + doc.id, { headers: { cookie: owner } })
     assert.equal(download.status, 200)
     assert.deepEqual(Buffer.from(await download.arrayBuffer()), resume.bytes)
+    const profileDownload = await send('/api/lodge/download/document/' + profileDoc.id, undefined, owner)
+    assert.equal(profileDownload.status, 200)
+    assert.equal(profileDownload.text, candidateResume.bytes.toString())
+    assert.equal((await send('/api/lodge/download/document/' + profileDoc.id, undefined, admin)).status, 404)
     assert.equal((await send('/api/lodge/download/document/' + doc.id, undefined, manager)).status, 404)
     const restricted = await state(admin)
     assert.ok(restricted.applications.some(a => a.id === rejected.id))

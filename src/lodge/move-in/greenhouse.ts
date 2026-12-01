@@ -161,7 +161,10 @@ export async function buildGreenhouse(filename: string, zipBytes: Uint8Array, re
     const name = str(row?.filename)
     if (!row || !sourceId(record.sourceId) || !safePart(name)) { reject(record, 'Resume needs a valid Greenhouse ID and filename'); continue }
     const app = sourceId(row.application_id), application = applications.get(app), candidate = sourceId(row.candidate_id)
-    if (!application || candidate !== sourceId(application.candidate_id)) { reject(record, 'Resume does not match an imported application and its candidate'); continue }
+    if (!candidates.has(candidate) || (row.application_id != null && (!application || candidate !== sourceId(application.candidate_id)))) {
+      reject(record, 'Resume does not match an imported candidate and, when supplied, their application')
+      continue
+    }
     const path = `resumes/${record.sourceId}/${name}`, file = files.get(path)
     if (!file) {
       report.missingAttachments.push({ candidate, name: candidateName(candidates.get(candidate)!), file: path })
@@ -173,7 +176,7 @@ export async function buildGreenhouse(filename: string, zipBytes: Uint8Array, re
     const artifact = original(file), type = mediaType(name)
     if (!source.artifacts.some(a => a.name === path)) source.artifacts.push(artifact)
     map(record, 'document', {
-      candidate: nativeId('candidate', candidate), application: nativeId('application', app),
+      candidate: nativeId('candidate', candidate), application: application ? nativeId('application', app) : null,
       name, mediaType: type, sha256: artifact.sha256, size: artifact.size, kind: 'resume', restricted: false,
       source: 'Greenhouse import', addedAt: str(row.created_at),
     }, { base64: artifact.original.base64, mediaType: type, sha256: artifact.sha256 })
@@ -183,6 +186,10 @@ export async function buildGreenhouse(filename: string, zipBytes: Uint8Array, re
     if (!row || !sourceId(record.sourceId)) { reject(record, 'Scorecard is missing a valid Greenhouse ID'); continue }
     const app = sourceId(row.application_id), application = applications.get(app)
     if (!application) { reject(record, 'Scorecard refers to an application missing from the import'); continue }
+    if (row.candidate_id != null && sourceId(row.candidate_id) !== sourceId(application.candidate_id)) {
+      reject(record, 'Scorecard candidate does not match its application')
+      continue
+    }
     map(record, 'imported-rating', {
       application: nativeId('application', app), candidate: nativeId('candidate', sourceId(application.candidate_id)),
       stage: stageName(application), verdict: str(row.candidate_rating), scoreCard: str(row.notes),
