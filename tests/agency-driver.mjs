@@ -46,6 +46,7 @@ export async function checkAgencyScreening(t) {
     confirmed: true, consentNote: 'Candidate agreed to share these answers for this job',
     questionFormVersion: form.questionFormVersion, answers: raw,
   }, cookie)
+  assert.equal((await submit({}, 'Unversioned CDL', { [cdl.id]: '1' })).status, 409)
   assert.equal((await submit(first, 'Missing CDL', {})).status, 400)
   assert.equal((await submit(first, 'Invalid CDL', { [cdl.id]: 'one' })).status, 400)
   const hit = await submit(first, 'Agency CDL Hit', { [cdl.id]: '0.5', [story.id]: 'Not part of this form' })
@@ -64,9 +65,11 @@ export async function checkAgencyScreening(t) {
   assert.deepEqual(pending.ruleMatches.filter(x => x.vacancy === job.id), [])
 
   // The hit answered before automatic rejection was approved, even though a recruiter accepts it later.
-  await cmd('approve-auto-reject', { id: rule.id })
+  const approved = await cmd('approve-auto-reject', { id: rule.id })
   const review = { id: hit.value.id, outcome: 'Accepted-credited', reason: 'Reviewed consent and screening answers' }
-  const acceptedHit = await cmd('agency-review', review)
+  const decisions = await Promise.all([1, 2].map(() => send('/api/lodge/command/agency-review', review, owner)))
+  assert.deepEqual(decisions.map(x => x.status).sort(), [200, 409])
+  const acceptedHit = decisions.find(x => x.status === 200).value
   const acceptedMiss = await cmd('agency-review', { ...review, id: miss.value.id })
   await cmd('agency-review', review, owner, 409)
 
@@ -85,12 +88,35 @@ export async function checkAgencyScreening(t) {
   assert.deepEqual(portal.agencyPortal.submissions.find(s => s.id === hit.value.id).answers, apps[0].answers)
   const exported = await send('/api/lodge/agency/export', undefined, cookie)
   assert.equal(exported.status, 200)
+  assert.deepEqual(exported.value.submissions.find(s => s.id === hit.value.id).answers, apps[0].answers)
   for (const internal of [matches[0].id, rule.name, matches[0].reason, acceptedHit.application]) {
     assert.ok(!JSON.stringify(portal).includes(internal))
     assert.ok(!exported.text.includes(internal))
   }
   assert.equal((await send('/api/lodge/command/preview-rule', { id: rule.id }, cookie)).status, 404)
   assert.equal((await send('/api/lodge/command/decide-rule-matches', { id: matches[0].id, decision: 'confirm' }, cookie)).status, 404)
+
+  const training = await cmd('question', { text: 'When did you complete CDL training?', type: 'date' })
+  await cmd('job-questions', { id: job.id, questions: [{ question: cdl.id, required: true }, { question: training.id }] }, manager)
+  const dateRule = await cmd('screening-rule', {
+    vacancy: job.id, name: 'Earlier training', question: training.id, when: { onOrBefore: '2020-01-01' },
+    then: { kind: 'propose-reject', reason: 'Requires recent CDL training', closeReason: 'certification' },
+  })
+  await cmd('question', { id: training.id, text: 'How many CDL training courses did you complete?', type: 'number' })
+  const currentForm = await form()
+  const changedType = await submit(currentForm, 'Agency CDL Changed Type', { [cdl.id]: '1', [training.id]: '1' })
+  assert.equal(changedType.status, 200)
+  const acceptedChangedType = await cmd('agency-review', { ...review, id: changedType.value.id })
+  const later = await submit(currentForm, 'Agency CDL Auto Reject', { [cdl.id]: '0.5', [training.id]: '1' })
+  assert.equal(later.status, 200)
+  const acceptedLater = await cmd('agency-review', { ...review, id: later.value.id })
+  const screened = await state(manager)
+  assert.equal(screened.applications.find(x => x.id === acceptedChangedType.application).status, 'active')
+  assert.equal(screened.applications.find(x => x.id === acceptedLater.application).status, 'rejected')
+  assert.deepEqual(screened.ruleMatches.filter(m => m.application === acceptedLater.application).map(m => [m.rule, m.status, m.approvedBy, m.intakePath]), [
+    [rule.id, 'auto-rejected', approved.auto.approvedBy, 'Agency submission'],
+  ])
+  assert.ok(!screened.ruleMatches.some(m => m.rule === dateRule.id))
 }
 
 export async function checkAgency(t) {

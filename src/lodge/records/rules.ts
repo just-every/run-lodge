@@ -42,11 +42,11 @@ function condition(q: Data, m: Data) {
 
 /** Whether a stored answer satisfies a rule condition: choices by exact value, numbers by [min, below), dates inclusive. */
 export function matches(when: Data, answer: Data | undefined) {
-  if (!answer?.objective) return false
+  if (answer?.objective !== true) return false
   const v = answer.value
   if (when.equals) return (Array.isArray(v) ? v : [v]).some((x: unknown) => when.equals.includes(x))
-  if (typeof v === 'number') return (when.min === undefined || v >= when.min) && (when.below === undefined || v < when.below)
-  if (typeof v === 'string' && (when.onOrAfter || when.onOrBefore)) return (!when.onOrAfter || v >= when.onOrAfter) && (!when.onOrBefore || v <= when.onOrBefore)
+  if (typeof v === 'number' && (when.min !== undefined || when.below !== undefined)) return (when.min === undefined || v >= when.min) && (when.below === undefined || v < when.below)
+  if (answer.type === 'date' && typeof v === 'string' && (when.onOrAfter || when.onOrBefore)) return (!when.onOrAfter || v >= when.onOrAfter) && (!when.onOrBefore || v <= when.onOrBefore)
   return false
 }
 

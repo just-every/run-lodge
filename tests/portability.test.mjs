@@ -42,17 +42,27 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   const mail = mailRows.results.map(r => JSON.parse(r.message)).find(m => m.to.includes(agency.email))
   const token = new URL(mail.text.match(/http:\/\/\S+\/auth\/confirm\?token=\S+/)[0]).searchParams.get('token')
   const agencyCookie = (await src.send('/auth/confirm', { token })).cookie
+  const screeningQuestion = await src.command('question', { text: 'Years operating a forklift', type: 'number' })
+  await src.command('job-questions', { id: vacancy.id, questions: [{ question: screeningQuestion.id }] })
+  await src.command('screening-rule', { vacancy: vacancy.id, question: screeningQuestion.id, name: 'Forklift experience', when: { below: 1 }, then: { kind: 'propose-reject', reason: 'Requires one year of forklift experience', closeReason: 'certification' } })
+  const { questionFormVersion } = (await src.state(agencyCookie)).agencyPortal.jobs.find(job => job.id === vacancy.id)
   const submission = { vacancy: vacancy.id, name: 'Agency archive applicant', email: 'agency-applicant@example.test', consentNote: 'Candidate agreed to this submission', confirmed: true, resume: { name: 'agency.txt', mediaType: 'text/plain', base64: Buffer.from('AGENCY-FROZEN-ORIGINAL').toString('base64') } }
-  const pending = await src.command('agency-submit', submission, agencyCookie)
-  const toAccept = await src.command('agency-submit', { ...submission, name: 'Accepted agency applicant', email: 'accepted-agency@example.test' }, agencyCookie)
+  const withAnswers = years => ({ ...submission, questionFormVersion, answers: { [screeningQuestion.id]: years } })
+  const pending = await src.command('agency-submit', withAnswers('2'), agencyCookie)
+  const toAccept = await src.command('agency-submit', { ...withAnswers('0.5'), name: 'Accepted agency applicant', email: 'accepted-agency@example.test' }, agencyCookie)
+  await src.command('question', { id: screeningQuestion.id, text: 'Years operating a forklift at your most recent job', type: 'number' })
   const accepted = await src.command('agency-review', { id: toAccept.id, outcome: 'Accepted-credited', reason: 'Consent and ownership reviewed' })
   const survivor = (await src.command('candidate', { name: 'Merged agency applicant', source: 'Direct', consentBasis: 'manual' })).candidate
   await src.command('review-duplicate', { keep: survivor.id, other: accepted.candidate, decision: 'merge', reason: 'Same person' })
-  const pendingFile = (await src.state(agencyCookie)).agencyPortal.submissions.find(s => s.id === pending.id).files[0]
+  const pendingSubmission = (await src.state(agencyCookie)).agencyPortal.submissions.find(s => s.id === pending.id)
+  const pendingFile = pendingSubmission.files[0]
   await src.command('agency', { ...agency, active: false })
+  await src.command('job-questions', { id: vacancy.id, questions: [] })
   const employee = await src.member('archive-employee@example.test', ['employee'], 'Archive Employee')
   const referral = await src.command('referral-submit', { vacancy: vacancy.id, name: 'Referral archive applicant', email: 'referral-archive@example.test', consentNote: 'Candidate agreed to sharing the resume', confirmed: true, resume: { name: 'referral.txt', mediaType: 'text/plain', base64: Buffer.from('REFERRAL-FROZEN-ORIGINAL').toString('base64') } }, employee)
   const referralFile = (await src.state(employee)).referrals.submissions.find(r => r.id === referral.id).files[0]
+  const agencyRuleMatch = (await src.state()).ruleMatches.find(match => match.application === accepted.application)
+  assert.equal(agencyRuleMatch.intakePath, 'Agency submission')
 
   const listingJob = await src.command('job-post', { vacancy: vacancy.id, title: 'Synthetic archive listing', description: 'Synthetic approved operations.', locations: [listingOffice.id], destinations: ['careers'] })
   const listingPost = listingJob.posts.at(-1)
@@ -138,6 +148,9 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
    ['missing referral original', (_d,_b,items) => removeAgency(items, 'blob', referralFile.id)],
    ['missing referral member', (_d,_b,items) => removeAgency(items, 'member', 'archive-employee@example.test')],
    ['missing agency reference', (_d,_b,items) => changeAgency(items, 'agency-submission', pending.id, { agency: 'missing-agency' })],
+   ['missing agency answer version', (_d,_b,items) => changeAgency(items, 'agency-submission', pending.id, { answers: [{ ...pendingSubmission.answers[0], version: 99 }] })],
+   ['invalid agency answer value', (_d,_b,items) => changeAgency(items, 'agency-submission', pending.id, { answers: [{ ...pendingSubmission.answers[0], value: '2' }] })],
+   ['accepted agency answers differ from application', (_d,_b,items) => changeAgency(items, 'application', accepted.application, { answers: [] })],
    ['missing agency vacancy', (_d,_b,items) => changeAgency(items, 'agency-job', agency.id + ':' + vacancy.id, { vacancy: 'missing-vacancy' })],
    ['missing agency member', (_d,_b,items) => removeAgency(items, 'member', agency.email)],
    ['mixed agency capabilities', (_d,_b,items) => changeAgency(items, 'member', agency.email, { roles: ['agency', 'admin'] })],
@@ -231,6 +244,12 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal(createHash('sha256').update(download.text).digest('hex'), doc.sha256)
   assert.equal((await dst.send('/api/lodge/agency/file/' + pendingFile.id, undefined, owner)).text, 'AGENCY-FROZEN-ORIGINAL')
   assert.equal((await dst.send('/api/lodge/download/document/' + accepted.files[0].id, undefined, owner)).text, 'AGENCY-FROZEN-ORIGINAL')
+  const restoredScreening = await dst.state(owner)
+  const restoredSubmissions = restoredScreening.agencies.find(a => a.id === agency.id).submissions
+  assert.deepEqual(restoredSubmissions.find(s => s.id === pending.id).answers, pendingSubmission.answers)
+  assert.deepEqual(restoredSubmissions.find(s => s.id === accepted.id).answers, accepted.answers)
+  assert.deepEqual(restoredScreening.applications.find(a => a.id === accepted.application).answers, accepted.answers)
+  assert.deepEqual(restoredScreening.ruleMatches.find(m => m.application === accepted.application), agencyRuleMatch)
   const restoredAssessment = (await dst.state(owner)).takeHomes
   assert.equal(restoredAssessment.assignments.find(r => r.id === assessment.app.id).versions[0].instructions, 'Synthetic archive instructions')
   assert.equal(restoredAssessment.assignments.find(r => r.id === assessment.app.id).candidate, assessmentSurvivor.id)

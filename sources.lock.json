@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "e682481cf8e982afde6df69d140d7e052a432a686e22b43db9994cc5199f7b4f",
+      "sha256": "afe10c6183b542e1df74511b3aac2b6278715f67d8ce2517ba393d92eb18401f",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "cabdeb0d6abeeb02947d812476f5725a707208c8685b9528e628162840a7d78d",
+      "sha256": "a45061241c8ea0c3f0f7dd3c222bc44df854917106e2a26be1ba082e1892036f",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "02dbf721e49db80660eccd33ee8e652ada28619bb1aae2f42beb22dd22c812d0",
+      "sha256": "cec9473b378d02e4d2756c687edd3a3c874f245af1d4111b2a8bd76d21492788",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -951,7 +951,7 @@
       "executable": false
     },
     "scripts/installer/agency-policy.mjs": {
-      "sha256": "4736ef82866a82342282b64e8f9ca090565a4c8a7d6dc0e0f79fe841a927226f",
+      "sha256": "c5ccd89de8eb9f4b9d5bc49e053185e179e45f74c03430bd245650dda5c5cb9a",
       "executable": false
     },
     "scripts/installer/assessment-policy.mjs": {
@@ -1171,7 +1171,7 @@
       "executable": false
     },
     "src/lodge/agency/records.ts": {
-      "sha256": "39260faa988b2e782676f5cc00d7eac39eb42a9c15ebb649fb370f06e83d1804",
+      "sha256": "d88512da0797dbb93a9ef0cb372a17a3f45858c242982a6e7bfcfa33871b2572",
       "executable": false
     },
     "src/lodge/agency/views.ts": {
@@ -1871,7 +1871,7 @@
       "executable": false
     },
     "src/lodge/records/rules.ts": {
-      "sha256": "8dbf910f709b4d21c2f5d5c160f0ef970e878a8533f97bd1086855ea0174816b",
+      "sha256": "9eee315c4a3989301747f36d6bb57b485c8a308515f70ef84cf9b09a24297ef4",
       "executable": false
     },
     "src/lodge/records/scorecards.ts": {
@@ -4759,7 +4759,7 @@
       "executable": false
     },
     "tests/agency-driver.mjs": {
-      "sha256": "6afea57a852b345c39db0d0054475cfab82c03456f398dcebce05fbb921cb74a",
+      "sha256": "a88e3c43d6fa74c149fcbf11302a55523faedc968c2e29d6d02eb17191e46d2e",
       "executable": false
     },
     "tests/agent-attribution-browser.mjs": {
@@ -5223,7 +5223,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "a13a68b803fc890c821d8b41b8e277378980edb0f150a31cf06aac5a9349b2ac",
+      "sha256": "5be1346fea5038450b91c466afc973d5edbc1f924b02d47edbd92da4057c6f0c",
       "executable": false
     },
     "tests/posts-page.mjs": {

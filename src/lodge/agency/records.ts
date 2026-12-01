@@ -58,9 +58,10 @@ export async function agencySubmit(s: State, a: Actor, b: Data) {
   const fields = candidateFields(b)
   requireThat(fields.email, 'Candidate email is required')
   const { questions, questionFormVersion } = agencyScreeningForm(s, v)
-  requireThat(b.questionFormVersion === undefined || b.questionFormVersion === questionFormVersion, 'The screening questions changed. Refresh the portal and review the current questions before submitting.', 409)
   const given = b.answers ?? {}
   requireThat(typeof given === 'object' && !Array.isArray(given), 'Send screening answers as an object')
+  const unversionedEmptyForm = b.questionFormVersion === undefined && !questions.length && !Object.keys(given).length
+  requireThat(unversionedEmptyForm || b.questionFormVersion === questionFormVersion, 'The screening questions changed. Refresh the portal and review the current questions before submitting.', 409)
   const answers = answerForm(questions, given)
   const files = b.resume ? [await storeOriginal(s, b.resume)] : []
   const record = s.put('agency-submission', uid(), { agency: agency.id, vacancy: v.id, ...fields, summary: optionalText(b.summary, 'Agency summary', 4000), consentNote: text(b.consentNote, 'Candidate consent note', 1000), submittedAt: now(), files, answers, outcome: 'Under review', progress: 'Submitted', feedback: '', interviews: [], fees: [], feeTerms: grant.feeTerms })
