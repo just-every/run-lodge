@@ -21,7 +21,9 @@ same owner:
 ```sh
 npx -y @runeditrun/rer install just-every/run-lodge --dir lodge-restored
 cd lodge-restored
-rer import --input ../lodge/exports/lodge.rer --yes
+mkdir -p .rer/recovery
+install -m 600 ../lodge/exports/lodge.rer .rer/recovery/lodge.rer
+rer import --input .rer/recovery/lodge.rer --yes
 rer setup --owner-email you@example.com
 rer dev
 ```
