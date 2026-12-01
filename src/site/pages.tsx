@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { contractPageHtml } from '../base/contract-page'
-import { siteNotFoundHtml, type SiteBuild, type SiteContext } from '../base/run-site'
+import { runPageHtml, siteNotFoundHtml, type SiteBuild, type SiteContext } from '../base/run-site'
 import { identity } from '../identity'
 import { DocsArticle } from './docs/DocsArticle'
 import { DocsIndex } from './docs/DocsIndex'
@@ -51,7 +51,7 @@ export function sitePages({ styles, contract }: SiteContext): SiteBuild {
   return {
     pages: [
       { path: '/', html: document(copy.meta.title, copy.meta.description, <Landing />) },
-      { path: '/run', html: document('Run Lodge', 'Install Lodge, save your setup answers and open the hiring workspace.', <DocsArticle slug="getting-started" />, COPY) },
+      { path: '/run', html: runPageHtml(identity, run, contract) },
       ...(contract ? [{ path: '/contract', html: contractPageHtml(identity, run, contract) }] : []),
       { path: '/docs', html: document('Docs · Lodge', 'How to run Lodge, hire with it and keep your records.', <DocsIndex />) },
       ...docsPages.map(page => ({ path: `/docs/${page.slug}`, html: document(`${plainText(page.title)} · Lodge docs`, plainText(page.lead), <DocsArticle slug={page.slug} />, COPY) })),

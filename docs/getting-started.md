@@ -8,23 +8,22 @@ needs no account with anyone.
 
 ## 1. Get Lodge and start it
 
-Install rer, then clone and set up Lodge:
+Copy this line into a terminal and press Enter:
 
 ```sh
-curl -fsSL https://runeditrun.com/install.sh | sh
-rer install just-every/run-lodge
-cd run-lodge
-rer setup --owner-email you@example.com
-rer dev
+curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-lodge
 ```
 
-Git is required. Lodge runs on macOS, Linux or Windows with WSL2. The installer
-brings Node and pnpm. If it prints a line to put rer on your PATH, run that
-after installing rer.
+Git is required; rer brings Node and pnpm. Already have Node 22 or later?
+`npx -y @runeditrun/rer dev just-every/run-lodge` does the same. Lodge runs on
+macOS, Linux or Windows with WSL2.
 
-Setup asks for the applicant privacy notice, accommodation contact and applicant
-data retention period. When Lodge is ready, `rer dev` prints a link that opens it
-signed in as you.
+The line installs `rer`, the Run Edit Run command, for you alone, then clones
+Lodge into `run-lodge`, installs everything, makes you the owner and prints a
+link that opens Lodge signed in as you. The first start can take a few minutes.
+If the installer prints a line that puts `rer` on your PATH, run that line too.
+To start Lodge again later, run the same line from the same folder, or
+`cd run-lodge && rer dev`.
 
 > Treat the link `rer dev` prints as a password: anyone who opens it is signed
 > in as you.
@@ -43,18 +42,19 @@ Lodge then opens on **Welcome to Lodge**. Save your business:
   Interview times, history and applicant receipts read in this zone wherever
   Lodge is opened, so a Thursday panel is Thursday for everyone.
 - **Applicant data retention period (days)**, the number of days your company
-  keeps applicant records. See
-  [Retention and deletion](retention.md).
+  keeps applicant records. See [Retention and deletion](retention.md).
 - **Jurisdiction note**, where you hire, for your own legal review.
 - **Applicant privacy notice**, the text or public URL applicants review. Each
   change becomes a new version, and every application records the version the
   applicant saw.
 
-Review the answers from setup and press **Save business settings**. The
-**Overview** opens with your **Getting started** steps. You can draft a vacancy
-while any of the three applicant settings are missing. The owner must save
-all three under **People → Business** before publishing. Once your jobs have applications, Lodge opens on the
-job board instead.
+The one-line start fills the privacy notice, accommodation contact and
+retention period with local placeholders; replace them with your company's own.
+`rer setup` asks for all three, and a hosted deploy needs them. Press **Save
+business settings** and the **Overview** opens with your **Getting started**
+steps. You can draft a vacancy while any of the three is missing; publishing
+waits until the owner has saved all three under **People → Business**. Once your
+jobs have applications, Lodge opens on the job board instead.
 
 ## Stop and start again
 
