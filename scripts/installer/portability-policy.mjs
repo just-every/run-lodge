@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { PortabilityError } from '@runeditrun/rer/modules/portability';
 import { validateCandidateLineage } from './candidate-lineage.mjs';
 import { validateAgencyRecords } from './agency-policy.mjs';
+import { validateTranscript, validateTranscriptCitation } from './interview-transcript-policy.mjs';
 
 const refuse = condition => { if (!condition) throw new PortabilityError('lodge_staged_validation', 409); };
 
@@ -63,15 +64,8 @@ export async function validateStaged({ read }) {
   if (row.kind === 'analysis-schedule') reference('analysis-chart', value.chart);
   if (row.kind === 'application') { reference('candidate', value.candidate); reference('vacancy', value.vacancy); }
   if (['interview-day', 'crm-reply', 'crm-enrollment', 'hiring-reminder', 'interview', 'interview-transcript', 'scorecard', 'interview-note', 'stage-event', 'application-email', 'application-submission', 'message', 'offer', 'receipt', 'monitoring'].includes(row.kind)) reference('application', value.application);
-  if (row.kind === 'interview-transcript') {
-   const interview = reference('interview', value.interview);
-   refuse(row.id === interview.id && value.application === interview.application);
-  }
-  if (row.kind === 'interview-note' && value.citation) {
-   const record = reference('interview-transcript', value.interview);
-   const citation = value.citation;
-   refuse(value.application === record.application && Number.isSafeInteger(citation.transcriptVersion) && citation.transcriptVersion > 0 && citation.transcriptVersion <= record.transcript?.version);
-  }
+  if (row.kind === 'interview-transcript') validateTranscript(value, reference, refuse);
+  if (row.kind === 'interview-note' && value.citation !== undefined) validateTranscriptCitation(value, reference, refuse);
   if (row.kind === 'coordination-case') {
    const app = reference('application', value.application), interview = reference('interview', value.interview);
    refuse(interview.application === app.id && value.vacancy === app.vacancy && typeof value.panellist === 'string' && Array.isArray(value.history));

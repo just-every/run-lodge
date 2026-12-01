@@ -24,7 +24,18 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await src.command('decide-approval', { id: approval.id, decision: 'approved', version: approval.version, reason: 'Approved' })
   await src.command('publish', { id: vacancy.id })
   const application = await src.command('apply', { candidate: candidate.id, vacancy: vacancy.id, source: 'Archive test' })
-  await src.command('interview', { application: application.id, planItem: vacancy.plan[0].id, participants: ['owner@example.test'], slots: ['2026-12-15T15:00:00Z'] })
+  const interview = await src.command('interview', { application: application.id, planItem: vacancy.plan[0].id, participants: ['owner@example.test'], slots: ['2026-12-15T15:00:00Z'] })
+  await src.command('schedule', { interview: interview.id, slot: 0 })
+  await src.command('transcript-consent', { interview: interview.id, participant: 'candidate', decision: 'agreed', policyConfirmed: true })
+  await src.command('transcript-consent', { interview: interview.id, participant: 'self', decision: 'agreed' })
+  const review = '/api/lodge/kit/' + interview.id + '?review=transcript'
+  const citation = { application: application.id, interview: interview.id, citation: { version: 1, passage: 0, criterion: vacancy.rubrics.at(-1).criteria[0].id } }
+  await src.command('save-transcript', { interview: interview.id, version: 0, text: '00:04 Candidate: I supervised 12 staff.' })
+  const olderNote = await src.command('note', citation)
+  await src.command('save-transcript', { interview: interview.id, version: 1, text: '00:04 Candidate: I supervised 20 staff.' })
+  const currentNote = await src.command('note', { ...citation, citation: { ...citation.citation, version: 2 } })
+  const originalReview = (await src.send(review, undefined, src.owner)).value
+  assert.equal(originalReview.transcriptReview.consented, true)
   await src.command('note', { application: application.id, text: 'Archive interview evidence' })
   await src.command('scorecard', { application: application.id, ratings: {}, evidence: {} })
   await src.command('message', { application: application.id, purpose: 'other', subject: 'Archive message', body: 'Interview details' })
@@ -117,6 +128,11 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   }
   const removeAgency = (items, kind, id) => items.splice(items.findIndex(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === kind && i.row.id === id), 1)
   const mutations = [
+   ['transcript detached from its interview', (_d,_b,items) => changeAgency(items, 'interview-transcript', interview.id, { interview: 'missing-interview' })],
+   ['malformed transcript', (_d,_b,items) => changeAgency(items, 'interview-transcript', interview.id, { transcript: { ...originalReview.transcriptReview.transcript, passages: null } })],
+   ['invalid panellist decision', (_d,_b,items) => changeAgency(items, 'interview-transcript', interview.id, { panel: { 'owner@example.test': { by: 'other@example.test', at: new Date().toISOString(), decision: 'agreed' } } })],
+   ['citation detached from its transcript', (_d,_b,items) => removeAgency(items, 'interview-transcript', interview.id)],
+   ['changed current passage quotation', (_d,_b,items) => changeAgency(items, 'interview-note', currentNote.id, { citation: { ...currentNote.citation, quote: 'Different evidence' } })],
    ['missing listing post', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { post: 'missing-post' })],
    ['missing listing reviewer', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { reviewedBy: 'missing-reviewer' })],
    ['active restored listing review', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { enabled: true })],
@@ -215,6 +231,10 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal((await target.imports.status(id)).phase, 'complete')
   // The restored owner is the same person and signs in with an ordinary emailed link.
   const owner = await dst.signIn('owner@example.test')
+  const restoredReview = (await dst.send(review, undefined, owner)).value
+  assert.deepEqual(restoredReview.transcriptReview, originalReview.transcriptReview)
+  assert.deepEqual(restoredReview.notes, originalReview.notes)
+  assert.equal(restoredReview.notes.find(n => n.id === olderNote.id).citation.quote, 'Candidate: I supervised 12 staff.')
   const restoredListing = (await dst.state(owner)).vacancies.find(v => v.id === vacancy.id).jobPostingSettings.find(x => x.post === listingPost.id)
   assert.equal(restoredListing.review.enabled, false, 'restored metadata is historical until fresh human review')
   assert.equal(restoredListing.review.metadata.addresses[0].streetAddress, '100 Synthetic Street')

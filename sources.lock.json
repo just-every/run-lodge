@@ -235,7 +235,7 @@
       "executable": false
     },
     "docs/interviews-and-scorecards.md": {
-      "sha256": "b7c0d09044bf6ec65a213901d19be174b71745b23109eb68af11698c0ed3b582",
+      "sha256": "7bb07415565b44cd43fd9aa6c5814860173233b5496010da4903bfbd3d0c9a63",
       "executable": false
     },
     "docs/move-in.md": {
@@ -966,12 +966,16 @@
       "sha256": "0b8f1bdcb1208f7a6293258567ff55370472257ddc1628bf28ee69000653cee6",
       "executable": false
     },
+    "scripts/installer/interview-transcript-policy.mjs": {
+      "sha256": "5551900c74725397c167172fd208d650acbcc32fda307c5a5ef497ef74826083",
+      "executable": false
+    },
     "scripts/installer/local.mjs": {
       "sha256": "d29637fc717e56b7cdf93360376cd22110bff1f0581ea399878132588c6459b8",
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "94b7641efc3893e2ab57793a9435789339832eeb191efb47e429734884c292f8",
+      "sha256": "588bb7ce92d218b4df833b3b0458d36b9c8041889517431878d6d44e4dc3a793",
       "executable": false
     },
     "scripts/installer/referral-policy.mjs": {
@@ -1567,7 +1571,7 @@
       "executable": false
     },
     "src/lodge/http/api.ts": {
-      "sha256": "9ad4496e47495f3f876da4b982b28f4b705c979525a249c8a72593092f6fb700",
+      "sha256": "01325850cf084f1189377d2013de01d19b9b853c46dac21969bceb12d20f9165",
       "executable": false
     },
     "src/lodge/http/application-email-pages.ts": {
@@ -4399,7 +4403,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "b8bc375185c6923150f4258d0e631426ca7e13b555d2bb31396dd7e961463cf6",
+      "sha256": "a7c41cd5a83d8d14a79a446d24a50eaab04e423ea0d8f7cbf5221a0adeb4482c",
       "executable": false
     },
     "src/ui/applications.tsx": {
@@ -4547,7 +4551,7 @@
       "executable": false
     },
     "src/ui/kit.tsx": {
-      "sha256": "61ebef29030d5fc8e18942175b7bb21342a145d2ecb37c7a7428bd7c9017e161",
+      "sha256": "204033ac5a0a0b102759c9852add169f36b9787555eee7c72ae54016ecec4b28",
       "executable": false
     },
     "src/ui/levels.tsx": {
@@ -4879,7 +4883,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "0bce1f7acf37ee84e295792997c282b4d70420ec9e5097664842b9ef0a9dc9a2",
+      "sha256": "ac8262e7d0ce11d2cdf639749f1705685becd531c7278840894916530b1f790d",
       "executable": false
     },
     "tests/browser-runtime.mjs": {
@@ -5227,7 +5231,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "a13a68b803fc890c821d8b41b8e277378980edb0f150a31cf06aac5a9349b2ac",
+      "sha256": "95f36c51c10fbd6c35b12838ba06fbfc9782b741b13b26ac1ebd221f7f9c9a05",
       "executable": false
     },
     "tests/posts-page.mjs": {

@@ -45,8 +45,9 @@ rating, gives a **Recommendation** and presses **Save scorecard**. Ticking
 
 Open the scheduled interview's kit and find **Transcript review**. Each
 interviewer saves their own recording decision. A hiring manager records the
-candidate's decision and confirms employer policy. When everyone agrees, a
-panellist can paste a transcript they already have. Start each line with a
+candidate's decision and confirms employer policy. If the kit is already open,
+select **Refresh transcript review** to see decisions saved by other people.
+When everyone agrees, a panellist can paste a transcript they already have. Start each line with a
 timestamp such as `00:42` or `01:02:15`, then a space and the passage. To fix
 an error, edit the passage and save a correction.
 
