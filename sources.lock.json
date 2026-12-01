@@ -5307,7 +5307,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "64b0da7f0e3bc6717c4975969a742ba513590c5715f0d29d3ac89aedc4f4e29b",
+      "sha256": "d6915d0aac6563afa456a124c482a7b74a4da201ebd2bbad1666831656efb431",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {

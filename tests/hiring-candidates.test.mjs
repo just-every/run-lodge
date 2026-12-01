@@ -371,9 +371,11 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     assert.ok(full.documents.some(d => d.restricted))
   })
 
-  await t.test('CRM-007 browser prospects are reviewed before saving, deduplicated and scoped to the live member and job', async () => {
+  await t.test('CRM-007 browser prospects are reviewed before saving, deduplicated and scoped to the live member and job', async t => {
     const email = 'sourcer@example.test'
     const sourcer = await h.member(email, ['interviewer'], 'Alex Sourcer')
+    const team = (await state()).vacancies.find(v => v.id === vacancy.id).team
+    t.after(() => cmd('hiring-team', { id: vacancy.id, ...team }))
     await cmd('hiring-team', { id: vacancy.id, sourcers: [email, 'ian@example.test'] })
     const scope = '/api/lodge/prospect-capture/'
     const prospect = {
