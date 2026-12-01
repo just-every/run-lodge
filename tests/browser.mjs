@@ -1,3 +1,4 @@
+import { vacancyPreviewPage } from './vacancy-preview-browser.mjs'
 import { agentRefusalPage } from './agent-refusal-browser.mjs'
 import { agentAttributionPage } from './agent-attribution-browser.mjs'
 import { officeJobPostingPage } from './office-job-posting-browser.mjs'
@@ -159,6 +160,7 @@ try {
     await candidateBookingPage(browser, { evidence })
     await candidatePage(browser, { root, origin: server.origin, run, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
     await employerCareersPage(browser, { root, origin: server.origin, run, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
+    await vacancyPreviewPage(browser, { root, origin: server.origin, run, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
     await careersDraftPage(browser, { root, origin: server.origin, run, evidence })
     await referralsPage(browser, { root, origin: server.origin, run, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
     await agencyPage(browser, { root, origin: server.origin, run, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
