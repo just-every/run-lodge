@@ -3,6 +3,13 @@ import { businessHarness } from './harness.mjs'
 import { languageJob, spanishText } from './languages-driver.mjs'
 
 export const form = fields => { const f = new FormData(); for (const [k, v] of Object.entries(fields)) f.set(k, v); return f }
+export const exceptionQueue = '/application-emails/exceptions'
+export const exceptionQueueUrl = vacancy => exceptionQueue + '?vacancy=' + vacancy
+export function exceptionReviewForm(page, attempt) {
+  const fields = [...page.text.matchAll(/name="vacancy" value="([^"]+)".*?name="attempt" value="([^"]+)".*?name="version" value="([^"]+)"/g)].find(match => match[2] === attempt)
+  assert.ok(fields, 'The attempt has a review form')
+  return { vacancy: fields[1], attempt, version: fields[3].replaceAll('&quot;', '"') }
+}
 export async function applicationEmailFixture(options = {}) {
   const edge = { verified: true, checks: 0 }
   const h = await businessHarness({ ...options, bindings: { MAIL_PROVIDER: 'sendgrid', MAIL_API_KEY: 'synthetic-lodge-2', ...options.bindings }, outboundService: options.outboundService ?? (options.liveMail ? undefined : async request => {
@@ -139,6 +146,9 @@ export async function checkApplicationEmailStages(t) {
   const bounceHeaders = { 'x-twilio-email-event-webhook-timestamp': stamp, 'x-twilio-email-event-webhook-signature': sign('sha256', Buffer.from(stamp + JSON.stringify(bounce)), privateKey).toString('base64') }
   assert.equal((await h.send('/api/lodge/application-emails/events', bounce, '', bounceHeaders)).status, 200)
   assert.equal((await h.state()).applicationEmails.find(m => m.id === second.id).status, 'bounced')
+  const exceptions = await h.send(exceptionQueueUrl(h.job.id), undefined, h.owner)
+  assert.equal(exceptions.status, 200)
+  assert.match(exceptions.text, /Status update:.*?<\/h3>\s*<dl[^>]*><dt>Delivery status<\/dt><dd>Bounced/)
   assert.ok(!JSON.stringify(await h.state()).includes('synthetic-lodge-provider-private-copy'))
   await h.command('move', { application: received.application, to: h.job.stages[2].id, reason: 'New round' })
   await h.command('move', { application: received.application, to: stage, reason: 'Reviewed again' })
@@ -162,7 +172,80 @@ export async function checkApplicationEmailStages(t) {
   const missing = (await h.state()).applicationEmails.find(mail => mail.application === manual.id)
   assert.equal(missing.status, 'withheld'); assert.match(missing.reason, /Missing message values: recipient/)
   assert.equal((await h.mails()).length, 2)
+  await checkApplicationEmailExceptions(t)
   await checkDelayedApplicationEmails(t)
+}
+
+async function checkApplicationEmailExceptions(t) {
+  const lostSubject = 'Receipt with a lost response', rejectedSubject = 'Receipt refused by provider'
+  const h = await applicationEmailFixture({ bindings: { TEST_MAIL_UNCERTAIN_SUBJECT: lostSubject, TEST_MAIL_REJECT_SUBJECT: rejectedSubject } }); t.after(() => h.close())
+  const assignee = 'mail-exceptions@example.test', recruiterEmail = 'elsewhere-recruiter@example.test'
+  const reviewer = await h.member(assignee, ['admin'], 'Exception Reviewer')
+  const recruiter = await h.member(recruiterEmail, ['manager'])
+  const otherJob = await h.command('vacancy', { title: 'Field crew', location: 'New York', headcount: 1 })
+  await h.command('hiring-team', { id: otherJob.id, recruiters: [recruiterEmail] })
+  await h.review('en', { subject: lostSubject }); await h.policy(true)
+  const sentBefore = (await h.mails()).length
+  const received = await h.submit(), attempt = 'ack:' + received.application
+  const mail = (await h.state()).applicationEmails.find(item => item.id === attempt)
+  assert.deepEqual([mail.status, mail.attempts], ['uncertain', 1])
+  await h.restart({ bindings: { TEST_MAIL_UNCERTAIN_SUBJECT: '' } })
+  const replay = await h.send(received.path, form(received.values))
+  assert.equal(replay.status, 200); assert.ok(replay.text.includes(received.code))
+  const scheduled = async () => (await h.mf.getWorker()).scheduled({ scheduledTime: Date.now(), cron: '0 * * * *' })
+  await scheduled()
+  const path = exceptionQueueUrl(h.job.id), queue = (cookie = h.owner) => h.send(path, undefined, cookie)
+  const opened = await queue(reviewer)
+  assert.equal(opened.status, 200)
+  assert.equal(opened.text.split('/application-emails/application/' + received.application).length - 1, 1)
+  assert.match(opened.text, /Application acknowledgment.*?<\/h3>\s*<dl[^>]*><dt>Delivery status<\/dt><dd>Uncertain/)
+  assert.doesNotMatch(opened.text, /jordan@example\.test/)
+  assert.match((await h.send(exceptionQueueUrl(otherJob.id), undefined, h.owner)).text, /No open email exceptions/)
+  const refusedRead = await queue(recruiter)
+  assert.equal(refusedRead.status, 403); assert.doesNotMatch(refusedRead.text, /Jordan Rivera|Uncertain/)
+  assert.deepEqual((await h.state(recruiter)).applicationEmailReviews, [])
+
+  const post = (fields, cookie = h.owner, headers) => h.send(exceptionQueue, form(fields), cookie, headers)
+  const assign = { ...exceptionReviewForm(opened, attempt), action: 'assign', reviewer: assignee }
+  assert.equal((await post(assign, recruiter)).status, 403)
+  assert.equal((await post({ ...assign, vacancy: otherJob.id })).status, 404)
+  assert.equal((await post({ ...assign, reviewer: recruiterEmail })).status, 403)
+  assert.equal((await post(assign, h.owner, { origin: 'https://unrelated.example.test' })).status, 403)
+  const assigned = await post(assign)
+  assert.equal(assigned.status, 303); assert.equal(assigned.headers.get('location'), path + '&saved=1')
+  assert.equal((await post(assign)).status, 409)
+  const assignedPage = await queue(reviewer)
+  assert.match(assignedPage.text, /<dt>Assigned reviewer<\/dt><dd>Exception Reviewer<\/dd>/)
+  const note = 'Checked the provider log. Kept the original receipt available. <reviewed>'
+  const resolve = { ...exceptionReviewForm(assignedPage, attempt), action: 'resolve', note }
+  assert.equal((await post(resolve)).status, 403, 'Only the assigned reviewer can resolve')
+  assert.equal((await post({ ...resolve, note: ' ' }, reviewer)).status, 400)
+  assert.equal((await post(resolve, reviewer)).status, 303)
+  assert.equal((await post(resolve, reviewer)).status, 409)
+  await h.restart(); await scheduled()
+  const resolved = await queue(reviewer)
+  assert.match(resolved.text, /No open email exceptions/); assert.match(resolved.text, /Review history/)
+  assert.match(resolved.text, /Uncertain/); assert.match(resolved.text, /&lt;reviewed&gt;/)
+  assert.doesNotMatch(resolved.text, /<reviewed>/)
+  assert.equal((await h.mails()).length, sentBefore)
+  const state = await h.state()
+  assert.deepEqual(state.applicationEmails.filter(item => item.id === attempt), [mail])
+  assert.deepEqual(state.applicationEmailReviews.map(review => [review.id, review.assignedTo, review.resolution.by, review.resolution.note]), [[attempt, assignee, assignee, note]])
+  const actions = state.audit.filter(event => event.emailId === attempt && event.action.startsWith('application-email-review-'))
+  assert.deepEqual(actions.map(event => [event.action, event.email]).sort(), [['application-email-review-assigned', 'owner@example.test'], ['application-email-review-resolved', assignee]])
+  assert.ok(actions.every(event => event.at))
+  const person = state.candidates.find(c => c.id === mail.candidate)
+  const exported = await h.send('/api/lodge/download/candidate/' + person.id, undefined, h.owner)
+  assert.equal(exported.status, 200); assert.equal(exported.value['application-email-review'][0].resolution.note, note)
+
+  await h.review('en', { subject: rejectedSubject })
+  const rejected = await h.submit(h.en, { name: 'Refused Applicant', email: 'refused@example.test' })
+  assert.equal((await h.state()).applicationEmails.find(item => item.application === rejected.application).status, 'failed')
+  assert.match((await queue()).text, /<dt>Delivery status<\/dt><dd>Failed<\/dd>/)
+  await h.command('move', { application: received.application, to: 'withdrawn', closeReason: 'other-offer', reason: 'Requested' })
+  assert.equal((await h.send('/api/lodge/delete-candidate', { candidate: person.id, confirm: person.name, reason: 'Requested' }, h.owner)).status, 200)
+  assert.doesNotMatch((await queue()).text, /Jordan Rivera|Checked the provider log/)
+  assert.deepEqual((await h.state()).applicationEmailReviews, [])
 }
 
 async function checkDelayedApplicationEmails(t) {

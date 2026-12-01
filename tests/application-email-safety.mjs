@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { applicationEmailFixture, form } from './application-email-flow.mjs'
+import { applicationEmailFixture, exceptionQueue, exceptionQueueUrl, exceptionReviewForm, form } from './application-email-flow.mjs'
 import { harness } from './harness.mjs'
 import { createPortability, readArchive } from '@runeditrun/rer/modules/portability'
 import policy from '../scripts/installer/portability-policy.mjs'
@@ -45,7 +45,8 @@ export async function checkApplicationEmailSender(t) {
 
 export async function checkApplicationEmailRestore(t) {
  const { reminderFixture, clock } = await import('./reminders-flow.mjs')
- const src = await reminderFixture(); t.after(() => src.close())
+ const lostSubject = 'Acknowledgment whose response was lost before export'
+ const src = await reminderFixture({ bindings: { TEST_MAIL_UNCERTAIN_SUBJECT: lostSubject } }); t.after(() => src.close())
  const reminder = await src.command('hiring-reminder', { ...src.input, dueAt: '2026-10-26T15:00:00.000Z' })
  const { reviewStatusTiming } = await import('./operations-driver.mjs')
  src.timingApplication = src.application.id
@@ -57,6 +58,15 @@ export async function checkApplicationEmailRestore(t) {
  await src.command('move', { application: src.application.id, to: stage, reason: 'Reviewed committed stage' })
  const delayed = (await src.state()).applicationEmails.find(m => m.kind === 'status')
  assert.equal(delayed.status, 'pending'); assert.equal(delayed.dueAt, '2026-10-27T14:00:00.000Z')
+ await src.review('en', { subject: lostSubject })
+ const lost = await src.submit(src.en, { name: 'Lost Response', email: 'lost-response@example.test' })
+ const lostAttempt = 'ack:' + lost.application, queueUrl = exceptionQueueUrl(src.job.id)
+ const queue = () => src.send(queueUrl, undefined, src.owner)
+ const assigned = await src.send(exceptionQueue, form({ ...exceptionReviewForm(await queue(), lostAttempt), action: 'assign', reviewer: 'owner@example.test' }), src.owner)
+ assert.equal(assigned.status, 303)
+ const note = 'Checked the logs before export.'
+ const resolved = await src.send(exceptionQueue, form({ ...exceptionReviewForm(await queue(), lostAttempt), action: 'resolve', note }), src.owner)
+ assert.equal(resolved.status, 303)
  await src.review();
  let release, entered
  const paused = new Promise(resolve => { entered = resolve })
@@ -84,6 +94,10 @@ export async function checkApplicationEmailRestore(t) {
  const owner = await dst.signIn('owner@example.test')
  const settings = await dst.send('/application-emails/settings?vacancy=' + src.job.id, undefined, owner)
  assert.equal(settings.status, 200); assert.match(settings.text, /Automatic application mail: Off/)
+ const restoredQueue = await dst.send(queueUrl, undefined, owner)
+ assert.equal(restoredQueue.status, 200)
+ assert.match(restoredQueue.text, /No open email exceptions/)
+ assert.match(restoredQueue.text, /Uncertain/); assert.ok(restoredQueue.text.includes(note))
  await dst.command('application-email-policy', { vacancy: src.job.id, acknowledgment: true, stages: [] }, owner, 409)
  assert.equal((await dst.db.prepare('SELECT COUNT(*) AS n FROM l_application_email_activation').first()).n, 0)
  const restoredReminders = await dst.send('/api/lodge/reminders', undefined, owner)

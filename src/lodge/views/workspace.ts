@@ -1,6 +1,7 @@
 import { jobPostingSettings } from '../careers/job-posting'
 import { itinerarySettings } from '../candidate/itinerary'
 import { handoffView } from '../agents/handoff-exceptions'
+import { applicationEmailReviewRecords } from '../communications/exceptions'
 import { candidateUpdatesView, canSeeCandidateUpdate } from '../agents/candidate-updates'
 import { sourcingBriefs, staleSourcing } from '../agents/sourcing'
 import { assessmentView } from '../assessments/records'
@@ -250,6 +251,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     // MIG-008: the owner's cutovers of imported jobs into live ones.
     cutovers: a.owner && !a.agent ? s.all('cutover').sort((x, y) => y.at.localeCompare(x.at)) : [],
     applicationEmails: s.all('application-email').filter(m => applications.some(app => app.id === m.application && canSeeContact(s, a, s.get('candidate', app.candidate)))),
+    applicationEmailReviews: applicationEmailReviewRecords(s, a),
     handoffExceptions: await handoffView(s, a),
     candidateUpdates: candidateUpdatesView(s, a),
     sourcingBriefs: sourcingBriefs(s, a),
@@ -277,7 +279,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
       members: admin ? s.all('source-member') : [],
     },
     coordination: coordination(s, a),
-    audit: admin ? s.all('audit').filter(e => !(a.agent && e.action.startsWith('background-authorization-')) && !concealed(e.record ?? '')).sort((x, y) => y.at.localeCompare(x.at)).slice(0, 300) : [],
+    audit: admin ? s.all('audit').filter(e => !(a.agent && (e.action.startsWith('background-authorization-') || e.action.startsWith('application-email-review-'))) && !concealed(e.record ?? '')).sort((x, y) => y.at.localeCompare(x.at)).slice(0, 300) : [],
   }))
   // Field projection strips restricted custom fields and embedded hiring records.
   // Restore only the independently authorized document metadata, never that hiring data.

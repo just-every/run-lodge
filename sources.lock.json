@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1519b168de6031a9ab480b15c8ee28c625ce9efffc7b961a872c71fd31afabe5",
+      "sha256": "7230c18e44da048b4b16e102b0752f1815c3c2595cdec3f5301962d69cdb97e5",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a5cbbe31cc3b9e3d67d1689cf0d33d805cfcb851f8b997b3484111f4c7e034f0",
+      "sha256": "b23f557a53cf88dcbf70f83250ed164781a56c2f7d09185d2b56182a3a7e7d24",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "12bbd4c94fb8f123531e4a255c2ad0dba013f2008015befaa0a4f42d9782657a",
+      "sha256": "e4bb2213197000a54f1bec417ccbb62e65fe222a260a65885b35db3ac5b590e6",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "7f8871f34f18f854b753bae3286c64b48f4279d9a5f0fefe4fb1512e22540a44",
+      "sha256": "26904dc691ca94d82eea06aa87814ae939b7612686f550de07af1af8e5382294",
       "executable": false
     },
     "scripts/installer/referral-policy.mjs": {
@@ -1370,6 +1370,10 @@
       "sha256": "b87e413e7d0f4c60ff8cbe828c7c224813eb0d713131ecf821c8b319cb07dfab",
       "executable": false
     },
+    "src/lodge/communications/exceptions.ts": {
+      "sha256": "20d866f5037f2b9e7e9f11e999824a535dac43a20a65ff04a9990df98819f6aa",
+      "executable": false
+    },
     "src/lodge/communications/queue.ts": {
       "sha256": "ff5d4944b5d4d37d132c0b54672f4f69fd8c7f66952d691062543147674815ed",
       "executable": false
@@ -1571,7 +1575,7 @@
       "executable": false
     },
     "src/lodge/http/application-email-pages.ts": {
-      "sha256": "43ae69e2819f8abc01324336b911be37c568340b286b8c8bdc351f5ba7a730fc",
+      "sha256": "9db7d25057acd865f3714953ab49463684beb5f06807294ddec2a2efc8ef72a4",
       "executable": false
     },
     "src/lodge/http/application-email-preview.ts": {
@@ -1699,7 +1703,7 @@
       "executable": false
     },
     "src/lodge/notify/run.ts": {
-      "sha256": "c0f3fcfc3750e6227129b076274999ca0373a867cbda8295a69a7b84e660e69a",
+      "sha256": "067f6c5653af8f095788d2826bad4bd1b9994658039031f40c662cea68328545",
       "executable": false
     },
     "src/lodge/notify/view.ts": {
@@ -1863,7 +1867,7 @@
       "executable": false
     },
     "src/lodge/records/retention.ts": {
-      "sha256": "2d4147637916bc60dc6efb5ef7ac1185faa1563ebb463ff8d8d0babc67118cdc",
+      "sha256": "dc772888376fd77fefded8064622ea26d1e4e50b779759258544752838041648",
       "executable": false
     },
     "src/lodge/records/reviews.ts": {
@@ -2027,7 +2031,7 @@
       "executable": false
     },
     "src/lodge/views/exports.ts": {
-      "sha256": "7328f64ce695f1a5c7f86be7eb6cc01b5c69336a3d5d80b05dfa7a5a6f8432a4",
+      "sha256": "91432f7edfb9b05efea0142298982f2d2c72bf42e56080faa31a911cacdae652",
       "executable": false
     },
     "src/lodge/views/field-views.ts": {
@@ -2079,7 +2083,7 @@
       "executable": false
     },
     "src/lodge/views/workspace.ts": {
-      "sha256": "6e2abe012cd9b85fe38c6ae32317ac5a3b985c9f7c6c3a17368cb50f9b19e41e",
+      "sha256": "a7639f7c7f6ab3a52a188806379476ce56df454cf456dd3c3daf87816aa724bb",
       "executable": false
     },
     "src/mail.server.d.mts": {
@@ -4835,11 +4839,11 @@
       "executable": false
     },
     "tests/application-email-browser.mjs": {
-      "sha256": "29c74211594c50a91e7ea34964243f56c64b0195fc24ce683497eaff5b82256d",
+      "sha256": "84c9da7dcfaf51a41a324b5814695701410369540ccc5854304b183ff63e20fe",
       "executable": false
     },
     "tests/application-email-flow.mjs": {
-      "sha256": "adb4cf990f4f20c497b36c5938b497f1dbf2cdab21d99ff07e83b810595ff98a",
+      "sha256": "94551a76c07d1782c9dfab34f78f3dcdf6a9533a9e4f50706cd94f2422740c75",
       "executable": false
     },
     "tests/application-email-live.mjs": {
@@ -4847,7 +4851,7 @@
       "executable": false
     },
     "tests/application-email-safety.mjs": {
-      "sha256": "7cf4308fea7d48adf636f910e07bf5177edef1ac29d12ce857c78c881fb98775",
+      "sha256": "d8a6f7fbc706bef54ff7524c56a95ea747c0ae34c6ccedbc91b1f61ce7245b75",
       "executable": false
     },
     "tests/application-email-workspace.mjs": {

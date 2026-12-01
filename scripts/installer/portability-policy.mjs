@@ -73,6 +73,18 @@ export async function validateStaged({ read }) {
    refuse(value.candidate === app.candidate && value.vacancy === app.vacancy);
    refuse(['pending', 'sending', 'handed', 'delivered', 'failed', 'withheld', 'uncertain', 'canceled', 'suppressed', 'bounced'].includes(value.status));
   }
+  if (row.kind === 'application-email-review') {
+   const mail = reference('application-email', row.id);
+   refuse(['acknowledgment', 'status'].includes(mail.kind) && value.application === mail.application);
+   reference('member', value.assignedTo);
+   reference('member', value.assignedBy);
+   refuse(typeof value.assignedAt === 'string' && Number.isFinite(Date.parse(value.assignedAt)));
+   if (value.resolution !== undefined) {
+    const resolution = value.resolution;
+    refuse(resolution && resolution.by === value.assignedTo && typeof resolution.at === 'string' && Number.isFinite(Date.parse(resolution.at)));
+    refuse(typeof resolution.note === 'string' && resolution.note.trim().length > 0 && resolution.note.length <= 1000);
+   }
+  }
   if (row.kind === 'application-submission') refuse(reference('receipt', value.receipt).application === value.application);
   if (row.kind === 'application-email-policy' || row.kind === 'application-email-template') reference('vacancy', value.vacancy);
   if (['imported-note', 'imported-rating', 'imported-message'].includes(row.kind)) { reference('candidate', value.candidate); if (value.application) reference('application', value.application); }

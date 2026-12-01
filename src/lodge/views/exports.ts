@@ -36,6 +36,7 @@ export function vacancyHistory(w: Workspace, id: string) {
     handoffExceptions: forApp(w.handoffExceptions.cases),
     takeHomes: { assignments: forApp(w.takeHomes.assignments), submissions: forApp(w.takeHomes.submissions), grades: forApp(w.takeHomes.grades) },
     interviews: forApp(w.interviews), scorecards: forApp(w.scorecards), debriefs: forApp(w.debriefs), applicationEmails: forApp(w.applicationEmails), messages: forApp(w.messages), offers: forApp(w.offers),
+    applicationEmailReviews: forApp(w.applicationEmailReviews),
     teamNotes: w.teamNotes.filter(n => appIds.has(n.application) || (candidateIds.has(n.candidate) && !n.application)),
     activity: w.activity.filter(e => appIds.has(e.application) || (e.kind === 'note' && candidateIds.has(e.candidate) && !e.application)),
     restricted: forApp(w.restricted), holds: w.holds.filter(h => h.vacancy === id || candidateIds.has(h.candidate)),
@@ -112,6 +113,7 @@ export async function candidateExport(db: D1Database, s: State, a: Actor, id: st
     interview: byApp(view.interviews), scorecard: byApp(view.scorecards), debrief: byApp(view.debriefs), 'interview-note': byApp(view.notes),
     'team-note': view.teamNotes.filter(n => n.candidate === id), activity: view.activity.filter(e => e.candidate === id),
     'application-email': byApp(view.applicationEmails), message: messages, offer: offers, receipt: byApp(view.receipts), monitoring: byApp(view.restricted), 'fair-chance-record': byApp(view.fairChance?.records ?? []),
+    'application-email-review': byApp(view.applicationEmailReviews),
     approval: view.approvals.filter(r => subjectIds.has(r.subjectId)), document: documents,
     'resume-extraction': view.resumeExtractions.filter(r => r.candidate === id),
     'blind-identity': s.all('blind-identity').filter(r => r.candidate === id),
@@ -149,6 +151,7 @@ export function bulkExport(w: Workspace, ids: string[]) {
       takeHomes: { assignments: forApp(w.takeHomes.assignments), submissions: forApp(w.takeHomes.submissions), grades: forApp(w.takeHomes.grades) },
       proposals: w.proposals.filter(p => proposalApplications(w, p).some(app => app.id === id)), debriefs: forApp(w.debriefs),
       interviews: forApp(w.interviews), scorecards: forApp(w.scorecards), applicationEmails: forApp(w.applicationEmails), messages: forApp(w.messages), offers: forApp(w.offers),
+      applicationEmailReviews: forApp(w.applicationEmailReviews),
       teamNotes: w.teamNotes.filter(n => n.application === id || (n.candidate === application.candidate && !n.application)),
       activity: w.activity.filter(e => e.application === id),
     }

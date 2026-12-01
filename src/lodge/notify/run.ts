@@ -24,6 +24,7 @@ export async function scheduledRun(controller: ScheduledController, env: Binding
 /** TEAM-002/003: the immediate emails a write queued in its own save go out once it has committed, whichever door it came through. */
 export async function afterWrite(request: Request, response: Response, env: Bindings) {
   const path = new URL(request.url).pathname
+  if (path === '/application-emails/exceptions') return response
   const mailConfiguration = path === '/application-emails/settings' || /^\/api\/lodge\/command\/application-email-(policy|template)$/.test(path)
   if (!['GET', 'HEAD'].includes(request.method) && response.status < 400) { if (!mailConfiguration) await flushApplicationEmails(env); await flushAlerts(env); await flushReferralEmails(env) }
   return response

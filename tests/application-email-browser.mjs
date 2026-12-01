@@ -6,7 +6,8 @@ import { applicationEmailFixture, form } from './application-email-flow.mjs'
 import { browserWidths } from './browser-widths.mjs'
 
 export async function applicationEmailPage(browser, evidence, { live = false } = {}) {
- const bindings = live ? { MAIL_PROVIDER: 'sendgrid', MAIL_API_KEY: process.env.MAIL_API_KEY, MAIL_FROM: process.env.MAIL_FROM } : { MAIL_PROVIDER: 'sendgrid' }
+ const lostSubject = 'Application acknowledgment with a lost response'
+ const bindings = live ? { MAIL_PROVIDER: 'sendgrid', MAIL_API_KEY: process.env.MAIL_API_KEY, MAIL_FROM: process.env.MAIL_FROM } : { MAIL_PROVIDER: 'sendgrid', TEST_MAIL_UNCERTAIN_SUBJECT: lostSubject }
  if (live) for (const key of ['MAIL_API_KEY', 'MAIL_FROM', 'TEST_MAIL_TO', 'QA_INBOX_RECEIPT_TOKEN']) assert.ok(process.env[key], key + ' is required')
  const results = []
  await mkdir(evidence, { recursive: true })
@@ -114,6 +115,22 @@ export async function applicationEmailPage(browser, evidence, { live = false } =
     assert.equal(current.applicationEmails.filter(m => m.application === disabledApplication).length, 0)
     await screenshot('disabled-email-receipt')
     if (!live) {
+      await h.review('en', { subject: lostSubject }); await h.policy(true)
+      await h.submit(h.en, { name: 'Avery Morgan', email: 'avery@example.test' })
+      await page.goto(h.origin + '/application-emails/settings?vacancy=' + h.job.id)
+      await page.getByRole('link', { name: 'Candidate email exceptions' }).click()
+      await page.getByRole('heading', { name: 'Candidate email exceptions' }).waitFor()
+      await page.getByText('Uncertain — human reconciliation required', { exact: true }).waitFor()
+      await screenshot('application-email-exceptions-open')
+      await page.getByLabel('Reviewer', { exact: true }).selectOption('owner@example.test')
+      await page.getByRole('button', { name: 'Assign reviewer' }).click()
+      await page.getByLabel('Resolution', { exact: true }).fill('Checked the provider log and kept the original receipt available.')
+      await screenshot('application-email-exceptions-assigned')
+      await page.getByRole('button', { name: 'Record resolution' }).click()
+      await page.getByText('No open email exceptions.').waitFor()
+      await page.getByText('Uncertain — human reconciliation required', { exact: true }).waitFor()
+      await screenshot('application-email-exceptions-resolved')
+
       await h.command('unpublish', { id: h.job.id, reason: 'Review exact delayed status timing' })
       const previewTiming = async () => {
         await page.goto(h.origin + '/application-emails/settings?vacancy=' + h.job.id)
