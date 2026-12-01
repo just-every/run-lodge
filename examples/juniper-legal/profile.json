@@ -1,0 +1,44 @@
+{
+  "business": {
+    "name": "Juniper Legal",
+    "accommodationContact": "hiring-access@juniper-legal.example",
+    "retentionDays": 365,
+    "jurisdiction": "Toronto, Ontario, Canada. Local demonstration with fictional applicants.",
+    "timeZone": "America/Toronto",
+    "scorecardDueHours": 48,
+    "vacancyPayCurrency": "CAD",
+    "privacyNotice": "Juniper Legal uses your application to assess your candidacy and contact you about this position. We keep candidate records for 365 days unless a legal hold applies. For accommodation or questions about your information, contact hiring-access@juniper-legal.example."
+  },
+  "careersBrand": {
+    "intro": "Juniper Legal is a 25-lawyer Toronto employment law firm. We advise employers and employees on workplace disputes, labour relations and investigations.",
+    "primaryColor": "#245743",
+    "backgroundColor": "#f8f7f2",
+    "textColor": "#182b24"
+  },
+  "department": {
+    "name": "Workplace Investigations"
+  },
+  "vacancy": {
+    "title": "Employment Law Associate",
+    "location": "Toronto, ON",
+    "workMode": "hybrid",
+    "employmentType": "full-time",
+    "description": "Help Toronto clients respond to workplace complaints. You will plan witness interviews, assess documentary evidence and draft clear findings for partner review.",
+    "headcount": 1,
+    "compensation": {
+      "currency": "CAD",
+      "min": 12500000,
+      "max": 15000000,
+      "period": "year"
+    }
+  },
+  "rubric": {
+    "name": "Investigation judgment",
+    "description": "Explains how to test competing accounts and document the reasoning behind findings."
+  },
+  "interview": {
+    "name": "Partner case discussion",
+    "stageName": "Interview",
+    "durationMinutes": 45
+  }
+}

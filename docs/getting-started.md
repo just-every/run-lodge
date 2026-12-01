@@ -30,7 +30,8 @@ To start Lodge again later, run the same line from the same folder, or
 
 ## 2. Finish setup
 
-The link opens **Finish setup**. Check that the name and email are yours, tick
+The link opens **Finish setup**. Enter or confirm your display name, check
+that the email is yours, tick
 **I confirm this owner account is ready to use.** and press **Finish setup**.
 
 Lodge then opens on **Welcome to Lodge**. Save your business:
@@ -43,6 +44,10 @@ Lodge then opens on **Welcome to Lodge**. Save your business:
   Lodge is opened, so a Thursday panel is Thursday for everyone.
 - **Keep candidate records for (days)**, 365 to begin with. See
   [Retention and deletion](retention.md).
+- **Scorecards fall due (hours after the interview ends)**, 24 to begin with.
+  The Interviewer activity report uses this deadline.
+- **Vacancy pay currency**, USD to begin with. Choose CAD for Canadian vacancy
+  pay ranges.
 - **Jurisdiction note**, where you hire, for your own legal review.
 - **Applicant privacy notice**, the text every applicant reads and agrees to.
   Each change becomes a new version, and every application records the version
@@ -55,7 +60,7 @@ job board instead.
 ## Stop and start again
 
 `rer dev --stop` stops Lodge. `rer dev` starts it again with everything as you
-left it. To sign in again later, open `/signin`, ask for a sign-in link and
-read it with `rer outbox`: on your own computer no email leaves the machine.
+left it. To sign in again locally, use the private `RER_OPEN` link from
+`rer dev`. No email provider is needed.
 
 Next, [create your first vacancy](first-vacancy.md).

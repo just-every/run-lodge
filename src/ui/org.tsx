@@ -25,7 +25,7 @@ export function Org({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {
     </Form>
     <Table heads={['Office', '']} empty="No offices yet.">{officeOptions(w).map((o: D) => <tr key={o.value}><td>{o.label}{earlier(w.offices.find((x: D) => x.id === o.value))}</td><td><Form label="Delete" compact onSubmit={() => remove('office', o.value)} /></td></tr>)}</Table>
     <Form label="Save office" reset onSubmit={x => mutate('office', { id: x.id || undefined, name: x.name })}>
-      <Field label="Office (a US city, or Remote (US))" name="name" />
+      <Field label="Office location" name="name" hint="Enter a city and region or a remote location." />
       <Field label="Rename an existing office (optional)" name="id" required={false} options={officeOptions(w)} />
     </Form>
     <Form label="Save home department and office" onSubmit={x => {

@@ -146,6 +146,10 @@
       "sha256": "1519b168de6031a9ab480b15c8ee28c625ce9efffc7b961a872c71fd31afabe5",
       "executable": false
     },
+    "ADAPTING.md": {
+      "sha256": "a1c307c9ed90dbccad7433904b0f8079594eaa9aabd3d520071e645ab1c71a1f",
+      "executable": false
+    },
     "agent-surface.json": {
       "sha256": "aa69ccbffb5807f2f1df6fad8eb5c49248eec8b361a145db2bed46c7268248d7",
       "executable": false
@@ -155,11 +159,11 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "6fed3bf253b697edaccf4194733c41bd95a6a05f814b90b2e4281889583014d0",
+      "sha256": "1c25ad3847b435215968eb1fbebb23ecac067eb11ba5f2371396df1df2a057b7",
       "executable": false
     },
     "API.md": {
-      "sha256": "6432f57540e872bd6360162cd23ee02d2c8065d65ed4eaaabcbf125c70607484",
+      "sha256": "5840a76e718325e51644e1c8b917433ca139ef83c4e8a053279084fc0d6b5f70",
       "executable": false
     },
     "base-copies.json": {
@@ -227,11 +231,11 @@
       "executable": false
     },
     "docs/first-vacancy.md": {
-      "sha256": "50f59f2bf4290c7d307a8ff3703f87e72021bee86f6db21439d2aefa11e5f31a",
+      "sha256": "bad06585b1625d93ffa7e928974cb9e00ed819901f5f1ad2ad0f0e44ada226bb",
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "c5eaf3be125b2ecb3c045cf898f6a1a770b76d2d19b9b59832e1cfe68329a4b9",
+      "sha256": "1da3122cdd7034b3b6beb0d94ded3ea70133129462bbe5932c6024c26e867fad",
       "executable": false
     },
     "docs/interviews-and-scorecards.md": {
@@ -260,6 +264,18 @@
     },
     "edition.json": {
       "sha256": "70500de68cc17f7a8b504a447e96d8c2265722ea471c30b9956d8349321569ef",
+      "executable": false
+    },
+    "examples/juniper-legal/journey.test.mjs": {
+      "sha256": "8ac5c9ee7f73f52e674c39505ea4310298e519b69ddfbda08113da7e7066432b",
+      "executable": false
+    },
+    "examples/juniper-legal/profile.json": {
+      "sha256": "438ffaebdf47434af2ccef879e5375f4feb7e82200ebf31dee8aa120a703b8fa",
+      "executable": false
+    },
+    "examples/juniper-legal/README.md": {
+      "sha256": "8625756381418f38823feb4646bfaddb8d8943aa5623f65b3665de304eec9d46",
       "executable": false
     },
     "fixtures/workable-full-export/7001/5001-dana-whitfield/dana-resume.txt": {
@@ -767,7 +783,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "bb6260fec638bc437c08c7a9f217f4ddd1db2294c8e102c6cb50b72c62ee1d1e",
+      "sha256": "b619de1037963450617dbb0b9120938faa9ac37938e42a497c1e149b0428ce07",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -791,7 +807,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "6e75881623c5f01e18224e4349b34397edc6a6322ed8cf42fda913031474e710",
+      "sha256": "31d1c59f0157a30dd0faf2ce0d6de9f239f3f8ab04032b84be5ca876203999d3",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1323,7 +1339,7 @@
       "executable": false
     },
     "src/lodge/careers/brand.ts": {
-      "sha256": "82cc014007839f8f45e8c27fccceeba2c5b48e45faa9c46305b2072a073b8117",
+      "sha256": "447c5516ecff307cfe3a2102e076ab99dba2cfece9b15269966680a18c19a869",
       "executable": false
     },
     "src/lodge/careers/domain-provider.ts": {
@@ -1411,7 +1427,7 @@
       "executable": false
     },
     "src/lodge/core/labels.ts": {
-      "sha256": "ad8d9ae6e0f586000d59692b23cdb837cc0f76ee72c96090b1af3abc8526c9cf",
+      "sha256": "9681403cff040b00af38f5c33d371d1739d2ad6716103f8a685ddf258c8670af",
       "executable": false
     },
     "src/lodge/core/protected.ts": {
@@ -1615,7 +1631,7 @@
       "executable": false
     },
     "src/lodge/http/public.ts": {
-      "sha256": "2f478711fa028e71e689a39fd7d41d00242ad6dc4b229048a39160c422d6f3bb",
+      "sha256": "b2c9e730c4db0a376b5b041695592ba29cf1d632ec3eb829e65472ca07bb1dc6",
       "executable": false
     },
     "src/lodge/http/sign-pages.ts": {
@@ -1831,15 +1847,15 @@
       "executable": false
     },
     "src/lodge/records/org.ts": {
-      "sha256": "6e3759d4c61b76d2f29721bd23f8be3211bc610feda929f4ee4ca0e6d4a2e0e8",
+      "sha256": "f2a7777e5a2acb67f5a0ae8bd8fe50f7ca5609a88f84fd97305fd2ceda5a3afb",
       "executable": false
     },
     "src/lodge/records/pay-transparency.ts": {
-      "sha256": "663d8e8c25cf5f4bb4dfcccfd309a421c95c4b6739b3970cc00660acddb3be68",
+      "sha256": "be3ee60f0fb28f2938bbbf0754aeeb991c63310d5ff8455a5d81b61f54faeb9c",
       "executable": false
     },
     "src/lodge/records/people.ts": {
-      "sha256": "731cee5eb8a59abd7636accf71e11c11f1030002709293dbefeb85f84be54cfa",
+      "sha256": "7b7be52852b61b0651a64077f2ab385cc32b2f8e52452c23d2e7d704cf88b6d2",
       "executable": false
     },
     "src/lodge/records/pipeline.ts": {
@@ -4583,7 +4599,7 @@
       "executable": false
     },
     "src/ui/org.tsx": {
-      "sha256": "b98c6e33969752f930f463e770bee6c5d8daccfaef43b7b02e2aecbff6ef0aa3",
+      "sha256": "5b975b3e08cbdd98ea190eb6c2bce0bff983984059bc0b97f7c1fa7d93fd9b62",
       "executable": false
     },
     "src/ui/overview.tsx": {
@@ -4595,7 +4611,7 @@
       "executable": false
     },
     "src/ui/people.tsx": {
-      "sha256": "e26bb75b3fc831aef682d3116119d29215492afd99f58c715f464fad0e7ed78a",
+      "sha256": "aa9d0494c7670be31ed4098a28b0507e60ec28786ec084e0fffa30d853881d89",
       "executable": false
     },
     "src/ui/pipeline/activity.tsx": {
@@ -4739,7 +4755,7 @@
       "executable": false
     },
     "src/ui/vacancies.tsx": {
-      "sha256": "bd8616c690d2ff59f6333e6408e6ab105e9d7fad6fa10f45f8f78d7cc519545e",
+      "sha256": "3686167633a81e1501dec505a2f27db60a611e2d909fedff9683f8e74a596643",
       "executable": false
     },
     "src/ui/workflow-sandbox-fields.tsx": {

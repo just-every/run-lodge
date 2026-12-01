@@ -32,7 +32,25 @@ rer install
 Keep those PATH entries in each new shell that runs Lodge. The npm install
 above writes outside the checkout and leaves the project lockfile alone.
 
-Open the printed private sign-in URL on this computer, finish owner setup at `/setup`, and the hiring workspace opens at `/app`. `/` is the Base Lobby, `/signin` the sign-in page and `/jobs` the public application pages. To sign in again later, run `rer outbox`: ordinary one-use links from `/signin` arrive there. No mail or provider account is needed locally. `rer dev --stop` stops the server.
+Open the private `RER_OPEN` URL from `rer dev` in a browser that can reach the
+server. On the first visit, enter or confirm your display name and check the
+confirmation box at `/setup`. The hiring workspace opens at `/app`, `/` is the
+Base Lobby, and `/jobs` is public. For local owner sign-in, use the link from
+`rer dev` again. It works without mail or a provider account. Keep the full link
+private. `rer dev --stop` stops the server.
+
+If first startup ends with **Your application is running locally failed
+(Error)** after setup began, run `rer dev` again in the same checkout. Setup
+may already have applied the migrations and claimed the owner. Check that the
+owner workspace opens before retrying setup, and keep the local database.
+If the launcher keeps retrying setup, use the installed project CLI from the
+checkout with Node 22.20.0 on PATH:
+
+```sh
+node node_modules/@runeditrun/rer/bin/rer.mjs dev --foreground
+```
+
+The foreground server stays attached to the terminal. Press Ctrl-C to stop it.
 
 Node 22.20.0 and pnpm 10.12.4 are pinned. Local D1 data persists under `.wrangler/state`. Private settings, native sessions, the dev key and installer state stay out of Git. A setup rerun keeps the saved owner and data. Missing non-interactive answers are reported by manifest field name; pass a private mode-0600 JSON answers file with `rer setup --answers PATH --non-interactive`.
 

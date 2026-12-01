@@ -28,12 +28,14 @@ export function payLocations(s: State, v: Data, post?: Data | null): Data[] {
 }
 
 export function payProblems(s: State, v: Data): string[] {
-  const rules: Data[] = s.get('business', 'main').payRules ?? []
+  const business = s.get('business', 'main')
+  const rules: Data[] = business.payRules ?? []
+  const currency = business.vacancyPayCurrency ?? 'USD'
   const locations = payLocations(s, v), problems: string[] = []
   for (const where of locations) {
     const applicable = rules.filter(r => names(r.place, where.location))
     const c = v.payRanges?.length ? v.payRanges.find((r: Data) => r.officeId === where.officeId)?.compensation : locations.length === 1 ? v.compensation : null
-    if (c && c.currency !== 'USD') problems.push(`Pay range for ${where.location} must use USD`)
+    if (c && c.currency !== currency) problems.push(`Pay range for ${where.location} must use ${currency}`)
     if (!c) problems.push(`Add an approved pay range for ${where.location}`)
     if (applicable.some(r => r.benefitsRequired) && !v.benefits?.trim()) problems.push(`Add benefits and bonus text for ${where.location}`)
   }

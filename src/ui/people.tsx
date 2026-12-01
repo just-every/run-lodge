@@ -10,6 +10,7 @@ import { SourceSettings } from './sources'
 import { JobBoardSettings } from './job-board'
 import { InternalSettings } from './internal'
 import { FairChanceSettings } from './fair-chance'
+import { VACANCY_PAY_CURRENCIES } from '../lodge/core/labels'
 
 const ROLES = [['admin', 'Hiring admin'], ['manager', 'Hiring manager'], ['interviewer', 'Interviewer'], ['approver', 'Approver'], ['employee', 'Employee referrals'], ['compliance', 'Compliance reviewer']]
 
@@ -28,6 +29,7 @@ export function BusinessForm({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {
     <Field label="Time zone your business works in" name="timeZone" defaultValue={zone} options={zones(zone)} hint="Interviews, history and applicant receipts read in this zone, wherever they are opened." />
     <Field label="Keep candidate records for (days)" name="retentionDays" type="number" defaultValue={b.retentionDays ?? 365} />
     <Field label="Scorecards fall due (hours after the interview ends)" name="scorecardDueHours" type="number" defaultValue={b.scorecardDueHours ?? 24} />
+    <Field label="Vacancy pay currency" name="vacancyPayCurrency" defaultValue={b.vacancyPayCurrency ?? 'USD'} options={VACANCY_PAY_CURRENCIES.map(value => ({ value, label: value }))} hint="Published vacancy ranges must use this currency. Changing it can hide listings whose approved ranges use the previous currency." />
     <Field label="Jurisdiction note (where you hire, for your legal review)" name="jurisdiction" required={false} defaultValue={b.jurisdiction} />
     <Field label="Applicant privacy notice" name="privacyNotice" type="textarea" wide defaultValue={b.notices?.at(-1)?.text} hint="Each change becomes a new version; every application records the version the applicant saw." />
   </Form>

@@ -3,6 +3,7 @@ import { requireAdmin } from '../core/access'
 import { email, integer, list, now, oneOf, optionalText, requireThat, text, ROLES, type Actor, type Data } from '../core/types'
 import { isZone } from '../core/time'
 import { suspendOwnedWork } from '../enterprise/work'
+import { VACANCY_PAY_CURRENCIES } from '../core/labels'
 
 // The business's hiring settings and the people who can work in Lodge.
 
@@ -22,6 +23,7 @@ export function business(s: State, a: Actor, b: Data) {
     timeZone: zone(b.timeZone),
     // When a scorecard falls due after its interview ends; the interviewer activity report measures against it.
     scorecardDueHours: integer(b.scorecardDueHours ?? current?.scorecardDueHours ?? 24, 'Scorecard due (hours after the interview)', 1, 336),
+    vacancyPayCurrency: oneOf(b.vacancyPayCurrency ?? current?.vacancyPayCurrency ?? 'USD', VACANCY_PAY_CURRENCIES, 'Vacancy pay currency'),
     notices,
     ...(current?.payRules ? { payRules: current.payRules } : {}),
   })

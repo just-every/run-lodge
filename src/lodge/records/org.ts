@@ -3,7 +3,7 @@ import { requireAdmin } from '../core/access'
 import { list, now, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { grantLevels } from './levels'
 
-// REQ-004: the business's department hierarchy and its US office list. Jobs,
+// REQ-004: the business's department hierarchy and office list. Jobs,
 // openings and members attach to them; the careers page filters by them.
 // Renaming keeps the earlier names; deleting one still in use is refused.
 
@@ -49,7 +49,7 @@ export function department(s: State, a: Actor, b: Data) {
   return record
 }
 
-/** Create an office (a US location, for example "Denver, CO" or "Remote (US)"), or rename it. */
+/** Create or rename an office location. */
 export function office(s: State, a: Actor, b: Data) {
   requireAdmin(a)
   const current = b.id ? s.get('office', b.id) : null

@@ -17,8 +17,9 @@ Open **Vacancies** and choose **New vacancy**. Fill in **Job title**,
 **Hiring manager** and the **Description applicants will read**, then press
 **Create vacancy**.
 
-The vacancy opens below the list. Until you are ready, **Edit terms** changes
-any of it.
+The vacancy opens above the list. Until you are ready, **Edit terms** changes
+any of it. The pay currency defaults to **People → Business → Vacancy pay
+currency**. Published ranges, including per-office ranges, must use that currency.
 
 ## Agree how you will judge it
 
@@ -51,7 +52,8 @@ raises the headcount by one; the new opening waits until the approver agrees.
 Under **People**, admins keep **Departments and offices**: a department can sit
 inside another, renaming keeps the earlier name, and anything still in use cannot be
 deleted. Choose a job's **Managed department** and **Office** in its terms; the
-careers page at `/jobs` filters by both. A manager can be given departments or
+careers page at `/jobs` filters by both. The department name is also in the
+Vacancies list, workspace search and vacancy history export. A manager can be given departments or
 offices whose jobs they also run.
 
 Under **Screening questions**, choose which questions applicants answer on this

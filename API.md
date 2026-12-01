@@ -52,7 +52,9 @@ cookie or sign-in URL in a task, log or source file.
 
 `POST /api/lodge/command/:op` with a JSON object. A 409 means a record you read
 or your access changed, or a precondition failed: read the message and fresh
-state; nothing is retried automatically. Operations: `business`, `member`,
+state; nothing is retried automatically. Operations: `business` (owner only,
+`vacancyPayCurrency` is `USD` by default and also accepts `CAD`;
+`scorecardDueHours` defaults to 24), `member`,
 `kickoff` (a hiring manager's job intake: `title`, `purpose`, `mustHave`, `niceToHave`,
 `plan` of `{ name, interviewers }`, USD `payRange`, `headcount`, `targetStart`; send its `id` to edit),
 `vacancy-from-kickoff` (admins: the job draft from a `kickoff`, whose pay and headcount join the
@@ -258,7 +260,7 @@ under a neutral title, and only the fields below.
     "location": { "type": ["string", "null"] },
     "employmentType": { "enum": ["full-time", "part-time", "contract", "temporary"] },
     "workMode": { "enum": ["onsite", "hybrid", "remote"] }, "remote": { "type": "boolean" },
-    "pay": { "type": "array", "items": { "type": "object", "properties": { "location": { "type": ["string", "null"] }, "currency": { "const": "USD" }, "min": { "type": "integer" }, "max": { "type": "integer" }, "period": { "enum": ["year", "month", "hour"] }, "minorUnits": { "const": 2 } } }, "description": "Approved good-faith range per location, in cents" },
+    "pay": { "type": "array", "items": { "type": "object", "properties": { "location": { "type": ["string", "null"] }, "currency": { "enum": ["USD", "CAD"] }, "min": { "type": "integer" }, "max": { "type": "integer" }, "period": { "enum": ["year", "month", "hour"] }, "minorUnits": { "const": 2 } } }, "description": "Approved good-faith range per location, in cents" },
     "payTransparency": { "type": ["string", "null"], "description": "The pay line the hosted job page shows" },
     "publishedAt": { "type": "string", "format": "date-time" }, "updatedAt": { "type": "string", "format": "date-time" },
     "url": { "type": "string", "format": "uri", "description": "The hosted job page" },
@@ -562,7 +564,8 @@ stand in for them.
 Human owner/admin `careers-brand` saves an employer introduction, a validated PNG,
 JPEG or WebP original (at most 256 KiB), and explicit primary/background/text
 colors. Both text/background and primary/background must meet AA contrast.
-Public `/jobs`, its applications/receipts and `/embed/jobs` use that brand.
+Public `/jobs`, its applications/receipts and `/embed/jobs` use that brand
+and the saved business name.
 `/jobs` also accepts `q`, `location` and `remote=true`, alongside department/office.
 
 An applicant explicitly saves a text draft on their own browser for 24 hours;

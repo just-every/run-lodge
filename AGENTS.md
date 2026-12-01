@@ -21,6 +21,10 @@ Lodge is a hiring and applicant-tracking edition: one business, occasional
 hiring, structured human decisions. Read [CONTRACT.md](CONTRACT.md) for what
 must keep working and [ACCEPTANCE.md](ACCEPTANCE.md) for what is proven.
 
+For business adaptations, start with [ADAPTING.md](ADAPTING.md) and the
+[worked example](examples/juniper-legal/README.md). Stage intentional source
+changes before regenerating and checking the edition source lock.
+
 ## Where things live
 
 - `src/lodge/core`: record store (`store.ts`, `state.ts`), access rules

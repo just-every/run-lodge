@@ -63,6 +63,12 @@ The owner guides are in [docs/](docs/getting-started.md); `rer dev` also prints
 `RER_SITE`, the run site with the landing, `/run` and those guides, and
 `rer build --site` writes it to `dist/site`.
 
+## Adapt Lodge for your business
+
+Use [the adaptation guide](ADAPTING.md) for employer branding, vacancy categories,
+custom fields and workflow settings. The [Juniper Legal example](examples/juniper-legal/README.md)
+walks through a real local vacancy and includes a runnable check.
+
 ## What Lodge does in this release
 
 - **Vacancies**: title, pay range, hiring manager and headcount, approved on
