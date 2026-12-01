@@ -102,8 +102,8 @@ export async function applicantSettingsJourney(owner, origin, business) {
   const link = page.getByRole('link', { name: /^\/jobs\// })
   await link.waitFor()
 
-  const posting = await context.request.get(origin + await link.getAttribute('href'))
-  assert.equal(posting.status(), 200)
+  const posting = await fetch(origin + await link.getAttribute('href'))
+  assert.equal(posting.status, 200)
   const html = await posting.text()
   assert.ok(html.includes(`href="${noticeUrl}"`))
   assert.ok(html.includes(business.accommodationContact))

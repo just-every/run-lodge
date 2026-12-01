@@ -231,7 +231,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "c5eaf3be125b2ecb3c045cf898f6a1a770b76d2d19b9b59832e1cfe68329a4b9",
+      "sha256": "ff89d778fdc6cb9e308febaf1e7349c323f620947b17d2a07acc759f69c68b5d",
       "executable": false
     },
     "docs/interviews-and-scorecards.md": {
@@ -251,7 +251,7 @@
       "executable": false
     },
     "docs/retention.md": {
-      "sha256": "b3fe9b4d7735ed22c5147fec2ff4c1eb6a2326280d3f69b2da42e1c066748659",
+      "sha256": "f752ebf1deef05e422f4a24445265a0dda07ad15a9fea68b65819ff126934305",
       "executable": false
     },
     "docs/site.json": {
@@ -767,7 +767,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "4a9e18d92c47fbc06639aa1ce9ce9bb4ad4f27752ca99be40e77ac62b0cb7cc4",
+      "sha256": "872c1d704cf761942a2b7833ca577e0fae8c1071a03836a35892b41a0cc29da1",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -791,7 +791,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "e29ccd5f77403b4c6b48c070ec7323bd12d000d143040594e716a45d3344b8de",
+      "sha256": "d8a851cbb7ae60604688944eb5f428f482367d79e0f3f2de84ce2da2d4ef81ca",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -4875,7 +4875,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "d3bb8f14aa263f6467824f2121b98eb5920c66da3f90687c26c333654f4239fb",
+      "sha256": "1f1fd413209745ee04a9c05756aaa8583618c0e15893a147389f8ede114d641f",
       "executable": false
     },
     "tests/browser-runtime.mjs": {
@@ -5091,7 +5091,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "8db31347386a0e5d1ba648507d21a15331481e4839f4f4c6424f6b9ad264c70a",
+      "sha256": "795f460879e0bf214f38d8f7deacbe01ea92e20ba79a85444402f3940befa16e",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {
