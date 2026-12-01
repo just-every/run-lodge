@@ -13,8 +13,11 @@ function required(value: unknown, field: OfferMergeField): string {
   return value
 }
 
+const PREVIEW_HEADER = 'PREPARED, UNSENT — Lodge has not sent this offer.\n\n'
+const revisedStart = (date: string) => `Revised start date: ${date}. This date supersedes any other start date in this offer.\n\n`
+
 /** A candidate-specific preview only: preparing these bytes never sends an offer. */
-export async function renderOfferDocument(s: State, application: Data, terms: Data, snapshot: OfferTemplateSnapshot) {
+export async function renderOfferDocument(s: State, application: Data, terms: Data, snapshot: OfferTemplateSnapshot, previous?: Data) {
   requireThat(snapshot?.reviewedBy, 'Choose a reviewed offer template')
   const body = offerTemplateBody(snapshot.body)
   const normalApprover = offerApprover(s, snapshot.normalApprover, 'Normal approver')
@@ -31,11 +34,23 @@ export async function renderOfferDocument(s: State, application: Data, terms: Da
     return required(terms[field], field)
   }
   // Replacement callbacks keep literal dollar signs and merge-like candidate text unchanged.
-  const merged = body.replace(/\{\{([\s\S]*?)\}\}/g, (_match, field: string) => mergeValue(field.trim() as OfferMergeField))
-  const revisedDate = terms.replaces && !/\{\{\s*startDate\s*\}\}/.test(body)
-    ? `Revised start date: ${terms.startDate}. This date supersedes any other start date in this offer.\n\n`
-    : ''
-  const text = 'PREPARED, UNSENT — Lodge has not sent this offer.\n\n' + revisedDate + merged
+  const merge = (startDate: string) => body.replace(/\{\{([\s\S]*?)\}\}/g, (_match, field: string) => {
+    const key = field.trim() as OfferMergeField
+    return key === 'startDate' ? required(startDate, key) : mergeValue(key)
+  })
+  let merged = merge(terms.startDate)
+  if (previous) {
+    // A live merge value can drift after signing, for example after a candidate name correction.
+    // In that case keep the signed wording and place the revised date above it.
+    const priorText: string = previous.document.text
+    const priorBody = priorText.startsWith(PREVIEW_HEADER) ? priorText.slice(PREVIEW_HEADER.length) : priorText
+    const priorRevision = revisedStart(previous.startDate)
+    const signedBody = previous.replaces && priorBody.startsWith(priorRevision) ? priorBody.slice(priorRevision.length) : priorBody
+    if (!/\{\{\s*startDate\s*\}\}/.test(body) || signedBody !== merge(previous.startDate)) {
+      merged = revisedStart(terms.startDate) + signedBody
+    }
+  }
+  const text = PREVIEW_HEADER + merged
   return {
     text, sha256: await sha256(text),
     template: { id: snapshot.templateId, version: snapshot.version, name: snapshot.name },

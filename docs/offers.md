@@ -67,3 +67,5 @@ history. The original hire and opening fill still count once.
 Installation archives keep both signed versions and their certificates. Recruiters
 can download them after restore. Any unfinished signing request needs a new
 invitation, and old signing and copy links stay with the source installation.
+If an older archive contains live signing access, create a fresh export from the
+source installation before restoring it.

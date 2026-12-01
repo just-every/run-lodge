@@ -50,7 +50,7 @@ export function Offers({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate: Pag
       <OfferDocument offer={o} app={app} v={v} w={w} mutate={mutate} />
       <EsignPanel offer={o} app={app} w={w} mutate={mutate} />
       <p><a href={`/api/lodge/download/packet/${o.id}`}>Approval packet (JSON)</a>{o.status === 'accepted' && <> · <a href={`/api/lodge/download/handoff/${o.id}`}>HR handoff (JSON)</a></>}</p>
-      {app.status === 'hired' && o.status === 'accepted' && o.signature?.kind === 'native' && !hasDraft && <details><summary>Revise start date and re-sign</summary>
+      {!w.actor.agent && app.status === 'hired' && o.status === 'accepted' && o.signature?.kind === 'native' && !hasDraft && <details><summary>Revise start date and re-sign</summary>
         <Form label="Prepare replacement offer" compact onSubmit={x => mutate('offer-revise-start-date', { id: o.id, startDate: x.startDate })}>
           <Field label="New start date" name="startDate" type="date" defaultValue={o.startDate} />
         </Form>

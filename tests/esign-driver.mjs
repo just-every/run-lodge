@@ -33,7 +33,7 @@ async function patch(h, id, change) {
 }
 const aged = (h, id) => patch(h, id, e => { if (e.gate.current) e.gate.current.issuedAt = '2026-01-01T00:00:00.000Z' })
 
-async function scenario(h, { native = true } = {}) {
+async function scenario(h, { native = true, countersign = true } = {}) {
  await h.command('business', BUSINESS)
  const manager = await h.member('preparer@example.test', ['manager'], 'Morgan Preparer')
  const normal = await h.member('normal@example.test', ['approver'], 'Parker Normal')
@@ -46,7 +46,7 @@ async function scenario(h, { native = true } = {}) {
  if (native) await cmd('esign-signer', { email: 'dana.signer@example.test' })
  const body = 'Dear {{candidateName}},\n{{title}} in {{location}}, {{employmentType}}.\nPay {{pay}}, starting {{startDate}}.\nBonus {{bonus}}; equity {{equity}}.\n{{contingencies}}\n{{terms}}'
  const input = { name: 'Native offer', body, normalApprover: 'normal@example.test', exceptionApprover: 'exception@example.test', contingencies: 'Subject to employer-reviewed work authorization requirements.', reviewed: true }
- const template = await cmd('offer-template', native ? { ...input, native: true, countersign: true, signer: 'dana.signer@example.test' } : input)
+ const template = await cmd('offer-template', native ? { ...input, native: true, countersign, signer: 'dana.signer@example.test' } : input)
  const job = await cmd('vacancy', { title: 'Site superintendent', location: 'Brooklyn, NY', headcount: 3, manager: 'preparer@example.test', compensation: { currency: 'USD', min: 9000000, max: 11000000, period: 'year' } }, manager)
  await cmd('rubric', { id: job.id, criteria: [{ name: 'Safety', description: 'Explains safe site operations' }] }, manager)
  await cmd('interview-plan', { id: job.id, plan: [{ name: 'Work review', stageName: 'Interview' }] }, manager)
@@ -61,20 +61,21 @@ async function scenario(h, { native = true } = {}) {
 }
 
 export async function seedReplacementArchive(h) {
- const t = await scenario(h)
+ const t = await scenario(h, { countersign: false })
  const email = 'archive.signer@example.test', name = 'Archive Signer'
  const applied = await t.person(name)
  await t.cmd('esign-disclosure', { reviewed: true })
- const send = async offer => {
+ const send = async (offer, choices) => {
   await t.approve(offer)
-  const sent = await h.send('/api/lodge/esign/send', { offer: offer.id }, t.manager)
+  const sent = await h.send('/api/lodge/esign/send', { offer: offer.id, ...choices }, t.manager)
   assert.equal(sent.status, 200)
+  assert.equal(sent.value.countersign.required, true)
   const path = '/sign/' + await linkOf(h, email, 'sign')
   assert.equal((await h.send(path + '/code', form({}))).status, 200)
   return { sent: sent.value, path }
  }
- const complete = async offer => {
-  const { sent, path } = await send(offer)
+ const complete = async (offer, choices) => {
+  const { sent, path } = await send(offer, choices)
   const verified = await h.send(path + '/verify', form({ code: await codeOf(h, email) }))
   assert.equal(verified.status, 303)
   assert.equal((await h.send(path + '/agree', form({ version: '1', box: 'yes' }), verified.cookie)).status, 303)
@@ -84,10 +85,13 @@ export async function seedReplacementArchive(h) {
   return { path, copyPath: '/copy/' + await linkOf(h, email, 'copy') }
  }
  const initial = await t.offerFor(applied, 0)
- const original = await complete(initial)
+ const original = await complete(initial, { countersign: true, signer: 'dana.signer@example.test' })
+ await t.cmd('correct-candidate', { ...applied.candidate, name: 'Archive Signer Corrected', reason: 'Updated the candidate profile after signing' })
  const replacement = await t.cmd('offer-revise-start-date', { id: initial.id, startDate: '2026-12-14' }, t.manager)
+ assert.equal(replacement.document.text, initial.document.text.replace('\n\n', '\n\nRevised start date: 2026-12-14. This date supersedes any other start date in this offer.\n\n'))
  const revised = await complete(replacement)
  const draft = await t.cmd('offer-revise-start-date', { id: replacement.id, startDate: '2026-12-28' }, t.manager)
+ assert.equal(draft.document.text, replacement.document.text.replace(replacement.startDate, draft.startDate))
  const pending = await send(draft)
  const signed = (await h.state(t.manager)).offers.filter(o => [initial.id, replacement.id].includes(o.id))
  return { initial, replacement, draft, signed, original, revised, pending }
@@ -374,6 +378,7 @@ export async function checkEsign() {
   assert.equal(newHandoff.value.startDate, startDate)
   assert.equal(newHandoff.value.signature.sha256, current.signature.sha256)
   assert.equal(newHandoff.value.offerAcceptedAt, handoff.value.offerAcceptedAt)
+  for (const id of [offer.id, replacement.id]) assert.equal((await h.send('/api/lodge/download/handoff/' + id, undefined, interviewer)).status, 404)
   const savedHandoff = await handoffFor(offer.id)
   assert.equal(savedHandoff.status, 200)
   assert.equal(savedHandoff.value.startDate, startDate, 'the original handoff URL now serves the signed replacement')
@@ -486,8 +491,51 @@ async function fits(page, label) {
  assert.ok(scroll <= width + 1, `${label}: no sideways scrolling (${scroll} > ${width})`)
 }
 
+export async function replacementWorkspacePage(browser, { origin, evidence }) {
+ for (const width of browserWidths) {
+  const h = await harness()
+  const context = await browser.newContext({ viewport: { width, height: 900 } })
+  try {
+   const { draft, replacement } = await seedReplacementArchive(h)
+   await h.command('offer-outcome', { id: draft.id, outcome: 'withdrawn', reason: 'Correct the proposed date' })
+   const recruiter = await h.signIn('preparer@example.test')
+   // The workspace loads from rer dev. Route its API calls to the signing fixture's real Worker and D1.
+   await context.route(origin + '/api/lodge/**', async route => {
+    const request = route.request(), url = new URL(request.url())
+    const response = await h.send(url.pathname + url.search, request.method() === 'GET' ? undefined : request.postDataJSON(), recruiter)
+    await route.fulfill({ status: response.status, contentType: response.headers.get('content-type'), body: response.text })
+   })
+   const page = await context.newPage()
+   await page.goto(origin + '/app?application=' + replacement.application)
+   await page.getByRole('tab', { name: 'Decisions', exact: true }).click()
+   assert.equal(await page.getByRole('link', { name: 'Signed offer (PDF)' }).count(), 2)
+   assert.equal(await page.getByRole('link', { name: 'Completion certificate (PDF)' }).count(), 2)
+   await page.getByText('Revise start date and re-sign', { exact: true }).click()
+   await page.getByLabel('New start date').fill('2027-01-04')
+   await page.getByRole('button', { name: 'Prepare replacement offer' }).click()
+   await page.getByText('Replacement offer. The current signed start date stays in the HR handoff until this offer is fully signed.').waitFor()
+   const [approval] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/command/request-offer-approval')),
+    page.getByRole('button', { name: 'Request document approval' }).click(),
+   ])
+   assert.equal(approval.status(), 200)
+   const state = await h.state(recruiter)
+   const newDraft = state.offers.find(o => o.status === 'draft' && o.replaces === replacement.id)
+   assert.equal(newDraft.startDate, '2027-01-04')
+   assert.equal(newDraft.approval?.status, 'pending')
+   assert.equal(await page.getByRole('link', { name: 'HR handoff (JSON)' }).getAttribute('href'), '/api/lodge/download/handoff/' + replacement.id)
+   await fits(page, 'start-date replacement')
+   await page.screenshot({ path: join(evidence, `OFFER-005-replacement-${width}.png`), fullPage: true })
+  } finally {
+   await context.close()
+   await h.close()
+  }
+ }
+}
+
 export async function esignPage(browser, { root, origin, run, evidence, ownerEmail }) {
  await candidateScreens(browser, evidence)
+ await replacementWorkspacePage(browser, { origin, evidence })
  await run('esign-disclosure', { reviewed: true, contactName: 'Example hiring desk', contactEmail: 'hiring@example.test' })
  const body = 'Dear {{candidateName}},\nWe offer {{title}} at {{location}}, {{employmentType}}, from {{startDate}}.\nPay {{pay}}. Bonus {{bonus}}. Equity {{equity}}.\n{{contingencies}}\n{{terms}}'
  const template = await run('offer-template', { name: 'Native signed offer', body, contingencies: 'Subject to the employer-reviewed work authorization requirements.', normalApprover: 'approver@dev.localhost', exceptionApprover: ownerEmail, native: true, countersign: true, signer: ownerEmail, reviewed: true })

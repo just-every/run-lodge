@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5c9d7c4bc30f807e56851a293d1753f5105b82aef247c36e392324767fb3405d",
+      "sha256": "38b0bcf28a2b54ba903553018968e98c1ed161b7c712a3d4b2e640b31a9cacc2",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ef146ab1a49b8a2343bc9cf861e6b2ffe968acd2d3ad8866495636fadaeae601",
+      "sha256": "99978ea429341d684acf7149a49fc06408c40f060b7d1482eb9b44a4ed1fd45e",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "3a73f32e2fdb7bc17934ff9c5ad8558362e71f58c02420635b206afc6441cb68",
+      "sha256": "febdbaaf8c3147a61362e89e128ec54e875d62f1a7bde1635db9ff4d05a1b71b",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -243,7 +243,7 @@
       "executable": false
     },
     "docs/offers.md": {
-      "sha256": "e878c3eece884851cfe6496e1dd2ca1facf90f63b0b913898ab86366298c6e81",
+      "sha256": "423d08661d48481fc38ba990f4f80e8a04c30e5803586c312862f46e7e223496",
       "executable": false
     },
     "docs/people-and-roles.md": {
@@ -1515,7 +1515,7 @@
       "executable": false
     },
     "src/lodge/esign/envelope.ts": {
-      "sha256": "d4b454e1256279c0ab31690da987e8784835935f7ca482edd48333f787794aa4",
+      "sha256": "1c51477485832a478703f7541387cf443fa127e7ebbbc86285bd60f2e916ec90",
       "executable": false
     },
     "src/lodge/esign/flow.ts": {
@@ -1823,7 +1823,7 @@
       "executable": false
     },
     "src/lodge/records/offers.ts": {
-      "sha256": "1a3ab708cdf59bb8f9b0bf498638d5012df2f667c671c555fc514a7350e6016f",
+      "sha256": "4e7cd63e9f4ee31daa23a37c3c4bd23e90febae354c0bb6dbbcde720f943caf8",
       "executable": false
     },
     "src/lodge/records/openings.ts": {
@@ -2047,7 +2047,7 @@
       "executable": false
     },
     "src/lodge/views/offer-document.ts": {
-      "sha256": "97081dfbad11141a8484df2ceafc5fcb6d40c79c6374aa08841fc9dfb3d17488",
+      "sha256": "329efd7b5a39446784be94495e6738e99a9c91a7ca8f8be818da22ec244aa2c1",
       "executable": false
     },
     "src/lodge/views/offer-exports.ts": {
@@ -4459,7 +4459,7 @@
       "executable": false
     },
     "src/ui/decisions.tsx": {
-      "sha256": "0dd762065682f6c15f2f927f1e9a830a475a9bf7dfd04b9bf911803184fb4a45",
+      "sha256": "2bf586909c1022cdc89319b5411707505e670b896adf953d30d18c4b1546d31c",
       "executable": false
     },
     "src/ui/delay-analysis.tsx": {
@@ -5055,7 +5055,7 @@
       "executable": false
     },
     "tests/esign-driver.mjs": {
-      "sha256": "5959c9d8671ba28994394c5ca3a901ee437f9d785142754d47539e707d32c681",
+      "sha256": "9a80e92578f5d2358c9fb3d282ef33875541def1d192a1fc1f2c9f1f6b0a5ef3",
       "executable": false
     },
     "tests/events-page.mjs": {

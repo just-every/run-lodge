@@ -72,7 +72,7 @@ export async function reviseOfferStartDate(s: State, a: Actor, b: Data) {
 
   const snapshot = templateVersion(s, previous.document.template)
   const fields = { ...terms(s, 'offer', previous), startDate, replaces: previous.id }
-  const document = await renderOfferDocument(s, app, fields, snapshot)
+  const document = await renderOfferDocument(s, app, fields, snapshot, previous)
   // Keep a countersignature required even if the first sender added it to an optional template.
   if (envelope.countersign.required) document.signing = { native: true, countersign: true, signer: envelope.countersign.signer }
   const record = s.put('offer', uid(), { ...fields, document, status: 'draft', createdBy: a.email, createdAt: now() })
