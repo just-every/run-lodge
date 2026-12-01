@@ -5127,7 +5127,7 @@
       "executable": false
     },
     "tests/hiring-reports.test.mjs": {
-      "sha256": "27066c3c23188c866f334ab8e3f8e05acb40eb35dfde41dd570052c9afe7b716",
+      "sha256": "65b1b7fda5e5bb8690606d21d4337b85b1bac2a53bc8d1b0a6e49d0b69085e3b",
       "executable": false
     },
     "tests/hiring-security.test.mjs": {
