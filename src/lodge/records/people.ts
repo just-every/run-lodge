@@ -10,6 +10,11 @@ import { VACANCY_PAY_CURRENCIES } from '../core/labels'
 export function business(s: State, a: Actor, b: Data) {
   requireThat(a.owner, 'Only the owner can change business settings', 403)
   const current = s.find('business', 'main')
+  const previousCurrency = current?.vacancyPayCurrency ?? 'USD'
+  const vacancyPayCurrency = oneOf(b.vacancyPayCurrency ?? previousCurrency, VACANCY_PAY_CURRENCIES, 'Vacancy pay currency')
+  if (vacancyPayCurrency !== previousCurrency) {
+    requireThat(!s.scan('vacancy').some(v => v.status === 'open' && !v.imported), 'Unpublish open vacancies before changing the vacancy pay currency', 409)
+  }
   const notice = text(b.privacyNotice, 'Applicant privacy notice', 20000)
   const notices: Data[] = current?.notices ?? []
   // Each wording change is a new notice version; submissions record the version they saw.
@@ -23,7 +28,7 @@ export function business(s: State, a: Actor, b: Data) {
     timeZone: zone(b.timeZone),
     // When a scorecard falls due after its interview ends; the interviewer activity report measures against it.
     scorecardDueHours: integer(b.scorecardDueHours ?? current?.scorecardDueHours ?? 24, 'Scorecard due (hours after the interview)', 1, 336),
-    vacancyPayCurrency: oneOf(b.vacancyPayCurrency ?? current?.vacancyPayCurrency ?? 'USD', VACANCY_PAY_CURRENCIES, 'Vacancy pay currency'),
+    vacancyPayCurrency,
     notices,
     ...(current?.payRules ? { payRules: current.payRules } : {}),
   })

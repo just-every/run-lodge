@@ -53,7 +53,8 @@ cookie or sign-in URL in a task, log or source file.
 `POST /api/lodge/command/:op` with a JSON object. A 409 means a record you read
 or your access changed, or a precondition failed: read the message and fresh
 state; nothing is retried automatically. Operations: `business` (owner only,
-`vacancyPayCurrency` is `USD` by default and also accepts `CAD`;
+`vacancyPayCurrency` is `USD` by default and also accepts `CAD`. Unpublish open
+vacancies before changing it.
 `scorecardDueHours` defaults to 24), `member`,
 `kickoff` (a hiring manager's job intake: `title`, `purpose`, `mustHave`, `niceToHave`,
 `plan` of `{ name, interviewers }`, USD `payRange`, `headcount`, `targetStart`; send its `id` to edit),

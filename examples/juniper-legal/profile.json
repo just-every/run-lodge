@@ -18,6 +18,9 @@
   "department": {
     "name": "Workplace Investigations"
   },
+  "office": {
+    "name": "Toronto, ON"
+  },
   "vacancy": {
     "title": "Employment Law Associate",
     "location": "Toronto, ON",

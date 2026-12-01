@@ -129,12 +129,9 @@ export function employerBrand(s: State): PublicEmployerBrand | null {
 const escape = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!))
 
 /** Insert inside the public page's main element, including in an embedded careers page. */
-export function brandHtml(brand: PublicEmployerBrand | null, employerName: string): string {
-  if (!brand) return ''
-  const image = brand.logo ? logo(brand.logo) : null
-  const intro = optionalText(brand.intro, 'Employer introduction', 8000)
-  const identity = image ? `<img src="/careers/logo" alt="${escape(employerName)} logo">` : `<strong>${escape(employerName)}</strong>`
-  return `<header class="employer-brand">${identity}${intro ? `<p>${escape(intro).replace(/\n/g, '<br>')}</p>` : ''}</header>`
+export function brandHtml(brand: PublicEmployerBrand, employerName: string): string {
+  const identity = brand.logoSrc ? `<img src="${escape(brand.logoSrc)}" alt="${escape(employerName)} logo">` : `<strong>${escape(employerName)}</strong>`
+  return `<header class="employer-brand">${identity}${brand.intro ? `<p>${escape(brand.intro).replace(/\n/g, '<br>')}</p>` : ''}</header>`
 }
 
 /** Serve as /careers/brand.css. Apply employer-careers to the public html and main elements. */

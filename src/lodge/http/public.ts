@@ -39,7 +39,7 @@ export async function careersDocument(c: C, next: () => Promise<void>) {
   if (!c.res.headers.get('content-type')?.includes('text/html') || !/^\/(jobs|embed)(\/|$)/.test(new URL(c.req.url).pathname)) return
   const s = await load(c.env.DB), brand = employerBrand(s)
   if (!brand) return
-  const name = s.get('business', 'main').name
+  const name = s.find('business', 'main')?.name ?? branding.name
   const frame = await themeFrame(theme)
   let html = await c.res.text()
   html = html.replace('class="rer-themed"', 'class="rer-themed employer-careers"').replace('class="lodge-public', 'class="employer-careers lodge-public')

@@ -17,9 +17,10 @@ local installation with fictional records.
 2. Under **People → Employer careers site → Careers branding**, copy the
    `careersBrand` values. The deep green is `#245743`. Open `/jobs` signed out
    to see the firm name and introduction.
-3. Under **People → Departments and offices**, create **Workplace
-   Investigations**. In **Vacancies → New vacancy**, choose that **Managed department**
-   and enter the **Employment Law Associate** vacancy from the profile. Pay
+3. Under **People → Departments and offices**, create the **Workplace
+   Investigations** department and the **Toronto, ON** office. In **Vacancies →
+   New vacancy**, select them under **Managed department** and **Office**, then
+   enter the **Employment Law Associate** vacancy from the profile. Pay
    fields take dollar amounts in the form, so enter CAD 125,000–150,000 a year
    as `125000` and `150000`. The profile stores amounts in cents for the API.
    Pick the local owner as manager for this example.
@@ -43,7 +44,7 @@ toolchain, run the example against a fresh Worker and D1 database:
 node --test examples/juniper-legal/journey.test.mjs
 ```
 
-The test applies the profile through Lodge's native HTTP commands, then checks
-the branded public roles, job and receipt pages, the CAD pay range, the vacancy
-list, category search and export, and the scorecard due time. See
+The test applies the profile through Lodge's native HTTP commands. It checks
+the public pages, embed and job board, the vacancy list, category search and
+export, the scorecard due time, and an archive restore into a separate database. See
 [Adapt Lodge for a business](../../ADAPTING.md) for the extension points.

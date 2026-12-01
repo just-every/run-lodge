@@ -48,17 +48,18 @@ purpose from the employer settings.
 Under **People → Business**, the owner can change **Scorecards fall due (hours
 after the interview ends)**. It starts at 24 elapsed hours. **Overview →
 Interviewer activity** uses the setting for the due date and to classify
-submitted and missing scorecards. This count includes evenings and weekends.
+submitted and missing scorecards. The same deadline appears on each member’s
+home dashboard. This count includes evenings and weekends.
 Scheduled reminders have their own settings.
 
 Choose **Vacancy pay currency** in the same form for ordinary postings. USD is
 the default, and CAD is available for a Canadian installation. A single-location
 vacancy can use one job-wide range. For multiple approved offices, fill a range
 for each office in the configured currency. The selected currency governs
-publication. Changing it can hide existing listings until their terms match and
-are approved again. Review local posting, pay and privacy requirements before
-real intake. The kickoff form, generated offer documents and reviewed structured
-job listing metadata still use their existing USD flows.
+publication. To switch currencies, unpublish open vacancies, save the new
+currency, then edit each pay range and obtain a fresh approval before publishing.
+Review local posting, pay and privacy requirements before real intake. The
+kickoff form and generated offer documents still require USD.
 
 Finish [the vacancy, rubric, approval and publication steps](docs/first-vacancy.md).
 Check `/jobs` in a signed-out browser and submit a fictional application. Check
