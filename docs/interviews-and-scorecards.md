@@ -97,6 +97,9 @@ Under **Interviews**, open **Find a substitute** for the upcoming interview.
 Choose the outgoing panellist and enter the qualifications, recorded candidate
 availability and proposed times. Lodge keeps the other panellists and checks the
 recorded constraints for each proposed substitute.
+If anyone has already recorded a decision about recording, schedule a new
+interview for the new panel. The prior decisions and evidence belong to the
+original interview.
 
 Review the panel and times you want to offer, then press **Apply substitute and
 offer new times**. This clears the old booking, updates the existing interview

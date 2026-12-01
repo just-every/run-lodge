@@ -239,11 +239,11 @@
       "executable": false
     },
     "docs/interviews-and-scorecards.md": {
-      "sha256": "5d0668f5d8243e695d563ca351a9bfe8bb810b7de0342fb323ff8af9c589c0e3",
+      "sha256": "a08499afa625fa9c23d5f8e8c137e9b629cca9f72c78689ebd2324402b2ba016",
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "965497602d7555355fadfc0d1d310cd86ea534d7a44f30eca03f7dae4bd3ceae",
+      "sha256": "f9b7a6f87e1338b8c2de5521b0a7b9f23ce777754518845451dd373c23e0b17a",
       "executable": false
     },
     "docs/offers.md": {
@@ -415,7 +415,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "39ecc24453ac8fc1ea37e7a9e4171304db70f0d0491ba225559884943649b17e",
+      "sha256": "974844b28460c03c624ca8a16770532708f8698234d1cecc47ebef26119f3f75",
       "executable": false
     },
     "LICENSE": {
@@ -1783,11 +1783,11 @@
       "executable": false
     },
     "src/lodge/move-in/greenhouse-harvest.ts": {
-      "sha256": "c3727dbd4104739779de0ca6664922c41c90f3526864fc97a9c884d6f7e29525",
+      "sha256": "837c9bac50ac4271274323fc5a63dc6ad7d3dda7af8997ad70ddefb7fbdba29b",
       "executable": false
     },
     "src/lodge/move-in/greenhouse.ts": {
-      "sha256": "05ecca56eeb2080ff95f402d5a560e5334ea703284cdc68612a33a18fb88423c",
+      "sha256": "89e9afcc6d910ebf6ed978a9d8eb17617b71bade4eb055a3332900082f501513",
       "executable": false
     },
     "src/lodge/move-in/imports.ts": {
@@ -2151,7 +2151,7 @@
       "executable": false
     },
     "src/lodge/scheduling/planner.ts": {
-      "sha256": "a5096e3dd8e01468fe981fe38b8be2d25bf46e7eabb978f434ebffd410e4c4d2",
+      "sha256": "ae12ec1e21e3f3b67c398b8076d95d170fa1a9e93f74f7d2ce0734d1788fbec5",
       "executable": false
     },
     "src/lodge/scheduling/pools.ts": {
@@ -5355,7 +5355,7 @@
       "executable": false
     },
     "tests/interview-day-flow.mjs": {
-      "sha256": "2e4e0ec80d63b718042f8889325ef1cd61df91b2ab53372198f6f671b34d0c2c",
+      "sha256": "c6f7878a15db20eaf943a41bcfd2f1cece837d91a030e36b9952eea7d0cfcc2b",
       "executable": false
     },
     "tests/language-fixtures.mjs": {
@@ -5407,7 +5407,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "5d16cb09e978d05d69b76c056996d76a0be5b33eb0a7cf6addef4022d64437ba",
+      "sha256": "33959d58d8f9419fb4f773d73dfc0c534471be01c694103174e3929019d89f17",
       "executable": false
     },
     "tests/notify-driver.mjs": {
@@ -5439,7 +5439,7 @@
       "executable": false
     },
     "tests/portability-cli.mjs": {
-      "sha256": "b595cc2c5449cb31e133752a001d49ced5d624892ba22135e748753503300e66",
+      "sha256": "2f5f24b4c14535809c076ed2592f6b1e1bd1f400d0d3e350d0d747b16b43534a",
       "executable": false
     },
     "tests/portability.test.mjs": {

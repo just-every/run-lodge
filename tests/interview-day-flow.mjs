@@ -310,6 +310,16 @@ export async function checkInterviewDay(t) {
   assert.ok(releasedKit.value.feedback.interviews.some(group => group.cards.some(card => card.author === a && card.takeaways === oldCard.takeaways)))
   assert.equal(providerCalls, callsBefore, 'local rebooking contacts no providers')
 
+  const nextReplacement = { ...replacementInput, poolVersion: currentPool.version, replacement: { interview: interview.id, outgoing: b }, sessions: [{ ...replacementInput.sessions[0], starts: ['2027-03-15T19:00:00Z'] }] }
+  const draftBeforeConsent = await create(nextReplacement)
+  assert.equal((await review(draftBeforeConsent)).status, 200)
+  await cmd('transcript-consent', { interview: interview.id, participant: 'self', decision: 'declined', version: 0 }, sessions[1])
+  const refused = await apply(draftBeforeConsent)
+  assert.equal(refused.status, 409)
+  assert.match(refused.text, /Recording decisions belong to this panel/)
+  assert.equal((await send('/api/lodge/command/interview-day', nextReplacement, manager)).status, 409)
+  assert.deepEqual(await readInterview(), booked, 'replacement cannot change the panel attached to recording decisions')
+
   await cmd('move', { application: app.id, to: 'withdrawn', closeReason: 'other-offer', reason: 'Synthetic journey completed' }, manager)
   const erase = await send('/api/lodge/delete-candidate', { candidate: added.candidate.id, confirm: added.candidate.name, reason: 'Synthetic erasure request' }, h.owner)
   assert.equal(erase.status, 200, erase.text)

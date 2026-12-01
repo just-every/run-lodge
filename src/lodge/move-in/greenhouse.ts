@@ -261,14 +261,14 @@ export async function buildGreenhouse(filename: string, bytes: Uint8Array, entri
     const v = row.values
     const created = timestamp(row, 'created_at'), updated = timestamp(row, 'updated_at')
     const knownDate = updated || created
-    if (!knownDate) warn(row, 'No source date for the retention deadline; set one in Lodge.')
+    if (!knownDate) warn(row, 'No source date for the retention deadline; the candidate is due for retention review.')
     mapped('candidate', 'candidate', row, {
       name: [v.first_name, v.last_name].map(s => s.trim()).filter(Boolean).join(' ') || v.preferred_name || '(no name)',
       preferredName: v.preferred_name ?? '', email: emails.get(id) ?? '', phone: phones.get(id) ?? '',
       location: '', headline: [v.title, v.company].filter(Boolean).join(' · '), skills: '', private: flag(v.private) !== false || confidentialCandidates.has(id),
       source: 'Greenhouse import', createdAt: created, sourceUpdatedAt: updated,
       consent: { basis: 'imported', talentPool: false, at: created, recordedBy: 'import' },
-      retainUntil: knownDate ? new Date(Date.parse(knownDate) + retentionDays * 86_400_000).toISOString().slice(0, 10) : '',
+      retainUntil: knownDate ? new Date(Date.parse(knownDate) + retentionDays * 86_400_000).toISOString().slice(0, 10) : '1970-01-01',
     })
   }
   for (const { row, job, stage, stageName } of linked) {

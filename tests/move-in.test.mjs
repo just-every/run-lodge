@@ -190,7 +190,7 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     assert.deepEqual(report.missingAttachments, [{ candidate: '20', name: 'Lee Moreno', file: 'resumes/501/missing.pdf' }])
     assert.deepEqual(report.orphanedAttachments, ['resumes/999/stray.pdf'])
     assert.deepEqual(report.omitted.map(o => o.file), ['offers.json'])
-    assert.ok(report.notes.some(note => note.includes('1 candidate records have no readable activity or creation date')))
+    assert.ok(report.notes.some(note => /1 candidates? are? due for retention review.*no readable activity or creation date/.test(note)))
     assert.equal(plan.counts.effects, 10)
     assert.equal(plan.counts.rejected, 6)
     assert.match(plan.rejected.find(r => r.sourceId === '402').reason, /from that application’s job/)
@@ -229,6 +229,8 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     assert.equal(s.members.length, 3, 'source users do not become members')
     assert.deepEqual([lee.consent.basis, lee.consent.talentPool], ['imported', false])
     assert.equal(lee.retainUntil, '2027-10-05')
+    const undated = s.candidates.find(c => c.name === 'Pat Vale')
+    assert.ok(s.retention.due.some(c => c.candidate === undated.id), 'an undated Harvest candidate reaches the retention queue')
     const publicJobs = await send('/jobs')
     assert.ok(!publicJobs.text.includes('Estimator') && !publicJobs.text.includes('Private search'))
     const draft = { application: rejected.id, purpose: 'acknowledgement', subject: 'Hello', body: 'Hello Lee' }
@@ -361,7 +363,9 @@ test('MIG-001 Greenhouse S3 snapshot imports linked recruiting history once, wit
     assert.deepEqual([person.headline, person.email, person.phone, person.retainUntil, person.consent.talentPool],
       ['Bridge Engineer · Atelier "Nord", Inc.', 'ines.munoz@example.test', '+1 514 555 0183', '2026-10-14', false])
     assert.equal(s.candidates.find(c => c.name === '李 美玲').email, '')
-    assert.equal(s.candidates.find(c => c.name === 'Sam').createdAt, '')
+    const undated = s.candidates.find(c => c.name === 'Sam')
+    assert.equal(undated.createdAt, '')
+    assert.ok(s.retention.due.some(c => c.candidate === undated.id), 'an undated BIC candidate reaches the retention queue')
     assert.equal(s.candidates.find(c => c.name === 'Kofi Mensah').private, true, 'a confidential-only candidate stays private during partial apply or undo')
     assert.equal(job.status, 'imported')
     assert.deepEqual(job.stages.map(stage => stage.name), ['Application Review', 'Onsite, "Panel"'])

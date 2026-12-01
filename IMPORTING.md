@@ -43,9 +43,10 @@ feedback permissions, only the owner can read its imported scorecards.
 The application history preserves the source status, but all jobs and
 applications stay inert. Recruiter and interviewer IDs are attribution only.
 Lodge applies the business's retention period from the candidate's last
-source activity or creation date. The preview flags undated candidates for
-retention review. Replaying the same ZIP returns its existing batch and
-preserves the original retention decisions and any later edits.
+source activity or creation date. The preview flags undated candidates, and
+they appear in the retention queue after import. Replaying the same ZIP
+returns its existing batch and preserves the original retention decisions and
+any later edits.
 
 The API uses the same `/api/lodge/import/preview` and `/api/lodge/import/commit`
 routes as Workable. Send `source: "greenhouse"`, `filename` and `base64`,

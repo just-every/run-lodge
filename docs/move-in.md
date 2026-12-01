@@ -123,6 +123,7 @@ linked only to confidential jobs also stay private. Lodge uses the first valid
 email address and phone number per candidate and reports how many additional
 contact rows it skipped. Source timestamps are stored in UTC to millisecond
 precision. Candidate retention starts from the last available source date.
+Candidates without a readable source date are due for retention review after import.
 
 Original CSVs for recognized tables are kept in import custody when their rows
 are readable and their organization can be verified. A file with unreadable

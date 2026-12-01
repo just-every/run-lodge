@@ -129,6 +129,7 @@ function replacementTarget(s: State, app: Data, id: unknown, outgoing: string | 
   const pending = iv.status === 'proposed' && iv.rebooking?.pending
   requireThat(!iv.imported && (pending || (iv.status === 'scheduled' && Date.parse(iv.start) > Date.now())), 'Choose an upcoming interview or one awaiting candidate rebooking', 409)
   requireThat(outgoing ? iv.participants.includes(outgoing) : pending, 'Choose a current panellist to replace', 409)
+  requireThat(!s.find('interview-transcript', iv.id), 'Recording decisions belong to this panel. Schedule a new interview for a different panel.', 409)
   requireThat(applicationCandidate(s, app)?.email, 'The candidate needs an email address to rebook', 409)
   return iv
 }

@@ -197,12 +197,12 @@ export async function buildGreenhouse(filename: string, zipBytes: Uint8Array, en
       name: candidateName(row), email: contact(row.email_addresses).trim().toLowerCase(),
       phone: contact(row.phone_numbers), location: contact(row.addresses),
       headline: [str(row.title), str(row.company)].filter(Boolean).join(' · '), skills: '', private: row.private === true || confidentialOnly,
-      source: 'Greenhouse import', createdAt: str(row.created_at), retainUntil: timestamp === undefined ? null : retentionFrom(timestamp),
+      source: 'Greenhouse import', createdAt: str(row.created_at), retainUntil: timestamp === undefined ? '1970-01-01' : retentionFrom(timestamp),
       consent: { basis: 'imported', talentPool: false, at: str(row.created_at), recordedBy: 'import' },
     })
   }
   if (candidatesWithUnknownJobs.size) report.notes.push('A candidate whose applications refer only to missing jobs is kept private.')
-  if (undated) report.notes.push(`${undated} candidate records have no readable activity or creation date. Review their retention dates after import.`)
+  if (undated) report.notes.push(`${undated} candidates are due for retention review because they have no readable activity or creation date.`)
   for (const record of rows('application')) {
     const row = object(record.payload)
     if (!row || !sourceId(record.sourceId)) { reject(record, 'Application is missing a valid Greenhouse ID'); continue }

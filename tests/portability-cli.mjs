@@ -36,10 +36,8 @@ export async function checkCliPolicy(valid, invalid, documentId) {
   for (const [name,archive] of invalid) {
    await writeFile(join(root,'invalid.rer'),bytes(archive),{mode:0o600})
    const result=await restore('invalid.rer')
-   assert.notEqual(result.code, 0, name)
-   // The staged service test checks the exact policy error. The CLI can
-   // redact that diagnostic, so prove it reached finalization and stayed empty.
-   assert.match(result.output, /lodge_staged_validation|staged; verifying them and publishing the restore/, name)
+   assert.equal(result.code, 4, name + ': ' + result.output)
+   assert.match(result.output, /\blodge_staged_validation\b/, name + ': ' + result.output)
    await inspect(async db => {
     assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM l_records').first()).n,0,name)
     assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM ik_jobs').first()).n,0,name)
