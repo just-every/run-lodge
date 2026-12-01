@@ -64,6 +64,7 @@ export function Overview({ w, mutate, go, follow }: PageProps) {
         })}</ul></section>}
         {(w.coordination.missingScorecards.length > 0 || w.coordination.awaitingTimes.length > 0) && <section className="card">
           <h2>Coordination</h2>
+          {!actor.agent && w.coordination.missingAvailability.length > 0 && <p><button className="link" onClick={() => go('Proposals')}>Track panel availability</button></p>}
           <ul className="list rich">{w.coordination.missingScorecards.map((m: D) => <li key={m.interview + m.interviewer}><button onClick={() => go('Applications', { app: m.application, job: undefined })}><Icon name="clock" /><span><strong>{person(w, m.interviewer)}: scorecard not submitted</strong><small>{m.title.split(':')[0]} with {w.applications.find((a: D) => a.id === m.application)?.candidateName} · {weekday(m.since)} · {daysSince(m.since) ? `${count(daysSince(m.since), 'day')} ago` : 'today'}</small></span></button></li>)}
             {w.coordination.awaitingTimes.map((t: D) => <li key={t.interview}><button onClick={() => go('Applications', { app: t.application, job: undefined })}><Icon name="calendar" /><span><strong>{w.applications.find((a: D) => a.id === t.application)?.candidateName}: times proposed</strong><small>{t.title.split(':')[0]} · {t.responded.length} of {t.best[0]?.of ?? t.responded.length} on the panel and the candidate have answered</small></span></button></li>)}</ul>
         </section>}

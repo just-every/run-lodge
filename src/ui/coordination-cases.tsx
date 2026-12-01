@@ -34,26 +34,34 @@ export function FeedbackCaseProposal({ p, w, mutate }: Pick<PageProps, 'w' | 'mu
   </article>
 }
 
-/** Operational case work in the existing review surface; no scheduling or contact policy is enabled here. */
-export function CoordinationCases({ w, mutate, follow }: Pick<PageProps, 'w' | 'mutate' | 'follow'>) {
-  const rows: D[] = w.coordination.cases
-  const missing = w.coordination.missingScorecards.filter((fact: D) => !rows.some(row => row.interview === fact.interview && row.panellist === fact.interviewer))
-  if (!rows.length && !missing.length) return null
+type CaseProps = Pick<PageProps, 'w' | 'mutate' | 'follow'>
+
+function CaseSection({ w, mutate, follow, availability = false }: CaseProps & { availability?: boolean }) {
+  const rows: D[] = w.coordination.cases.filter((row: D) => (row.caseType === 'panel-availability') === availability)
+  const facts: D[] = availability ? w.coordination.missingAvailability : w.coordination.missingScorecards
+  const missing = facts.filter(fact => !rows.some(row => row.interview === fact.interview && row.panellist === (fact.panellist ?? fact.interviewer)))
+  if (!rows.length && (!missing.length || w.actor.agent)) return null
   const owners = w.members.filter((m: D) => m.active && !m.agent && (m.owner || m.roles.some((r: string) => ['admin', 'manager'].includes(r))))
-  return <section aria-label="Native feedback cases" className="feedback-case">
-    <h2>Native feedback cases</h2>
-    <p>Track missing feedback with a current human recruiter. These local cases do not verify candidate replies, calendar bookings or connected logistics. Scorecard content stays private until release. No new notices are sent.</p>
-    {!w.actor.agent && missing.map((fact: D) => <div key={fact.interview + fact.interviewer} className="card">
-      <p>{w.applications.find((app: D) => app.id === fact.application)?.candidateName} · {fact.title} · waiting for {person(w, fact.interviewer)}</p>
-      <Form label="Open feedback case" onSubmit={() => mutate('coordination-discover', { application: fact.application, interview: fact.interview, panellist: fact.interviewer })} />
-    </div>)}
-    {rows.map(row => <article key={row.id} aria-label={'Feedback case for ' + row.candidateName} className="card feedback-case">
+  const title = availability ? 'Panel availability cases' : 'Native feedback cases'
+  const subject = availability ? 'Availability' : 'Feedback'
+  return <section aria-label={title} className="feedback-case">
+    <h2>{title}</h2>
+    <p>{availability ? 'Assign a recruiter to follow up with a panellist. Their saved availability response completes the case.' : 'Track missing feedback with a current human recruiter. Scorecard content stays private until release.'} Lodge sends no notices for these cases.</p>
+    {!w.actor.agent && missing.map(fact => {
+      const panellist = fact.panellist ?? fact.interviewer
+      return <div key={fact.interview + panellist} className="card">
+        <p>{w.applications.find((app: D) => app.id === fact.application)?.candidateName} · {fact.title} · waiting for {person(w, panellist)}</p>
+        <Form label={'Open ' + subject.toLowerCase() + ' case'} onSubmit={() => mutate('coordination-discover', { application: fact.application, interview: fact.interview, panellist, ...(availability ? { caseType: 'panel-availability' } : {}) })} />
+      </div>
+    })}
+    {rows.map(row => <article key={row.id} aria-label={subject + ' case for ' + row.candidateName} className="card feedback-case">
       <h3>{row.candidateName} · {row.title}</h3>
       <p><Status tone={row.status === 'completed' ? 'good' : row.overdue || row.status === 'review-required' ? 'warn' : 'neutral'}>{row.overdue ? 'Overdue · unresolved' : labels[row.status]}</Status></p>
       <p>Responsible panellist: {person(w, row.panellist)} · recruiter: {row.owner ? person(w, row.owner) : 'Human review required'}</p>
       <p>{row.reason}</p>
       {row.nextAction && <p>Next action: {row.nextAction} · deadline: {when(row.deadline)}</p>}
-      {row.confirmation && <p>Submitted feedback confirmed at {when(row.confirmation.submittedAt)}. Content remains under its existing release controls.</p>}
+      {row.confirmation?.submittedAt && <p>Submitted feedback confirmed at {when(row.confirmation.submittedAt)}. Content remains under its existing release controls.</p>}
+      {row.confirmation?.respondedAt && <p>Availability response recorded at {when(row.confirmation.respondedAt)}.</p>}
       <button className="link" onClick={() => follow('/app?application=' + row.application)}>Open application</button>
       {!w.actor.agent && !['completed', 'stopped'].includes(row.status) && <>
         <details><summary>{row.owner ? 'Review ownership and next action' : 'Approve human ownership'}</summary>
@@ -61,10 +69,17 @@ export function CoordinationCases({ w, mutate, follow }: Pick<PageProps, 'w' | '
             <ActionFields row={row} owners={owners} />
           </Form>
         </details>
-        {row.status === 'open' && <Form label="Reconcile native submission" onSubmit={() => mutate('coordination-case', { id: row.id, sources: row.sources, action: 'reconcile' })} />}
-        <details><summary>Stop this local case</summary><Form label="Stop feedback case" onSubmit={values => mutate('coordination-case', { id: row.id, sources: row.sources, action: 'stop', ...values })}><Field label="Reason for stopping" name="reason" /></Form></details>
+        {!availability && row.status === 'open' && <Form label="Reconcile native submission" onSubmit={() => mutate('coordination-case', { id: row.id, sources: row.sources, action: 'reconcile' })} />}
+        <details><summary>Stop this local case</summary><Form label={'Stop ' + subject.toLowerCase() + ' case'} onSubmit={values => mutate('coordination-case', { id: row.id, sources: row.sources, action: 'stop', ...values })}><Field label="Reason for stopping" name="reason" /></Form></details>
       </>}
       <details><summary>Progress history</summary><ol className="history">{row.history.map((event: D, i: number) => <li key={i}><strong>{event.event}</strong><span>{when(event.at)} · {event.by ? person(w, event.by) : 'Native status readback'}</span>{event.reason && <span>{event.reason}</span>}{event.owner && <span>Recruiter: {person(w, event.owner)}</span>}{event.nextAction && <span>{event.nextAction} · {when(event.deadline)}</span>}</li>)}</ol></details>
     </article>)}
   </section>
+}
+
+export function CoordinationCases(props: CaseProps) {
+  return <>
+    <CaseSection {...props} availability />
+    <CaseSection {...props} />
+  </>
 }

@@ -1086,13 +1086,15 @@ Review creates no application, campaign, booking, message record or outbound
 contact. Licensed research, connected replies, Slack campaign approval and
 calendar authority remain unavailable through this native draft door.
 
-## Native missing-feedback cases
+## Native interview coordination cases
 
 The authenticated workspace's coordination facts include native feedback cases.
 A human runs `coordination-discover` with an application, interview and responsible
 panellist from a current missing-scorecard fact. Repeated discovery returns the
 same durable case. Read the current case from state before acting: its
 `sources` array binds the exact application, interview, vacancy and case revisions.
+For panel availability, add `caseType: "panel-availability"` to discovery and
+use a panellist from `coordination.missingAvailability` in workspace state.
 
 Human `coordination-case` actions take `id`, that `sources` array and `action`:
 
@@ -1108,13 +1110,19 @@ The ordinary `decide-proposal` door approves or rejects the exact action.
 Both principal and reviewer need current application authority; stale sources
 require a fresh proposal. Ownership and progress change only after human approval.
 
-Completion means the exact interview's responsible panellist has actually
+Feedback completion means the exact interview's responsible panellist has actually
 submitted the application's current-rubric scorecard. A task, draft, another
 interview's card or agent assertion cannot establish it. Readback includes no
 ratings or private notes. Assignment changes and lost authority require review;
 closed applications and cancelled panels stop the local case. Overdue cases
 remain unresolved. Restored cases require fresh ownership, restored proposals
 are withheld, and candidate erasure removes their case history and packets.
+
+Availability cases use the same human ownership, deadline and stop actions.
+The responsible panellist's own `availability` submission for the exact interview
+completes the case, including a reply with zero available times. Booking or
+canceling the interview stops outstanding cases. Recruiters can track the cases
+from Coordination on the workspace Overview or the Proposals tab.
 
 This native door sends no notice and establishes no connected booking, reply,
 calendar or mailbox completion. Existing communications grants, scorecard

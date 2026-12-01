@@ -101,6 +101,32 @@ export async function coordinationCasePage(browser, { root, origin, run, evidenc
     await reviewed.getByText('Confirmed native completion', { exact: true }).waitFor()
     assert.equal((await current(context, origin)).coordination.cases.find(c => c.id === row.id).confirmation.scorecard, app.id + ':' + second.id + ':' + ownerEmail)
     assert.equal(await cases.getByText('Stopped', { exact: true }).count(), 1, 'the first case retains its explicit human stop across closure and reopening')
+
+    const request = await run('interview', { application: app.id, planItem: published.plan[0].id, participants: [ownerEmail], slots: ['2099-01-02T12:00:00.000Z'] })
+    await page.reload()
+    const nav = page.getByRole('navigation', { name: 'Workspace' })
+    await nav.getByRole('button', { name: 'Overview', exact: true }).click()
+    await page.getByRole('button', { name: 'Track panel availability', exact: true }).click()
+    const availability = page.getByRole('region', { name: 'Panel availability cases', exact: true })
+    await availability.locator('.card').filter({ hasText: candidateName }).getByRole('button', { name: 'Open availability case', exact: true }).click()
+    const followUp = availability.getByRole('article', { name: 'Availability case for ' + candidateName, exact: true })
+    await followUp.getByText('Approve human ownership', { exact: true }).click()
+    await followUp.getByLabel('Current human recruiter').selectOption(ownerEmail)
+    await followUp.getByLabel('Next action', { exact: true }).fill('Follow up on the proposed interview times')
+    await followUp.getByLabel('Deadline with time zone').fill('2099-01-01T12:00:00Z')
+    await followUp.getByRole('button', { name: 'Save reviewed ownership', exact: true }).click()
+    await followUp.getByText('Open', { exact: true }).waitFor()
+    assert.equal((await current(context, origin)).coordination.cases.find(c => c.interview === request.id).owner, ownerEmail)
+    await capture('availability-case-open')
+
+    await followUp.getByRole('button', { name: 'Open application', exact: true }).click()
+    await page.getByRole('tab', { name: 'Interviews', exact: true }).click()
+    await page.getByRole('button', { name: 'Save my availability', exact: true }).click()
+    await page.getByText('Saved.', { exact: true }).waitFor()
+    await nav.getByRole('button', { name: /^Proposals/ }).click()
+    await followUp.getByText('Confirmed native completion', { exact: true }).waitFor()
+    assert.equal(await followUp.getByText(/Availability response recorded at/).count(), 1)
+    await capture('availability-case-completed')
   } catch (error) {
     await page.screenshot({ path: evidence + '/feedback-case-failure.png', fullPage: true })
     throw error
@@ -119,6 +145,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       if (!w.business) await api(owner.context, server.origin, 'business', (await import('./harness.mjs')).BUSINESS)
       await coordinationCasePage(browser, { root, origin: server.origin, run: (op, body) => api(owner.context, server.origin, op, body), evidence: process.env.LODGE_EVIDENCE, ownerEmail: w.actor.email })
     } finally { await owner.context.close() }
-    console.log('Native feedback case browser journey passed at 1440; screens captured at 1440 and 390')
+    console.log('Native feedback and availability case browser journey passed at 1440; screens captured at 1440 and 390')
   } finally { await browser.close(); await server.close() }
 }
