@@ -5079,7 +5079,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "d4b85a083d1736ad5eb7fa27f282e1f93a1225ca17636fd643fa411648385ea4",
+      "sha256": "2b939d86bf68eb6c60e3294bf50307c6bf06925df6001d0951d8b44c60dd0f28",
       "executable": false
     },
     "tests/browser-runtime.mjs": {

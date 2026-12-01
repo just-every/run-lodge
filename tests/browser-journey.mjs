@@ -203,14 +203,14 @@ export async function journey(browser, root, origin, width, evidence) {
     // A select's accessible name includes its chosen option, so pick the plan field by name.
     await manager.page.locator('select[name="planItem"]').selectOption({ index: 1 })
     await manager.page.getByLabel('Interviewers (emails, comma separated)').fill('interviewer@dev.localhost')
-    // Use the UI's own clock, with a week's margin and an unambiguous local hour
-    // so both choices stay upcoming across midnight, DST and the end of the year.
-    const proposedTimes = await manager.page.evaluate(() => [7, 8].map(days =>
-      new Date(Date.now() + days * 86400000).toISOString().slice(0, 10) + 'T10:00'))
+    // Both widths use the same panellist on a shared checkout. Give each its own days.
+    const days = width === 1440 ? [7, 8] : [9, 10]
+    const proposedTimes = await manager.page.evaluate(offsets => offsets.map(days =>
+      new Date(Date.now() + days * 86400000).toISOString().slice(0, 10) + 'T10:00'), days)
     await manager.page.getByLabel('Proposed time 1').fill(proposedTimes[0])
     await manager.page.getByLabel('Proposed time 2').fill(proposedTimes[1])
     await manager.page.getByRole('button', { name: 'Propose interview' }).click(); await saved(manager.page)
-    await manager.page.getByLabel('Confirmed time').selectOption({ index: 2 })
+    await manager.page.getByLabel('Confirmed time').selectOption('1')
     await manager.page.getByRole('button', { name: 'Schedule', exact: true }).click()
     await manager.page.getByRole('link', { name: 'Download calendar invitation (.ics)' }).waitFor()
 
@@ -234,7 +234,10 @@ export async function journey(browser, root, origin, width, evidence) {
     await interviewer.page.getByText('Your scorecard · Strong yes', { exact: false }).waitFor()
     await shot(interviewer.page, evidence, 'scorecard', width)
     // KIT-001: the interviewer opens the interview's kit from its invitation link at this width.
-    const kitFor = (await current(interviewer.context, origin)).interviews.filter(i => i.status === 'scheduled').at(-1)
+    const interviewerState = await current(interviewer.context, origin)
+    const application = interviewerState.applications.find(a => a.candidateName === person)
+    const kitFor = interviewerState.interviews.find(i => i.application === application?.id && i.status === 'scheduled')
+    assert.ok(kitFor, 'the scheduled interview belongs to this application')
     await interviewer.page.goto(origin + '/app?kit=' + kitFor.id)
     await interviewer.page.getByRole('heading', { name: 'Interview kit: Site walk' }).waitFor()
     await interviewer.page.getByRole('heading', { name: 'What this interview assesses' }).waitFor()
