@@ -1,0 +1,5 @@
+job_id,stage_id,order,name,stage_alert_setting,created_at,updated_at,milestones,organization_id
+73120,40002,2,"Onsite, ""Panel""","","","","",80427
+73120,40001,1,"Application Review","","","","",80427
+73121,40001,1,"Application Review","","","","",80427
+73122,40002,1,"Final interview","","","","",80427

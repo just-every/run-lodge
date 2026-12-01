@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1519b168de6031a9ab480b15c8ee28c625ce9efffc7b961a872c71fd31afabe5",
+      "sha256": "caca5f07bfeaae475ddd0c1261004676836dd4147903ce10f8cec798ad737268",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a5cbbe31cc3b9e3d67d1689cf0d33d805cfcb851f8b997b3484111f4c7e034f0",
+      "sha256": "38afa05ef71103d0ec3ba6a8079f183af67adc2eac380157b036ad8dcda6dfc1",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "12bbd4c94fb8f123531e4a255c2ad0dba013f2008015befaa0a4f42d9782657a",
+      "sha256": "f2957640a69f5e30d0d6f1fa5006ac5c5243fc09badda36f6872902019c83b3d",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -239,7 +239,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "c6506770ce56c1e73da8373cd82f641222d54e8d55a757087c2e76f616da2e37",
+      "sha256": "09f4684834f8131bcecc653225c72c1a689b7ee3e0a673d00817fd991bdf6512",
       "executable": false
     },
     "docs/offers.md": {
@@ -260,6 +260,54 @@
     },
     "edition.json": {
       "sha256": "70500de68cc17f7a8b504a447e96d8c2265722ea471c30b9956d8349321569ef",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/application_stages.csv": {
+      "sha256": "7e39fcf6f5a9e60086c139ca01615387c55f64ca3ce968997a4c9084e04484a1",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/applications_jobs.csv": {
+      "sha256": "bed2b01ebe913d4609cb780172b1c346991ca45dc77d6d7f7c1a6990ee350c3b",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/applications.csv": {
+      "sha256": "f18ec38d48c46e3e4b0f77ea8b22fbb66857a592d2d8f6944d8ac43c2725d771",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/candidate_email_addresses.csv": {
+      "sha256": "662275afe4061a5e05af6406e464657543afe4dfd3559dac27cd67e046adcbf1",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/candidate_phone_numbers.csv": {
+      "sha256": "6da58b9d7a75cb2cebb5129cb0556cd6230a5cbae9e7f4424fdc1d2c6b415b21",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/candidates.csv": {
+      "sha256": "dcb61b0056a9dc3d421da5f2e106376b6671e8757ea7b1b05d292c399d1ef039",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/jobs_stages.csv": {
+      "sha256": "14d3fe3def38d2bc8f94abf949b465561841cf5bd3fee674f3c9cfbb2503fb22",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/jobs.csv": {
+      "sha256": "319c6fe069d99dfb4bf19e42d1bb959d6a0173960bf2d96b93dfe19a631c5833",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/organizations.csv": {
+      "sha256": "1cbcdeb31f9d6d796e80d390a34b95b02003970c5a099859edb2efa32e1a6735",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/README.md": {
+      "sha256": "7f2f49cae1cf8614bf6bbfd7300c6a285fd9a00f25216d471e33fb4c852c46a5",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/rejection_reasons.csv": {
+      "sha256": "8741d53b6e5494850ead087a8ae3132cab579a558296aaffe2ccc9380c552bde",
+      "executable": false
+    },
+    "fixtures/greenhouse-bic-s3/sources.csv": {
+      "sha256": "878b727d68f3e24281a9d7862f55930d5547736ce53b9f78b5490e51f4da01d7",
       "executable": false
     },
     "fixtures/workable-full-export/7001/5001-dana-whitfield/dana-resume.txt": {
@@ -323,7 +371,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "42bd1869f1e44cfb3dbf8a82ae23185b174ba08b5c00d64ca40037d1fe3a8d22",
+      "sha256": "e87be1710286435e63d22cd8849df31551eba3fd8af3b06a80a7ff35f6b77196",
       "executable": false
     },
     "LICENSE": {
@@ -767,7 +815,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "4a9e18d92c47fbc06639aa1ce9ce9bb4ad4f27752ca99be40e77ac62b0cb7cc4",
+      "sha256": "04a101b0c650f904c7e6b8c3d4575a051e157b318c4b1004963099e9701a6b68",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -5195,7 +5243,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "3e38801f38573bbef3f4b8719615aa7403c6839414eee369c87e2649cfd834c5",
+      "sha256": "f4d708ea1605a560eccf28db412b00403ab70921d0156b8232438e4365c9068f",
       "executable": false
     },
     "tests/notify-driver.mjs": {

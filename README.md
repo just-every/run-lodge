@@ -84,9 +84,9 @@ The owner guides are in [docs/](docs/getting-started.md); `rer dev` also prints
 - **Agents**: a coding agent signs in as its own member acting for one person,
   reads exactly what that person can see, and proposes typed changes that the
   person approves. Lodge runs no model and ranks no one. See [API.md](API.md).
-- **Move in**: Workable's full export ZIP through Base's import kit: a preview
-  that writes nothing, an exact commit, and undo that keeps what people changed.
-  See [IMPORTING.md](IMPORTING.md).
+- **Move in** with Workable's full export ZIP or a Greenhouse Recruiting S3
+  CSV snapshot. Preview the history, commit the reviewed package, and undo
+  imported records that haven't changed. [Move in guide](IMPORTING.md)
 
 Lodge sends no email, syncs no calendar and posts to no job board in this
 release; nothing needs a provider account. It makes no hiring decision and does

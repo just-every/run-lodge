@@ -1,0 +1,4 @@
+id,organization_id,name,requisition_id,status,opened_at,closed_at,department_id,level,confidential,created_at,notes,updated_at,is_template
+73120,80427,"Project Engineer, Rail & Transit","CV-2025-042","open","2025-10-02 14:35:19.125","","","","false","2025-10-02 14:35:19.125","","","false"
+73121,80427,"Responsable qualité ""QSE""","CV-2025-048","closed","","2025-12-06 12:00:00.000","","","false","2025-10-02 14:35:19.125","","","false"
+73122,80427,"Head of Acquisitions","CV-2025-049","closed","","","","","true","2025-10-02 14:35:19.125","","","false"
