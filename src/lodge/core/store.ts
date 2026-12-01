@@ -7,6 +7,7 @@ import { requireStageFields } from '../fields/values'
 import { operatorAuth, runtimeBindings, type Bindings } from '../../auth.server'
 import { recordBlindReveals } from '../records/blind-review'
 import { settleEnvelopes } from '../esign/envelope'
+import { interviewEvent, retireRecordEvents } from '../agent-door/events'
 import { State, type Row } from './state'
 import { Fault, requireThat, uid, type Actor, type Data, type Role } from './types'
 
@@ -72,6 +73,11 @@ export async function save(db: D1Database, state: State, actor: Actor | null, ex
   for (const write of writes) {
     if (write.value) statements.push(db.prepare('INSERT INTO l_records(kind,id,revision,value) VALUES(?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,value=excluded.value').bind(write.kind, write.id, uid(), JSON.stringify(write.value)))
     else statements.push(db.prepare('DELETE FROM l_records WHERE kind=? AND id=?').bind(write.kind, write.id))
+    if (write.kind === 'interview' && write.value && actor) {
+      const event = interviewEvent(db, write.id, state.original('interview', write.id), write.value, actor)
+      if (event) statements.push(event)
+    }
+    if (!write.value && ['interview', 'proposal', 'debrief'].includes(write.kind)) statements.push(retireRecordEvents(db, write.kind, write.id))
   }
   statements.push(...extra)
   if (actor) { const live = authority({ ...actor, memberships: [] }); statements.push(guard(`(${live.sql})`, live.params)) }

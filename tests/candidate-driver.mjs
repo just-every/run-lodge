@@ -125,8 +125,8 @@ export async function checkCandidate() {
 }
 
 /** A fresh submitted application with a native candidate identity, no staff role. */
-export async function candidateFixture() {
-  const h = await businessHarness()
+export async function candidateFixture(options) {
+  const h = await businessHarness(options)
   try {
 
     const job = await careersJob(h.command, 'Residential account coordinator')
@@ -352,8 +352,8 @@ export async function checkCandidateLanguage(h, app, address, language) {
 }
 
 
-export async function bookingFixture() {
-  const f = await candidateFixture(), { h, alice, bob, job } = f
+export async function bookingFixture(options) {
+  const f = await candidateFixture(options), { h, alice, bob, job } = f
   try {
     const current = (await h.state()).vacancies.find(v => v.id === job.id)
     const start = new Date(Date.now() + 7 * 86400000); start.setUTCHours(15, 0, 0, 0)

@@ -48,6 +48,8 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   const prospectApplication = saved.value.application
   const interview = await src.command('interview', { application: application.id, planItem: vacancy.plan[0].id, participants: ['owner@example.test'], slots: ['2026-12-15T15:00:00Z'] })
   await src.command('schedule', { interview: interview.id, slot: 0 })
+  const interviewEvent = await src.db.prepare('SELECT sequence,id,uri,event FROM agent_door_events WHERE uri=?').bind(`lodge://interview/${interview.id}`).first()
+  assert.equal(JSON.parse(interviewEvent.event).type, 'interview.booked')
   await src.command('transcript-consent', { interview: interview.id, participant: 'candidate', decision: 'agreed', policyConfirmed: true, version: 0 })
   await src.command('transcript-consent', { interview: interview.id, participant: 'self', decision: 'agreed', version: 0 })
   const review = '/api/lodge/kit/' + interview.id + '?review=transcript'
@@ -203,6 +205,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal(archivedRequest.candidate, assessmentSurvivor.id)
   assert.deepEqual(archivedRequest.referees.map(r => r.invite), [{ expiresAt: answeredLink.expiresAt }, { expiresAt: pendingLink.expiresAt }])
   assert.equal(records[0].tables.some(t => t.name === 'l_app_credentials'), false)
+  assert.deepEqual(originalItems.find(item => item.kind === 'row' && item.table === 'agent_door_events' && item.row.id === interviewEvent.id)?.row, interviewEvent)
   assert.equal(JSON.stringify(records).includes(appToken), false)
   assert.equal(JSON.stringify(records).includes(appHash), false)
   const archivedWebhook = originalItems.find(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === 'stage-webhook')
@@ -358,6 +361,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await target.imports.uploadPart(id, 0, valid.part)
   await target.imports.finalize(id, { contentHash: valid.closing.contentHash, archiveHash: valid.closing.archiveHash })
   assert.equal((await target.imports.status(id)).phase, 'complete')
+  assert.deepEqual(await dst.db.prepare('SELECT sequence,id,uri,event FROM agent_door_events WHERE id=?').bind(interviewEvent.id).first(), interviewEvent, 'Restore preserves every field of the retained event and its cursor position')
   // The restored owner is the same person and signs in with an ordinary emailed link.
   const owner = await dst.signIn('owner@example.test')
   assert.deepEqual((await dst.send('/api/lodge/audit', undefined, owner)).value.events, audit.events)

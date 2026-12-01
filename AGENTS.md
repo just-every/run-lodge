@@ -60,9 +60,9 @@ configuration for employer branding, hiring fields and workflow settings.
   do not edit them in place. The agent-door and Business-settings copies use
   Base `c2efb501cbc148c2aee4d5e1107ebdba81469006`. Operator-auth and the
   `@runeditrun/rer` CLI have separate pins. Lodge's native adapters
-  in `src/lodge/agent-door` expose the five tools and nine metadata and draft
+  in `src/lodge/agent-door` expose the native recruiting tools and nine metadata and draft
   resource templates in `agent-surface.json` with the tools, resources, policy,
-  pause, audit, idempotency and prompts families. Run normal
+  pause, audit, idempotency, prompts and events families, including Base's `lodge.events.list`. Run normal
   `rer verify` for their production-build conformance; see
   [docs/agent-access.md](docs/agent-access.md) for native authority and the
   undeclared families. Copying source alone never proves an optional family.

@@ -9,7 +9,8 @@
     "pause",
     "audit",
     "idempotency",
-    "prompts"
+    "prompts",
+    "events"
   ],
   "tools": [
     {
@@ -75,6 +76,17 @@
       ],
       "clauses": [
         "COORD-006"
+      ]
+    },
+    {
+      "name": "lodge.events.list",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "BASE-AGENT-010"
       ]
     }
   ],
@@ -225,6 +237,17 @@
           "pointer": "/application"
         }
       }
+    },
+    {
+      "id": "events",
+      "tool": "lodge.events.list",
+      "args": { "limit": 10 },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": { "measure": 1 }
+        }
+      ]
     }
   ],
   "witness": {

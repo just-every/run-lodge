@@ -7,6 +7,7 @@ import { run } from '../commands.ts'
 import { workspace, workspaceRecords, workspaceResource } from '../views/workspace.ts'
 import { sourceKinds, sourceRecord } from '../views/proposals.ts'
 import { resourceLink, type ResourceKind } from './resources.ts'
+import { retainEvent } from './events.ts'
 import { fieldResult } from '../views/fields.ts'
 import { blindResult } from '../core/blind.ts'
 import type { Data } from '../core/types.ts'
@@ -15,7 +16,7 @@ const proposalFields = { application:textSchema(), offer:textSchema(), brief:tex
 function textSchema(){return {type:'string',minLength:1,maxLength:200}}
 const empty: JsonSchemaObject = { type: 'object', properties: {}, additionalProperties: false }
 const text = { type: 'string', minLength: 1, maxLength: 200 }
-export const capabilities = ['tools', 'resources', 'policy', 'pause', 'audit', 'idempotency', 'prompts'] as const
+export const capabilities = ['tools', 'resources', 'policy', 'pause', 'audit', 'idempotency', 'prompts', 'events'] as const
 export const notTools = [
   { clauses: ['LDG-013', 'COORD-006'], reason: 'screen' as const },
   { clauses: ['LDG-015'], reason: 'import-door' as const },
@@ -56,7 +57,14 @@ export function lodgeTools(env: Bindings): ToolDefinition[] {
       classify:async(args,ctx)=>native(async()=>{const {state,actor}=await context(ctx);await run(state.clone(),actor,op,args);return [{class:'standard',facts:{measure:1}}]}),
       summary:async(args,ctx)=>native(async()=>{const {state,actor}=await context(ctx);if(op==='debrief'){const app=state.get('application',args.application);return {target:{id:app.id,name:state.get('vacancy',app.vacancy).title},items:['Draft debrief; human review remains required']}}return {target:{email:String(args.approver??actor.scopeAs)},items:[String(args.workflow),'Draft only; native human approval remains required']}}),
       ...(op==='debrief'?{revisionType:'string' as const,revision:async(args:Data,ctx:ToolContext)=>native(async()=>{const {state}=await context(ctx);state.get('application',args.application);return state.revisionOf('application',String(args.application))}),target:async(args:Data,ctx:ToolContext)=>native(async()=>{const {state}=await context(ctx);return {kind:'application',id:state.get('application',args.application).id}})}:{}),
-      run:async(args,ctx)=>native(async()=>{const {state,actor}=await context(ctx);const result=fieldResult(state,actor,blindResult(state,actor,await run(state,actor,op,args)));await save(env.DB,state,actor);const kind=op==='propose'?'proposal':'debrief';return {result,resources:workspaceResource(await workspace(state,actor),kind,result.id)?[resourceLink(kind,result.id)]:[]}}),
+      run: async (args, ctx) => native(async () => {
+        const { state, actor } = await context(ctx)
+        const result = fieldResult(state, actor, blindResult(state, actor, await run(state, actor, op, args)))
+        const kind = op === 'propose' ? 'proposal' : 'debrief'
+        const link = resourceLink(kind, result.id)
+        await save(env.DB, state, actor, [retainEvent(env.DB, `${kind}.prepared`, link.uri, { kind: 'agent', ...ctx.actor })])
+        return { result, resources: workspaceResource(await workspace(state, actor), kind, result.id) ? [link] : [] }
+      }),
     })),
   ]
 }

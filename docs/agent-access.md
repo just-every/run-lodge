@@ -14,6 +14,7 @@ The supported tool surface follows Lodge's current native agent authority:
 | `lodge.proposals.list` | Visible draft handles and native revisions | standard | LDG-013, COORD-006 |
 | `lodge.proposals.prepare` | The native `propose` command | standard | LDG-013, COORD-001–COORD-005 |
 | `lodge.debriefs.prepare` | The native `debrief` command | standard | COORD-006 |
+| `lodge.events.list` | Retained changes visible to the sponsoring person | standard | BASE-AGENT-010 |
 
 Preparation saves drafts. A named person still reviews and applies a proposal
 through Lodge's existing decision screen. A debrief never submits a scorecard,
@@ -46,17 +47,32 @@ Removal uses the native account and membership lifecycle, including suspension
 of owned work. Native sessions retain their Origin and CSRF checks.
 
 The declared capability families are `tools`, `resources`, `policy`, `pause`,
-`audit`, `idempotency` and `prompts`. Events and subscriptions are undeclared and
-return typed refusals. Native human decision screens, installation credentials
+`audit`, `idempotency`, `prompts` and `events`. Subscriptions return a typed
+refusal. Native human decision screens, installation credentials
 and the import door retain their own authority. No spend, provider, mail,
 queued continuation, resource-refresh or multi-sponsor conformance claim is
 made by this core declaration. Candidate mailbox delivery, outside HR-system
 creation, licensed sourcing and provider-kept steps remain subject to their
 existing incomplete product clauses.
 
-The single `lodge.recruiting-coordinator` prompt describes the five tools above:
-scoped jobs and source reads, visible draft inventory, proposal preparation and
-cited debrief preparation. Retrieve it with MCP `prompts / get`; `prompts / list`
+Call `lodge.events.list` with the `events:read` grant. The feed returns an
+`events` array and a `cursor`. Pass the cursor as `after` to resume. `limit`
+accepts 1 to 200 and defaults to 100. Repeating a cursor returns the same event
+IDs in order while access is current. A Worker restart keeps the cursor valid,
+and the installation archive preserves the retained rows and their order.
+
+Interview events require `lodge:read` and current native access to the linked
+interview. The types are `interview.booked`, `interview.rescheduled` and
+`interview.cancelled`. Booking and reschedule events carry the new `start` in
+UTC. Each event carries its ID, interview URI, actor and timestamp. Candidate
+actors appear as “Candidate” with an opaque ID. Cancellation reasons, candidate
+availability credentials and location are omitted. The feed also carries
+visible agent draft and Base decision events. Signed webhooks and subscriptions
+are outside the current polling surface.
+
+The single `lodge.recruiting-coordinator` prompt describes scoped jobs and
+source reads, visible draft inventory, proposal and cited debrief preparation,
+and interview event playback. Retrieve it with MCP `prompts / get`. The `prompts / list` method
 and discovery advertise it under the same declared family. It returns static
 MCP text messages, accepts no meaningful arguments and reads no hiring records.
 String argument values are ignored; malformed arguments and unknown prompt
