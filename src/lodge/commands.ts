@@ -64,7 +64,7 @@ import { team } from './records/team'
 import { cloneVacancy, jobTemplate, vacancyFromTemplate } from './records/templates'
 import { kickoff, vacancyFromKickoff } from './records/kickoffs'
 import { offerTemplate, jobOfferTemplate } from './records/offer-templates'
-import { offer, outcome, requestOfferApproval, signedOutside } from './records/offers'
+import { offer, outcome, requestOfferApproval, reviseOfferStartDate, signedOutside } from './records/offers'
 import { completeRequest, dataRequest, extendRetention, hold, releaseHold } from './records/retention'
 import { extendRequest, refuseRequest, saveCpraNotice } from './records/privacy'
 import { deletePermissionLevel, jobLevels, permissionLevel } from './records/levels'
@@ -132,6 +132,7 @@ export const commands: Record<string, Command> = {
   scorecard, 'correct-scorecard': correct, 'release-feedback': releaseFeedback, note, 'team-note': teamNote, task, 'complete-task': completeTask,
   message, 'request-message-approval': requestMessageApproval, 'message-template': messageTemplate,
   'offer-template': offerTemplate, 'job-offer-template': jobOfferTemplate, offer, 'request-offer-approval': requestOfferApproval, 'offer-outcome': outcome, 'offer-signed-outside': signedOutside,
+  'offer-revise-start-date': reviseOfferStartDate,
   'esign-disclosure': esignDisclosure, 'esign-signer': esignSigner, 'esign-void': esignVoid, 'esign-move-signer': (s, a, b) => esignMoveSigner(s, a, b, m => grantsOf(s, m)),
   hold, 'release-hold': releaseHold, 'extend-retention': extendRetention, 'data-request': dataRequest, 'complete-data-request': completeRequest, 'extend-data-request': extendRequest, 'refuse-data-request': refuseRequest, 'cpra-notice': saveCpraNotice, 'permission-level': permissionLevel, 'delete-permission-level': deletePermissionLevel, 'job-levels': jobLevels,
   propose, 'decide-proposal': decideProposal, debrief, 'edit-debrief': editDebrief, 'decide-debrief': decideDebrief,

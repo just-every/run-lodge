@@ -60,7 +60,7 @@ export function EsignPanel({ offer: o, app, w, mutate }: Pick<PageProps, 'w' | '
       <Form label="Void signing request" compact onSubmit={x => mutate('esign-void', { id: e.id, reason: x.reason })}><Field label="Reason" name="reason" /></Form>
       {e.countersign?.required && <Form label="Move countersignature" compact onSubmit={x => mutate('esign-move-signer', { id: e.id, signer: x.signer })}><Field label="Designated signer" name="signer" defaultValue={e.countersign.signer} options={signerOptions(w)} /></Form>}
     </details>}
-    {native && o.status === 'draft' && o.approvedNow && app.status === 'active' && !inFlight && <Form label="Send for native signature" compact onSubmit={x => mutate('esign/send', { offer: o.id, days: x.days, countersign: x.countersign === true, signer: x.signer || undefined })}>
+    {native && o.status === 'draft' && o.approvedNow && app.status === (o.replaces ? 'hired' : 'active') && !inFlight && <Form label="Send for native signature" compact onSubmit={x => mutate('esign/send', { offer: o.id, days: x.days, countersign: x.countersign === true, signer: x.signer || undefined })}>
       <p>Lodge emails {e?.recipient ?? 'the candidate'} a signing link and, separately, a one-time code. Nothing is sent unless installation mail is set up.</p>
       <Field label="Days until the link expires (1 to 30)" name="days" type="number" defaultValue={7} />
       {!o.document.signing.countersign && <Check name="countersign" label="Also require countersignature" />}

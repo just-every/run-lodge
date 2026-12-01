@@ -1,7 +1,7 @@
 import type { State } from '../core/state'
 import { requireApplication, requireCan, requireManages, requireMember } from '../core/access'
 import { currency, date, money, now, oneOf, optionalText, requireThat, text, uid, type Actor, type Data } from '../core/types'
-import { approvedNow, requestApproval, versionOf } from './approvals'
+import { approvedNow, requestApproval, terms, versionOf } from './approvals'
 import { storeDocument } from './documents'
 import { cancelTasks } from './tasks'
 import { templateVersion } from './offer-templates'
@@ -54,6 +54,58 @@ export async function offer(s: State, a: Actor, b: Data) {
   return record
 }
 
+/** Prepare a separate offer with a new date; the signed original stays in effect while this one is a draft. */
+export async function reviseOfferStartDate(s: State, a: Actor, b: Data) {
+  const previous = s.get('offer', b.id)
+  const app = requireApplication(s, a, previous.application)
+  const vacancy = s.get('vacancy', app.vacancy)
+  requireManages(a, vacancy)
+  requireCan(s, a, vacancy, 'offers')
+  requireThat(!a.agent, 'A person must prepare a replacement offer', 403)
+  requireThat(app.status === 'hired' && previous.status === 'accepted' && previous.signature?.kind === 'native', 'Choose the current offer signed in Lodge', 409)
+  const envelope = s.get('esign-envelope', previous.signature.envelope, 'signing request')
+  requireThat(envelope.offer === previous.id && envelope.status === 'completed', 'The current offer needs a completed native signature', 409)
+  const startDate = date(b.startDate, 'Start date')
+  requireThat(new Date(startDate).toISOString().slice(0, 10) === startDate, 'Choose a valid start date')
+  requireThat(startDate !== previous.startDate, 'Choose a different start date')
+  requireThat(!s.scan('offer').some(o => o.application === app.id && o.status === 'draft'), 'This application already has a draft offer', 409)
+
+  const snapshot = templateVersion(s, previous.document.template)
+  const fields = { ...terms(s, 'offer', previous), startDate, replaces: previous.id }
+  const document = await renderOfferDocument(s, app, fields, snapshot, previous)
+  // Keep a countersignature required even if the first sender added it to an optional template.
+  if (envelope.countersign.required) document.signing = { native: true, countersign: true, signer: envelope.countersign.signer }
+  const record = s.put('offer', uid(), { ...fields, document, status: 'draft', createdBy: a.email, createdAt: now() })
+  s.audit(a, 'offer-start-date-revised', 'offer:' + record.id, { previous: previous.id, from: previous.startDate, to: startDate })
+  return record
+}
+
+function currentSignedOffer(s: State, offer: Data, app: Data) {
+  const previous = s.find('offer', offer.replaces)
+  return previous && previous.application === app.id && previous.status === 'accepted' && previous.signature?.kind === 'native' ? previous : undefined
+}
+
+export function signableOffer(s: State, offer: Data, app: Data) {
+  return offer.status === 'draft' && (offer.replaces
+    ? app.status === 'hired' && !!currentSignedOffer(s, offer, app)
+    : app.status === 'active')
+}
+
+/** Publish the completed replacement in one save with its artifacts, leaving the original hire intact. */
+export function acceptReplacement(s: State, a: Actor | null, offer: Data, app: Data, signature: Data) {
+  const previous = currentSignedOffer(s, offer, app)
+  requireThat(previous && offer.status === 'draft' && app.status === 'hired', 'The offer this replaces is no longer current', 409)
+  s.put('offer', previous.id, { ...previous, status: 'superseded', supersededBy: offer.id })
+  const record = s.put('offer', offer.id, {
+    ...offer, status: 'accepted', signature, outcomeReason: 'Re-signed in Lodge after a start-date change',
+    outcomeBy: a?.email ?? 'candidate (native e-signature)', outcomeAt: signature.completedAt,
+    originalAcceptedAt: previous.originalAcceptedAt ?? previous.outcomeAt,
+  })
+  notifyOffer(s, record, a?.email ?? null, 're-signed')
+  s.audit(a, 'offer-replaced', 'offer:' + record.id, { previous: previous.id, sha256: signature.sha256 })
+  return record
+}
+
 /** Out-of-range pay is not refused, but the approver sees it plainly in the packet. */
 export function rangeCheck(vacancy: Data, o: Data) {
   const c = vacancy.compensation
@@ -69,6 +121,7 @@ export async function requestOfferApproval(s: State, a: Actor, b: Data) {
   requireManages(a, s.get('vacancy', app.vacancy))
   requireCan(s, a, s.get('vacancy', app.vacancy), 'offers')
   requireThat(o.status === 'draft', 'This offer is closed', 409)
+  if (o.replaces) requireThat(signableOffer(s, o, app), 'The offer this replaces is no longer current', 409)
   let approver = b.approver
   if (o.document) {
     const expected = rangeCheck(s.get('vacancy', app.vacancy), o) ? o.document.exceptionApprover : o.document.normalApprover
@@ -89,6 +142,7 @@ export async function outcome(s: State, a: Actor, b: Data) {
   requireCan(s, a, vacancy, 'offers')
   requireThat(o.status === 'draft', 'This offer already has an outcome', 409)
   const result = oneOf(b.outcome, ['accepted', 'declined', 'withdrawn'] as const, 'Outcome')
+  requireThat(!o.replaces || result === 'withdrawn', 'A replacement offer must be signed in Lodge', 409)
   // A closed application keeps its close; only withdrawing its leftover draft is still allowed.
   if (result !== 'withdrawn') requireThat(app.status === 'active', 'This application is closed', 409)
   const reason = text(b.reason, 'Reason or note', 2000)
@@ -130,6 +184,7 @@ export async function signedOutside(s: State, a: Actor, b: Data) {
   requireManages(a, vacancy)
   requireCan(s, a, vacancy, 'offers')
   requireThat(o.status === 'draft', 'This offer already has an outcome', 409)
+  requireThat(!o.replaces, 'A replacement offer must be signed in Lodge', 409)
   requireThat(app.status === 'active', 'This application is closed', 409)
   requireThat(await approvedNow(s, 'offer', o), 'Only an offer whose exact terms are approved now can be recorded as signed', 409)
   requireThat(b.attest === true, 'Attest that the file is the signed version of the approved offer')

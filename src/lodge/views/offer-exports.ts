@@ -54,14 +54,23 @@ function packetOf(offer: Data, app: Data, vacancy: Data, candidate: Data, cards:
 }
 
 export function handoff(w: Workspace, id: string) {
-  const { offer: o, application: app, vacancy, candidate } = offerContext(w, id)
+  // The original handoff URL remains valid after a replacement has been signed.
+  const { offer: requested, application: app, vacancy, candidate } = offerContext(w, id)
+  let o = requested
+  const visited = new Set<string>()
+  while (o.status === 'superseded') {
+    const next = w.offers.find(offer => offer.id === o.supersededBy && offer.replaces === o.id && offer.application === app.id)
+    requireThat(next && !visited.has(next.id), 'The signed replacement could not be found', 409)
+    visited.add(o.id)
+    o = next
+  }
   requireThat(o.status === 'accepted', 'Only an accepted offer has an HR handoff', 409)
-  return {
+  const data = {
     format: 'lodge-hr-handoff-1', exportedAt: now(), exportedBy: w.actor.email,
     complete: false, employeeCreated: false, destinationReadback: 'unknown',
     person: { name: candidate.name, email: candidate.email, phone: candidate.phone, location: candidate.location },
     role: { title: o.title, department: vacancy.department, manager: vacancy.manager, location: vacancy.location, workMode: vacancy.workMode, employmentType: vacancy.employmentType },
-    pay: o.salary, startDate: o.startDate, terms: o.terms, offerAcceptedAt: o.outcomeAt,
+    pay: o.salary, startDate: o.startDate, terms: o.terms, offerAcceptedAt: o.originalAcceptedAt ?? o.outcomeAt,
     // OFFER-006: the signed original's record when the offer was signed outside Lodge; null when no signature is recorded.
     signature: o.signature?.kind === 'native' ? { kind: 'native', label: o.signature.label, envelope: o.signature.envelope, document: o.signature.document, sha256: o.signature.sha256, certificate: o.signature.certificate, certificateSha256: o.signature.certificateSha256, approvedSha256: o.signature.approvedSha256, termsVersion: o.signature.termsVersion, completedAt: o.signature.completedAt, providerVerified: false } : o.signature ? { label: o.signature.label, method: o.signature.method, differences: o.signature.differences, document: o.signature.document, sha256: o.signature.sha256, termsVersion: o.signature.termsVersion, attestedBy: o.signature.attestedBy, attestedAt: o.signature.attestedAt, providerVerified: false } : null,
     // REQ-001: the opening this hire fills, for HR position mapping.
@@ -69,6 +78,7 @@ export function handoff(w: Workspace, id: string) {
     documents: w.documents.filter(d => d.candidate === candidate.id && (d.application === app.id || !d.application)).map(d => ({ id: d.id, name: d.name, kind: d.kind, sha256: d.sha256, restricted: d.restricted })),
     note: 'Lodge records the hiring decision only. Contracts, payroll and right-to-work checks happen in your HR process.',
   }
+  return { offerId: o.id, data }
 }
 
 export function handoffOpening(vacancy: Data, offer: Data) {

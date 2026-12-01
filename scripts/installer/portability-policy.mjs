@@ -7,6 +7,9 @@ import { validateCandidateLineage } from './candidate-lineage.mjs';
 import { validateAgencyRecords } from './agency-policy.mjs';
 
 const refuse = condition => { if (!condition) throw new PortabilityError('lodge_staged_validation', 409); };
+const inactiveGate = gate => gate?.current === null && Array.isArray(gate.sessions) && gate.sessions.length === 0;
+const clearGate = gate => ({ ...gate, current: null, sessions: [] });
+const signingInFlight = status => status === 'active' || status === 'candidate-signed';
 
 /** Validate the staged copy before Base publishes any installation records. */
 export async function validateStaged({ read }) {
@@ -63,6 +66,48 @@ export async function validateStaged({ read }) {
   if (row.kind === 'analysis-schedule') reference('analysis-chart', value.chart);
   if (row.kind === 'application') { reference('candidate', value.candidate); reference('vacancy', value.vacancy); }
   if (['interview-day', 'crm-reply', 'crm-enrollment', 'hiring-reminder', 'interview', 'scorecard', 'interview-note', 'stage-event', 'application-email', 'application-submission', 'message', 'offer', 'receipt', 'monitoring'].includes(row.kind)) reference('application', value.application);
+  if (row.kind === 'offer' && value.replaces !== undefined) {
+   const previous = reference('offer', value.replaces);
+   refuse(previous.application === value.application && previous.opening === value.opening && previous.signature?.kind === 'native');
+   if (value.status === 'accepted' || value.status === 'superseded') refuse(previous.supersededBy === value.id && previous.status === 'superseded' && value.signature?.kind === 'native');
+   else refuse(value.status === 'draft' || value.status === 'withdrawn');
+  }
+  if (row.kind === 'offer' && value.status === 'superseded') {
+   const next = reference('offer', value.supersededBy);
+   refuse(next.replaces === value.id && next.application === value.application && ['accepted', 'superseded'].includes(next.status));
+   // Every chain must terminate at a current offer, including when timestamps tie.
+   if (next.status === 'superseded') {
+    const visited = new Set([value.id]);
+    let current = next;
+    while (current.status === 'superseded') {
+     refuse(!visited.has(current.id));
+     visited.add(current.id);
+     current = reference('offer', current.supersededBy);
+    }
+   }
+  }
+  if (row.kind === 'offer' && value.signature?.kind === 'native') {
+   const sig = value.signature, envelope = reference('esign-envelope', sig.envelope);
+   refuse(['accepted', 'superseded'].includes(value.status) && envelope.status === 'completed' && envelope.offer === value.id);
+   for (const [id, hash] of [['document', 'sha256'], ['certificate', 'certificateSha256']]) {
+    const artifact = reference('document', sig[id]);
+    refuse(artifact.application === value.application && artifact.esign === envelope.id && artifact.sha256 === sig[hash]);
+    refuse(envelope.sealed?.[id] === artifact.id && envelope.sealed?.[hash] === artifact.sha256);
+   }
+  }
+  if (row.kind === 'esign-envelope') {
+   const app = reference('application', value.application), offer = reference('offer', value.offer);
+   reference('candidate', value.candidate);
+   refuse(offer.application === app.id && app.vacancy === value.vacancy);
+   refuse(!signingInFlight(value.status) && value.linkHash === null && inactiveGate(value.gate));
+   if (value.copy) refuse(value.copy.linkHash === null && inactiveGate(value.copy.gate));
+   if (value.status === 'completed') refuse(offer.signature?.envelope === value.id && offer.signature?.kind === 'native');
+  }
+  if (row.kind === 'esign-notice') {
+   const envelope = reference('esign-envelope', value.envelope);
+   refuse(value.application === envelope.application && value.offer === envelope.offer && value.candidate === envelope.candidate);
+   refuse(value.status === 'withheld' && value.copyToken === undefined);
+  }
   if (row.kind === 'coordination-case') {
    const app = reference('application', value.application), interview = reference('interview', value.interview);
    refuse(interview.application === app.id && value.vacancy === app.vacancy && typeof value.panellist === 'string' && Array.isArray(value.history));
@@ -119,6 +164,17 @@ export async function validateStaged({ read }) {
 export const policy = {
  product: 'just-every/hiring-lodge',
  exportRow(table, row) {
+  if (table === 'l_records' && row.kind === 'esign-envelope') {
+   const value = JSON.parse(row.value);
+   const archived = { ...value, linkHash: null, gate: clearGate(value.gate) };
+   if (value.copy) archived.copy = { ...value.copy, linkHash: null, gate: clearGate(value.copy.gate) };
+   if (signingInFlight(value.status)) Object.assign(archived, { status: 'voided', voidReason: 'Restored archive requires a new signing request' });
+   return { ...row, value: JSON.stringify(archived) };
+  }
+  if (table === 'l_records' && row.kind === 'esign-notice') {
+   const { copyToken, ...value } = JSON.parse(row.value);
+   return { ...row, value: JSON.stringify({ ...value, status: 'withheld' }) };
+  }
   if (table === 'l_records' && row.kind === 'job-posting-review') return { ...row, value: JSON.stringify({ ...JSON.parse(row.value), enabled: false }) };
   if (table === 'l_records' && row.kind === 'background-authorization') return { ...row, value: JSON.stringify({ ...JSON.parse(row.value), historical: true }) };
   if (table === 'l_records' && row.kind === 'proposal') {

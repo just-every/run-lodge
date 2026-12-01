@@ -2,6 +2,7 @@ import type { State } from '../core/state'
 import { can, hiringManagers, managesVacancy, requireApplication, requireCan, requireManages } from '../core/access'
 import { integer, now, optionalText, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { approvedNow, versionOf } from '../records/approvals'
+import { signableOffer } from '../records/offers'
 import { disclosureHistory, disclosureText, isDesignated } from './disclosure'
 import { newToken, tokenHash } from './secrets'
 import { sha256 } from '../core/types'
@@ -66,8 +67,8 @@ export async function settleEnvelopes(s: State) {
     if (!offer) continue
     const app = s.all('application').find(x => x.id === e.application), person = s.all('candidate').find(c => c.id === e.candidate)
     const reason = offer.status !== 'draft' ? 'offer-outcome-recorded'
-      : app?.status !== 'active' ? 'application-closed'
-      : !person || person.deleted || person.email?.toLowerCase() !== e.recipient ? 'candidate-email-changed'
+      : !app || !signableOffer(s, offer, app) ? (offer.replaces ? 'replacement-no-longer-current' : 'application-closed')
+      : app.candidate !== e.candidate || !person || person.deleted || person.email?.toLowerCase() !== e.recipient ? 'candidate-email-changed'
       : (await versionOf(s, 'offer', offer)) !== e.termsVersion ? 'offer-edited' : ''
     if (reason) voidEnvelope(s, e, reason)
   }
@@ -94,19 +95,20 @@ export function signerSeesOffer(s: State, who: string, vacancy: Data, grants: (m
 
 /**
  * Staff send an approved offer for native signature. Only a person with offer-management rights, only an offer with no
- * outcome on an active application whose exact document and terms hash is approved now and whose reviewed template
- * version chooses the native path; one in-flight envelope per offer. Returns the link token once, for the invitation.
+ * outcome on an active application or a start-date replacement for a hire. The exact document and terms hash must
+ * be approved now and the reviewed version must choose the native path. Returns the link token once, for the invitation.
  */
 export async function createEnvelope(s: State, a: Actor, b: SendInput, grants: (m: Data) => Actor['grants']) {
   requireThat(!a.agent, 'Agent members cannot send an offer for signature', 403)
   const offer = s.get('offer', b.offer ?? b.id)
   const { app, vacancy } = sendRights(s, a, offer)
   requireThat(offer.status === 'draft', 'This offer already has an outcome', 409)
-  requireThat(app.status === 'active', 'This application is closed', 409)
+  requireThat(signableOffer(s, offer, app), offer.replaces ? 'The offer this replaces is no longer current' : 'This application is closed', 409)
   requireThat(offer.document?.signing?.native === true, 'This offer’s template version does not use Lodge-native signature', 409)
   requireThat(await approvedNow(s, 'offer', offer), 'Only an offer whose exact document and terms are approved now can be sent for signature', 409)
-  for (const e of envelopesOf(s, offer.id)) if (e.status === 'active' && lapsed(e)) expire(s, e)
-  requireThat(!envelopesOf(s, offer.id).some(e => IN_FLIGHT.has(e.status)), 'This offer already has an active signing request; void it first', 409)
+  const envelopes = s.scan('esign-envelope').filter(e => e.offer === offer.id), checkedAt = Date.now()
+  for (const e of envelopes) if (lapsed(e, checkedAt)) expire(s, e)
+  requireThat(!envelopes.some(e => IN_FLIGHT.has(e.status) && !lapsed(e, checkedAt)), 'This offer already has an active signing request; void it first', 409)
   const disclosure = disclosureHistory(s).at(-1)
   requireThat(disclosure, 'Review the electronic signature disclosure first', 409)
   const candidate = s.get('candidate', app.candidate)

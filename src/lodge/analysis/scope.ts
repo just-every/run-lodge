@@ -24,7 +24,7 @@ export async function analysisScope(s: State, a: Actor, env?: Bindings): Promise
   }))
   const appIds = new Set(applications.map(x => x.id))
   const interviews: Interview[] = w.interviews.filter(i => appIds.has(i.application)).map(i => ({ id: i.id, application: i.application, createdAt: instant(i.createdAt), scheduledAt: instant(i.scheduledAt), status: i.status }))
-  const offers: Offer[] = w.offers.filter(o => appIds.has(o.application)).map(o => ({ id: o.id, application: o.application, status: o.status, outcomeAt: instant(o.outcomeAt) }))
+  const offers: Offer[] = w.offers.filter(o => appIds.has(o.application) && !o.replaces).map(o => ({ id: o.id, application: o.application, status: o.status === 'superseded' ? 'accepted' : o.status, outcomeAt: instant(o.outcomeAt) }))
   return { jobs, applications, interviews, offers, sources: [...new Set(applications.map(x => x.source))].sort(), dates: dateContext(w.business ?? undefined) }
 }
 

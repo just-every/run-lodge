@@ -33,7 +33,7 @@ async function patch(h, id, change) {
 }
 const aged = (h, id) => patch(h, id, e => { if (e.gate.current) e.gate.current.issuedAt = '2026-01-01T00:00:00.000Z' })
 
-async function scenario(h, { native = true } = {}) {
+async function scenario(h, { native = true, countersign = true } = {}) {
  await h.command('business', BUSINESS)
  const manager = await h.member('preparer@example.test', ['manager'], 'Morgan Preparer')
  const normal = await h.member('normal@example.test', ['approver'], 'Parker Normal')
@@ -46,7 +46,7 @@ async function scenario(h, { native = true } = {}) {
  if (native) await cmd('esign-signer', { email: 'dana.signer@example.test' })
  const body = 'Dear {{candidateName}},\n{{title}} in {{location}}, {{employmentType}}.\nPay {{pay}}, starting {{startDate}}.\nBonus {{bonus}}; equity {{equity}}.\n{{contingencies}}\n{{terms}}'
  const input = { name: 'Native offer', body, normalApprover: 'normal@example.test', exceptionApprover: 'exception@example.test', contingencies: 'Subject to employer-reviewed work authorization requirements.', reviewed: true }
- const template = await cmd('offer-template', native ? { ...input, native: true, countersign: true, signer: 'dana.signer@example.test' } : input)
+ const template = await cmd('offer-template', native ? { ...input, native: true, countersign, signer: 'dana.signer@example.test' } : input)
  const job = await cmd('vacancy', { title: 'Site superintendent', location: 'Brooklyn, NY', headcount: 3, manager: 'preparer@example.test', compensation: { currency: 'USD', min: 9000000, max: 11000000, period: 'year' } }, manager)
  await cmd('rubric', { id: job.id, criteria: [{ name: 'Safety', description: 'Explains safe site operations' }] }, manager)
  await cmd('interview-plan', { id: job.id, plan: [{ name: 'Work review', stageName: 'Interview' }] }, manager)
@@ -58,6 +58,43 @@ async function scenario(h, { native = true } = {}) {
  const offerFor = async (applied, i) => cmd('offer', { application: applied.application.id, title: job.title, salary: { currency: 'USD', amount: 10000000, period: 'year' }, startDate: '2026-12-07', terms: 'Forty hours each week.', opening: live.openings[i].id, offerTemplate: { id: template.id, version: 1 }, equity: 'No equity granted', location: 'Brooklyn, NY', employmentType: 'full-time' }, manager)
  const approve = async offer => { const r = await cmd('request-offer-approval', { id: offer.id }, manager); await cmd('decide-approval', { id: r.id, version: r.version, decision: 'approved', reason: 'Exact document and compensation reviewed' }, normal); return r }
  return { manager, normal, signer, other, interviewer, agent, template, job, live, person, offerFor, approve, cmd }
+}
+
+export async function seedReplacementArchive(h) {
+ const t = await scenario(h, { countersign: false })
+ const email = 'archive.signer@example.test', name = 'Archive Signer'
+ const applied = await t.person(name)
+ await t.cmd('esign-disclosure', { reviewed: true })
+ const send = async (offer, choices) => {
+  await t.approve(offer)
+  const sent = await h.send('/api/lodge/esign/send', { offer: offer.id, ...choices }, t.manager)
+  assert.equal(sent.status, 200)
+  assert.equal(sent.value.countersign.required, true)
+  const path = '/sign/' + await linkOf(h, email, 'sign')
+  assert.equal((await h.send(path + '/code', form({}))).status, 200)
+  return { sent: sent.value, path }
+ }
+ const complete = async (offer, choices) => {
+  const { sent, path } = await send(offer, choices)
+  const verified = await h.send(path + '/verify', form({ code: await codeOf(h, email) }))
+  assert.equal(verified.status, 303)
+  assert.equal((await h.send(path + '/agree', form({ version: '1', box: 'yes' }), verified.cookie)).status, 303)
+  assert.equal((await h.send(path + '/sign', form({ name, hash: offer.document.sha256 }), verified.cookie)).status, 303)
+  const done = await h.send('/api/lodge/esign/countersign', { id: sent.id, name: 'Dana Signer', hash: offer.document.sha256 }, t.signer)
+  assert.equal(done.status, 200)
+  return { path, copyPath: '/copy/' + await linkOf(h, email, 'copy') }
+ }
+ const initial = await t.offerFor(applied, 0)
+ const original = await complete(initial, { countersign: true, signer: 'dana.signer@example.test' })
+ await t.cmd('correct-candidate', { ...applied.candidate, name: 'Archive Signer Corrected', reason: 'Updated the candidate profile after signing' })
+ const replacement = await t.cmd('offer-revise-start-date', { id: initial.id, startDate: '2026-12-14' }, t.manager)
+ assert.equal(replacement.document.text, initial.document.text.replace('\n\n', '\n\nRevised start date: 2026-12-14. This date supersedes any other start date in this offer.\n\n'))
+ const revised = await complete(replacement)
+ const draft = await t.cmd('offer-revise-start-date', { id: replacement.id, startDate: '2026-12-28' }, t.manager)
+ assert.equal(draft.document.text, replacement.document.text.replace(replacement.startDate, draft.startDate))
+ const pending = await send(draft)
+ const signed = (await h.state(t.manager)).offers.filter(o => [initial.id, replacement.id].includes(o.id))
+ return { initial, replacement, draft, signed, original, revised, pending }
 }
 
 export async function checkEsign() {
@@ -274,6 +311,95 @@ export async function checkEsign() {
   const copyPdf = await h.mf.dispatchFetch(h.origin + copyPath + '/sealed.pdf', { headers: { cookie: opened.cookie } })
   assert.equal(sha(Buffer.from(await copyPdf.arrayBuffer())), complete.sealed.sha256)
 
+  // OFFER-001: replacing a signed start date takes a fresh approval and full native signature.
+  const startDate = '2026-12-14', replacementInput = { id: offer.id, startDate }
+  const revise = (input, cookie = manager) => h.send('/api/lodge/command/offer-revise-start-date', input, cookie)
+  const handoffFor = id => h.send('/api/lodge/download/handoff/' + id, undefined, manager)
+  const assertOriginalHandoff = async replacement => {
+   const current = await handoffFor(offer.id)
+   assert.equal(current.status, 200)
+   assert.equal(current.value.startDate, raised.startDate)
+   assert.equal(current.value.signature.sha256, complete.sealed.sha256)
+   assert.equal((await handoffFor(replacement.id)).status, 409)
+  }
+  assert.ok([403, 404].includes((await revise(replacementInput, interviewer)).status))
+  assert.equal((await revise(replacementInput, agent)).status, 403)
+  assert.equal((await revise({ ...replacementInput, startDate: raised.startDate })).status, 400)
+  assert.equal((await revise({ ...replacementInput, startDate: '2027-02-30' })).status, 400)
+  const canceled = await cmd('offer-revise-start-date', { id: offer.id, startDate: '2026-12-21' }, manager)
+  await cmd('offer-outcome', { id: canceled.id, outcome: 'withdrawn', reason: 'Candidate proposed a different date' }, manager)
+  await assertOriginalHandoff(canceled)
+  const drafts = await Promise.all([revise(replacementInput), revise(replacementInput)])
+  assert.deepEqual(drafts.map(r => r.status).sort(), [200, 409], 'only one replacement draft can be created')
+  const replacement = drafts.find(r => r.status === 200).value
+  assert.equal(replacement.replaces, offer.id)
+  assert.equal(replacement.opening, raised.opening)
+  assert.deepEqual(replacement.salary, raised.salary)
+  assert.equal(replacement.document.text, raised.document.text.replace(raised.startDate, startDate))
+  assert.notEqual(replacement.document.sha256, raised.document.sha256)
+  await assertOriginalHandoff(replacement)
+  assert.equal((await staff(manager, 'send', { offer: replacement.id })).status, 409, 'the previous approval cannot send a replacement')
+  const replacementApproval = await cmd('request-offer-approval', { id: replacement.id }, manager)
+  assert.notEqual(replacementApproval.version, approvedRaised.version)
+  await cmd('decide-approval', { id: replacementApproval.id, version: approvedRaised.version, decision: 'approved', reason: 'Old terms' }, t.normal, 409)
+  await cmd('decide-approval', { id: replacementApproval.id, version: replacementApproval.version, decision: 'approved', reason: 'Reviewed the replacement start date' }, t.normal)
+  await cmd('offer-outcome', { id: replacement.id, outcome: 'accepted', reason: 'Manual acceptance' }, manager, 409)
+  await cmd('offer-signed-outside', { id: replacement.id }, manager, 409)
+  await assertOriginalHandoff(replacement)
+
+  const newSend = await staff(manager, 'send', { offer: replacement.id })
+  assert.equal(newSend.status, 200)
+  assert.equal(newSend.value.documentSha256, replacement.document.sha256)
+  const next = await verify('taylor.corrected@example.test')
+  assert.equal((await h.send(next.path + '/agree', form({ version: '1', box: 'yes' }), next.cookie, PHONE)).status, 303)
+  const replacementDocument = await h.send(next.path + '/document', undefined, next.cookie, PHONE)
+  assert.equal(sha(replacementDocument.text), replacement.document.sha256)
+  const signNext = hash => h.send(next.path + '/sign', form({ name: 'Taylor Rivers', hash }), next.cookie, PHONE)
+  assert.equal((await signNext(raised.document.sha256)).status, 409, 'the old document hash cannot sign the replacement')
+  assert.equal((await signNext(replacement.document.sha256)).status, 303)
+  await assertOriginalHandoff(replacement)
+  const countersignNext = { id: newSend.value.id, name: 'Dana Signer', hash: replacement.document.sha256 }
+  assert.equal((await staff(fresh, 'countersign', countersignNext)).status, 200)
+  assert.equal((await signNext(replacement.document.sha256)).status, 303, 'a repeated signature does not reapply the replacement')
+  assert.equal((await staff(fresh, 'countersign', countersignNext)).status, 409)
+
+  const afterReplacement = await h.state(manager)
+  const history = afterReplacement.offers.filter(o => o.application === taylor.application.id)
+  const original = history.find(o => o.id === offer.id)
+  const current = history.find(o => o.id === replacement.id)
+  assert.deepEqual(history.filter(o => o.status === 'accepted').map(o => o.id), [replacement.id])
+  assert.deepEqual([original.status, original.supersededBy, original.startDate], ['superseded', replacement.id, raised.startDate])
+  assert.deepEqual(original.signature, hired.signature)
+  assert.equal(current.esign.status, 'completed')
+  assert.equal(current.outcomeAt, current.signature.completedAt)
+  assert.ok(current.outcomeAt >= current.createdAt)
+  const newHandoff = await handoffFor(replacement.id)
+  assert.equal(newHandoff.status, 200)
+  assert.equal(newHandoff.value.startDate, startDate)
+  assert.equal(newHandoff.value.signature.sha256, current.signature.sha256)
+  assert.equal(newHandoff.value.offerAcceptedAt, handoff.value.offerAcceptedAt)
+  for (const id of [offer.id, replacement.id]) assert.equal((await h.send('/api/lodge/download/handoff/' + id, undefined, interviewer)).status, 404)
+  const savedHandoff = await handoffFor(offer.id)
+  assert.equal(savedHandoff.status, 200)
+  assert.equal(savedHandoff.value.startDate, startDate, 'the original handoff URL now serves the signed replacement')
+  assert.deepEqual(savedHandoff.value.signature, newHandoff.value.signature)
+  const originalCopy = await h.mf.dispatchFetch(h.origin + copyPath + '/sealed.pdf', { headers: { cookie: opened.cookie } })
+  assert.equal(sha(Buffer.from(await originalCopy.arrayBuffer())), complete.sealed.sha256)
+  for (const signedOffer of [original, current]) {
+   const sig = signedOffer.signature
+   for (const [id, digest] of [[sig.document, sig.sha256], [sig.certificate, sig.certificateSha256]]) {
+    const response = await h.mf.dispatchFetch(h.origin + '/api/lodge/download/document/' + id, { headers: { cookie: manager, origin: h.origin } })
+    assert.equal(response.status, 200)
+    const bytes = Buffer.from(await response.arrayBuffer())
+    assert.equal(sha(bytes), digest)
+    if (id === sig.document) assert.ok(bytes.toString('latin1').includes(signedOffer.startDate), 'each signed PDF keeps its own date')
+   }
+  }
+  const beforeJob = state.vacancies.find(v => v.id === t.job.id), afterJob = afterReplacement.vacancies.find(v => v.id === t.job.id)
+  assert.equal(afterJob.hires, 1)
+  assert.deepEqual(afterJob.openings, beforeJob.openings, 'the same opening stays filled with its original fill date')
+  assert.deepEqual(afterReplacement.applications.find(a => a.id === taylor.application.id), state.applications.find(a => a.id === taylor.application.id), 'the application has exactly one hire event')
+
   // OPS-001: every step is an event, without a code, link or session.
   const audit = await h.send('/api/lodge/audit', undefined, h.owner)
   const actions = new Set(audit.value.events.map(e => e.action))
@@ -285,6 +411,7 @@ export async function checkEsign() {
   const exported = await h.send('/api/lodge/download/candidate/' + taylorId, undefined, h.owner)
   const exportedPdf = exported.value.document.find(d => d.id === complete.sealed.document)
   assert.equal(sha(Buffer.from(exportedPdf.base64, 'base64')), complete.sealed.sha256); assert.equal(exportedPdf.sha256, complete.sealed.sha256)
+  assert.equal(exported.value.document.find(d => d.id === current.signature.document).sha256, current.signature.sha256)
   assert.ok(exported.value.offer.some(o => o.esign?.consent?.ip === '203.0.113.7' && o.esign.consent.fingerprint), 'the export carries the consent record')
   const placed = await cmd('hold', { candidate: taylorId, reason: 'Pending claim' })
   const erase = { candidate: taylorId, confirm: 'Taylor Rivers', reason: 'Candidate asked for deletion' }
@@ -293,6 +420,7 @@ export async function checkEsign() {
   await cmd('release-hold', { id: placed.id, reason: 'Claim closed' })
   assert.equal((await h.send('/api/lodge/delete-candidate', erase, h.owner)).status, 200)
   assert.equal((await download(complete.sealed.document)).status, 404); assert.equal((await download(complete.sealed.certificate)).status, 404)
+  assert.equal((await download(current.signature.document)).status, 404)
   assert.equal((await h.db.prepare("SELECT COUNT(*) AS n FROM l_records WHERE kind='esign-envelope' OR kind='esign-notice' OR (kind='document' AND json_extract(value,'$.esign') IS NOT NULL)").first()).n, 0)
   assert.equal((await h.send(copyPath, undefined, opened.cookie)).status, 404, 'the copy link refuses after erasure')
  } finally { await h.close() }
@@ -363,8 +491,52 @@ async function fits(page, label) {
  assert.ok(scroll <= width + 1, `${label}: no sideways scrolling (${scroll} > ${width})`)
 }
 
+export async function replacementWorkspacePage(browser, { root, origin, evidence }) {
+ for (const width of browserWidths) {
+  const h = await harness()
+  let workspace
+  try {
+   workspace = await session(browser, root, origin, 'owner', width)
+   const { context, page } = workspace
+   const { draft, replacement } = await seedReplacementArchive(h)
+   await h.command('offer-outcome', { id: draft.id, outcome: 'withdrawn', reason: 'Correct the proposed date' })
+   const recruiter = await h.signIn('preparer@example.test')
+   // The workspace loads from rer dev. Route its API calls to the signing fixture's real Worker and D1.
+   await context.route(origin + '/api/lodge/**', async route => {
+    const request = route.request(), url = new URL(request.url())
+    const response = await h.send(url.pathname + url.search, request.method() === 'GET' ? undefined : request.postDataJSON(), recruiter)
+    await route.fulfill({ status: response.status, contentType: response.headers.get('content-type'), body: response.text })
+   })
+   await page.goto(origin + '/app?application=' + replacement.application)
+   await page.getByRole('tab', { name: 'Decisions', exact: true }).click()
+   assert.equal(await page.getByRole('link', { name: 'Signed offer (PDF)' }).count(), 2)
+   assert.equal(await page.getByRole('link', { name: 'Completion certificate (PDF)' }).count(), 2)
+   await page.getByText('Revise start date and re-sign', { exact: true }).click()
+   await page.getByLabel('New start date').fill('2027-01-04')
+   await page.getByRole('button', { name: 'Prepare replacement offer' }).click()
+   await page.getByText('Replacement offer. The current signed start date stays in the HR handoff until this offer is fully signed.').waitFor()
+   const [approval] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/command/request-offer-approval')),
+    page.getByRole('button', { name: 'Request document approval' }).click(),
+   ])
+   assert.equal(approval.status(), 200)
+   const state = await h.state(recruiter)
+   const newDraft = state.offers.find(o => o.status === 'draft' && o.replaces === replacement.id)
+   assert.equal(newDraft.startDate, '2027-01-04')
+   assert.equal(newDraft.approval?.status, 'pending')
+   assert.equal(await page.getByRole('link', { name: 'HR handoff (JSON)' }).getAttribute('href'), '/api/lodge/download/handoff/' + replacement.id)
+   await fits(page, 'start-date replacement')
+   await page.screenshot({ path: join(evidence, `OFFER-005-replacement-${width}.png`), fullPage: true })
+  } finally {
+   await workspace?.context.close()
+   await h.close()
+  }
+ }
+}
+
 export async function esignPage(browser, { root, origin, run, evidence, ownerEmail }) {
  await candidateScreens(browser, evidence)
+ await replacementWorkspacePage(browser, { root, origin, evidence })
  await run('esign-disclosure', { reviewed: true, contactName: 'Example hiring desk', contactEmail: 'hiring@example.test' })
  const body = 'Dear {{candidateName}},\nWe offer {{title}} at {{location}}, {{employmentType}}, from {{startDate}}.\nPay {{pay}}. Bonus {{bonus}}. Equity {{equity}}.\n{{contingencies}}\n{{terms}}'
  const template = await run('offer-template', { name: 'Native signed offer', body, contingencies: 'Subject to the employer-reviewed work authorization requirements.', normalApprover: 'approver@dev.localhost', exceptionApprover: ownerEmail, native: true, countersign: true, signer: ownerEmail, reviewed: true })
