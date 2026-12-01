@@ -301,9 +301,14 @@ test('Reviewed chart delivery sends once with current access and stays inert aft
  await (await import('./analysis-schedule-restore.mjs')).checkAnalysisScheduleRestore(t)
 })
 
-test('Weekly reports recompute private recipient scopes and claim each period once', async t => {
-  await (await import('./weekly-report-flow.mjs')).checkWeeklyReports(t)
-  await (await import('./weekly-report-restore.mjs')).checkWeeklyRestore(t)
+test('REPORT-003 scheduled source and funnel reports', async t => {
+  await t.test('Weekly reports recompute private recipient scopes and claim each period once', async t => {
+    await (await import('./weekly-report-flow.mjs')).checkWeeklyReports(t)
+    await (await import('./weekly-report-restore.mjs')).checkWeeklyRestore(t)
+  })
+  await t.test('Monthly reports reach each eligible private inbox once across restart', async t => {
+    await (await import('./monthly-report-flow.mjs')).checkMonthlyReports(t)
+  })
 })
 
 test('Submission cohorts preserve original timing, current close reasons and live read and export scope', async t => {
