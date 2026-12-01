@@ -153,7 +153,7 @@ try {
     await embedRefused(browser, { lodge: server.origin, site: unlisted.origin })
     await embedFallback(browser, { lodge: server.origin, site: site.origin, job: { title: 'Yard lead' }, email: 'noor@example.test' })
     // ATTR-012: a job approved for two offices gets a post per width, put live in the app and opened from the careers page.
-    const hand = await postsPage(browser, { root, origin: server.origin, run, offices: [yard, await run('office', { name: 'Queens yard' })], evidence })
+    const hand = await postsPage(browser, { root, origin: server.origin, run, offices: [yard, await run('office', { name: 'Queens, NY' })], evidence })
     await languagesPage(browser, { root, origin: server.origin, run, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
     await candidateAccountPage(browser, { evidence })
     await candidateBookingPage(browser, { evidence })

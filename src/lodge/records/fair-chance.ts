@@ -19,18 +19,18 @@ import { businessToday } from './tasks'
 
 export const CRIMINAL_HISTORY = /\b(convict(ed|ions?)|criminal (history|record|background|offen[cs]es?)|arrest(ed|s)?|felon(y|ies|s)?|misdemeanou?rs?|(ever been|been) (charged|incarcerated|jailed|imprisoned)|pleaded (guilty|no contest))\b/i
 
-const STATES: Record<string, string> = {
+export const US_STATE_NAMES: Record<string, string> = {
   AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
 }
-const ABBREVIATION = Object.fromEntries(Object.entries(STATES).map(([abbr, name]) => [name.toLowerCase(), abbr]))
+const ABBREVIATION = Object.fromEntries(Object.entries(US_STATE_NAMES).map(([abbr, name]) => [name.toLowerCase(), abbr]))
 const escape = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const places = (s: State): Data[] => s.find('fair-chance', 'main')?.places ?? []
 
 export function names(place: string, where: string) {
   if (new RegExp(`(^|[^a-z])${escape(place.toLowerCase())}($|[^a-z])`).test(where.toLowerCase())) return true
-  const abbr = ABBREVIATION[place.toLowerCase()] ?? (STATES[place.toUpperCase()] ? place.toUpperCase() : null)
-  return !!abbr && (new RegExp(`(^|[,;(\\s])${abbr}($|[,;)\\s\\d])`).test(where) || where.toLowerCase().includes(STATES[abbr].toLowerCase()))
+  const abbr = ABBREVIATION[place.toLowerCase()] ?? (US_STATE_NAMES[place.toUpperCase()] ? place.toUpperCase() : null)
+  return !!abbr && (new RegExp(`(^|[,;(\\s])${abbr}($|[,;)\\s\\d])`).test(where) || where.toLowerCase().includes(US_STATE_NAMES[abbr].toLowerCase()))
 }
 
 /** The fair-chance place a job is at, if any. */
