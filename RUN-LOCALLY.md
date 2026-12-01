@@ -51,6 +51,12 @@ node node_modules/@runeditrun/rer/bin/rer.mjs dev --foreground
 ```
 
 The foreground server stays attached to the terminal. Press Ctrl-C to stop it.
+If the managed launcher gives a shell syntax error on `rer dev --stop`, use
+the installed project CLI to stop the managed server:
+
+```sh
+node node_modules/@runeditrun/rer/bin/rer.mjs dev --stop
+```
 
 Node 22.20.0 and pnpm 10.12.4 are pinned. Local D1 data persists under `.wrangler/state`. Private settings, native sessions, the dev key and installer state stay out of Git. A setup rerun keeps the saved owner and data. Missing non-interactive answers are reported by manifest field name; pass a private mode-0600 JSON answers file with `rer setup --answers PATH --non-interactive`.
 

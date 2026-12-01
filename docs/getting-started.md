@@ -36,7 +36,7 @@ that the email is yours, tick
 
 Lodge then opens on **Welcome to Lodge**. Save your business:
 
-- **Business name**, shown at the top of every screen.
+- **Business name**, shown in the workspace and on your branded careers pages.
 - **Accommodation contact**, the email or phone applicants use to ask for
   adjustments.
 - **Time zone your business works in**, filled in with your computer's zone.
@@ -59,8 +59,9 @@ job board instead.
 
 ## Stop and start again
 
-`rer dev --stop` stops Lodge. `rer dev` starts it again with everything as you
-left it. To sign in again locally, use the private `RER_OPEN` link from
-`rer dev`. No email provider is needed.
+`rer dev --stop` stops a managed Lodge server. If you started Lodge in the
+foreground, press Ctrl-C in its terminal. `rer dev` starts it again with your
+saved data and prints the private `RER_OPEN` sign-in link. No email provider is
+needed.
 
 Next, [create your first vacancy](first-vacancy.md).

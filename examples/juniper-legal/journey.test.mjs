@@ -158,6 +158,11 @@ test('Juniper Legal runs a branded Toronto hiring workflow through the native do
   assert.deepEqual(restoredState.careers.brand, workspace.careers.brand)
   assert.deepEqual(restoredState.departments.find(d => d.id === department.id), workspace.departments.find(d => d.id === department.id))
   assert.deepEqual(restoredState.offices.find(o => o.id === office.id), workspace.offices.find(o => o.id === office.id))
+  for (const { row } of archive.slice(1, -1).flatMap(part => part.items).filter(item => item.kind === 'row' && item.table === 'l_records' &&
+    ['business', 'careers-brand', 'department', 'office', 'vacancy'].includes(item.row.kind))) {
+    const saved = await restored.db.prepare('SELECT value FROM l_records WHERE kind = ? AND id = ?').bind(row.kind, row.id).first()
+    assert.deepEqual(JSON.parse(saved.value), JSON.parse(row.value), row.kind)
+  }
   const restoredPost = await restored.send(jobs + '/' + post.slug)
   assert.equal(restoredPost.status, 200)
   assert.match(restoredPost.text, /<title>Employment Law Associate · Juniper Legal<\/title>/)
