@@ -1103,7 +1103,7 @@ Human `coordination-case` actions take `id`, that `sources` array and `action`:
 - `reconcile`: read factual native submission status; no asserted status is accepted.
 - `stop`: a human explanation in `reason`; no completion claim.
 
-An authenticated agent proposes these actions with `propose`, workflow
+For feedback cases, an authenticated agent proposes actions with `propose`, workflow
 `feedback-coordination`, the case id in `case`, current `sources`, a named
 human `approver`, a `summary`, and the action fields inside `input`.
 The ordinary `decide-proposal` door approves or rejects the exact action.
