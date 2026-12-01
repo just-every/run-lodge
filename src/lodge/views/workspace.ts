@@ -31,6 +31,7 @@ import { envelopeView, envelopesOf } from '../esign/envelope'
 import { disclosureHistory, signerList, SIGNING_NOTICE } from '../esign/disclosure'
 import { retentionReview } from '../records/retention'
 import { missingTerms } from '../records/vacancies'
+import { servedPostFeeds } from '../records/posts'
 import { coordination } from '../agents/coordination'
 import { activity, preparationActivity } from './activity'
 import { businessToday } from '../records/tasks'
@@ -108,7 +109,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     if (managesVacancy(a, v)) {
       const approval = latestApproval(s, 'vacancy', v.id)
       const version = await versionOf(s, 'vacancy', v)
-      vacancies.push({ ...v, jobPostingSettings: await jobPostingSettings(s, a, v), manages: true, permissions: [...permissionsOn(s, a, v)], version, missing: missingTerms(v), approval: approval ?? null, approvedNow: approval?.status === 'approved' && approval.version === version, funnel: funnel(v, applications) })
+      vacancies.push({ ...v, jobPostingSettings: await jobPostingSettings(s, a, v), servedPostFeeds: await servedPostFeeds(s, v), manages: true, permissions: [...permissionsOn(s, a, v)], version, missing: missingTerms(v), approval: approval ?? null, approvedNow: approval?.status === 'approved' && approval.version === version, funnel: funnel(v, applications) })
     } else {
       // Panel members see the role, its stages and the rubric they score against.
       const sources = teamOf(v, 'sourcers').includes(scope(a))

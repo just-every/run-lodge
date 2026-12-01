@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1519b168de6031a9ab480b15c8ee28c625ce9efffc7b961a872c71fd31afabe5",
+      "sha256": "8cfe6cc0d586d9e66ebfb30da32195fad797e0e3e558c84b9b47f6d6a2785db1",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a5cbbe31cc3b9e3d67d1689cf0d33d805cfcb851f8b997b3484111f4c7e034f0",
+      "sha256": "2745209dddd23649bba0059682aaa1c875ab0e4ec8c17ebbc825f86fd450c0dd",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "12bbd4c94fb8f123531e4a255c2ad0dba013f2008015befaa0a4f42d9782657a",
+      "sha256": "af8ba29d6857500ad46854e83e7bed18979e25cd137c8b015429a0157b552ee4",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -1338,6 +1338,10 @@
       "sha256": "f53a6efa58eb9722448134f7d1ee94286efafad2f62c9b1b9489ce4370adb2ce",
       "executable": false
     },
+    "src/lodge/careers/free-feeds.ts": {
+      "sha256": "2a8ba93b58f6877cb8c43e33ed9ab2a3b9ac8449aeaaaffc64b4c867d1cce72f",
+      "executable": false
+    },
     "src/lodge/careers/host.ts": {
       "sha256": "0bf2d698c17b8e91063a39ef81ffeab12eefed966e6bb5955b9d2ab65d7b06ba",
       "executable": false
@@ -1606,6 +1610,10 @@
       "sha256": "026896084265f5639711fa926efc4857b5043238d3ef1fd8e29f5e8f48fa5833",
       "executable": false
     },
+    "src/lodge/http/free-feeds.ts": {
+      "sha256": "c98f0664de899da1fa63b3a8f5d572809ecc89809c64727bc77dc24d40bbcb48",
+      "executable": false
+    },
     "src/lodge/http/integrations.ts": {
       "sha256": "a87d994fdcffb4c73dde7bcc912320e3177e0ca58ac9947701e70828f12e6fc7",
       "executable": false
@@ -1615,7 +1623,7 @@
       "executable": false
     },
     "src/lodge/http/public.ts": {
-      "sha256": "2f478711fa028e71e689a39fd7d41d00242ad6dc4b229048a39160c422d6f3bb",
+      "sha256": "bda81e0c173a6728ad6920b8c85625a271fe80e5f4e9ab42fee68dc82c8be359",
       "executable": false
     },
     "src/lodge/http/sign-pages.ts": {
@@ -1783,7 +1791,7 @@
       "executable": false
     },
     "src/lodge/records/intake.ts": {
-      "sha256": "4d13cb0a338e909a0394e082b31f790225994122d2d2acb899b1630800ede7c9",
+      "sha256": "95cc12e70743beced14d11802993ad377e26ce9780d3f3c23bd45717c537615e",
       "executable": false
     },
     "src/lodge/records/internal.ts": {
@@ -1847,7 +1855,7 @@
       "executable": false
     },
     "src/lodge/records/posts.ts": {
-      "sha256": "ff28bb798126b9af44d7dcd3177c6eed12fbb25062e2dced9efdb1db0c818c96",
+      "sha256": "7241f7dda2d645e235cf23d473aeda5c28899fc58ae111524c5473bfd3283696",
       "executable": false
     },
     "src/lodge/records/privacy.ts": {
@@ -2079,7 +2087,7 @@
       "executable": false
     },
     "src/lodge/views/workspace.ts": {
-      "sha256": "6e2abe012cd9b85fe38c6ae32317ac5a3b985c9f7c6c3a17368cb50f9b19e41e",
+      "sha256": "04f7ebee94b56989b402758f5d8bffe975071f19d0193e33609e639ef9fb7e43",
       "executable": false
     },
     "src/mail.server.d.mts": {
@@ -4639,7 +4647,7 @@
       "executable": false
     },
     "src/ui/posts.tsx": {
-      "sha256": "c7c51cf15e226030441b092b112e506916c7614bb6efe3e56ecedc1a6dd655f7",
+      "sha256": "7cc750535db1d877540f1594a9437ab39a1ecd0c37f8bba91211f2ba09973963",
       "executable": false
     },
     "src/ui/proposals.tsx": {
@@ -5091,7 +5099,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "335b4424768d750201d6308b2f1556192f2a0dff9f1a914f3d082dc5576b0c46",
+      "sha256": "a3dd5b815965f8c1a0ea0e0627b6a7f2f9fefd4e5689d3e7465c3dfab1fde62a",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {
