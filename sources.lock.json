@@ -1575,7 +1575,7 @@
       "executable": false
     },
     "src/lodge/http/application-email-pages.ts": {
-      "sha256": "9db7d25057acd865f3714953ab49463684beb5f06807294ddec2a2efc8ef72a4",
+      "sha256": "cadf5b674f5cefb967c9c16ac4e4ad1f091044589e4b625291b7346ccdafd068",
       "executable": false
     },
     "src/lodge/http/application-email-preview.ts": {
@@ -4839,11 +4839,11 @@
       "executable": false
     },
     "tests/application-email-browser.mjs": {
-      "sha256": "84c9da7dcfaf51a41a324b5814695701410369540ccc5854304b183ff63e20fe",
+      "sha256": "013b7e040d677099be9f61058048acbf3e575332344cc12f38dfb16d6bed561e",
       "executable": false
     },
     "tests/application-email-flow.mjs": {
-      "sha256": "94551a76c07d1782c9dfab34f78f3dcdf6a9533a9e4f50706cd94f2422740c75",
+      "sha256": "31d10f1c4022c106464bc7e4d32cf95b5ec2c32d4e42abb48087ce9d7bbe0e7b",
       "executable": false
     },
     "tests/application-email-live.mjs": {

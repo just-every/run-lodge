@@ -120,7 +120,7 @@ export async function applicationEmailPage(browser, evidence, { live = false } =
       await page.goto(h.origin + '/application-emails/settings?vacancy=' + h.job.id)
       await page.getByRole('link', { name: 'Candidate email exceptions' }).click()
       await page.getByRole('heading', { name: 'Candidate email exceptions' }).waitFor()
-      await page.getByText('Uncertain — human reconciliation required', { exact: true }).waitFor()
+      await page.getByText('Uncertain', { exact: true }).waitFor()
       await screenshot('application-email-exceptions-open')
       await page.getByLabel('Reviewer', { exact: true }).selectOption('owner@example.test')
       await page.getByRole('button', { name: 'Assign reviewer' }).click()
@@ -128,7 +128,7 @@ export async function applicationEmailPage(browser, evidence, { live = false } =
       await screenshot('application-email-exceptions-assigned')
       await page.getByRole('button', { name: 'Record resolution' }).click()
       await page.getByText('No open email exceptions.').waitFor()
-      await page.getByText('Uncertain — human reconciliation required', { exact: true }).waitFor()
+      await page.getByText('Uncertain', { exact: true }).waitFor()
       await screenshot('application-email-exceptions-resolved')
 
       await h.command('unpublish', { id: h.job.id, reason: 'Review exact delayed status timing' })

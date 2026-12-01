@@ -140,12 +140,13 @@ const outcomeLabels: Record<string, string> = { pending: 'Pending', sending: 'Un
 
 function exceptionCard(job: Data, entry: ReturnType<typeof applicationEmailExceptions>['entries'][number], actor: Actor) {
   const { mail, review, open, reviewers, candidateName, version } = entry
+  const deliveryLabel = mail.status === 'uncertain' ? 'Uncertain' : outcomeLabels[mail.status] ?? 'Status unavailable'
   const assignee = reviewers.find(reviewer => reviewer.email === review?.assignedTo)
   const fields = `<input type="hidden" name="vacancy" value="${esc(job.id)}"><input type="hidden" name="attempt" value="${esc(mail.id)}"><input type="hidden" name="version" value="${esc(version)}">`
   const assignment = open && reviewers.length ? `<form action="${exceptionsPath}" method="post">${fields}<label>Reviewer<select name="reviewer" aria-label="Reviewer" required><option value="">Choose a hiring admin</option>${reviewers.map(reviewer => `<option value="${esc(reviewer.email)}"${selected(reviewer.email === assignee?.email)}>${esc(reviewer.name)} (${esc(reviewer.email)})</option>`).join('')}</select></label><button name="action" value="assign">Assign reviewer</button></form>` : ''
   const resolution = open && review?.assignedTo === actor.email ? `<form action="${exceptionsPath}" method="post">${fields}<label>Resolution<textarea name="note" maxlength="1000" required></textarea></label><button name="action" value="resolve">Record resolution</button></form>` : ''
   return `<article class="disclosure"><h3><a href="/application-emails/application/${encodeURIComponent(mail.application)}">${esc(candidateName)}</a> · ${esc(templateName(job, mail))}</h3>
-    <dl class="application-email-facts"><dt>Delivery status</dt><dd>${esc(outcomeLabels[mail.status] ?? 'Status unavailable')}</dd><dt>Recorded</dt><dd>${when(mail.at)}</dd>
+    <dl class="application-email-facts"><dt>Delivery status</dt><dd>${esc(deliveryLabel)}</dd><dt>Recorded</dt><dd>${when(mail.at)}</dd>
     ${mail.reason ? `<dt>Reason</dt><dd>${esc(mail.reason)}</dd>` : ''}<dt>Assigned reviewer</dt><dd>${esc(assignee?.name ?? review?.assignedTo ?? 'Unassigned')}${open && review && !assignee ? ' (access removed)' : ''}</dd>
     ${review?.resolution ? `<dt>Resolved by</dt><dd>${esc(review.resolution.by)} · ${when(review.resolution.at)}</dd>` : ''}</dl>
     ${review?.resolution ? `<div class="sign-doc">${esc(review.resolution.note)}</div>` : ''}${assignment}${resolution}</article>`

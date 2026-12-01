@@ -225,7 +225,7 @@ async function checkApplicationEmailExceptions(t) {
   await h.restart(); await scheduled()
   const resolved = await queue(reviewer)
   assert.match(resolved.text, /No open email exceptions/); assert.match(resolved.text, /Review history/)
-  assert.match(resolved.text, /Uncertain/); assert.match(resolved.text, /&lt;reviewed&gt;/)
+  assert.match(resolved.text, /<dt>Delivery status<\/dt><dd>Uncertain<\/dd>/); assert.match(resolved.text, /&lt;reviewed&gt;/)
   assert.doesNotMatch(resolved.text, /<reviewed>/)
   assert.equal((await h.mails()).length, sentBefore)
   const state = await h.state()
