@@ -137,6 +137,19 @@ test('ATTR-003 opted-in posts serve LinkedIn and Indeed XML and receive attribut
   assert.deepEqual(await counts(), [0, 0], 'internal-only jobs stay off both feeds')
   await cmd('vacancy-internal', { id: job.id, internalOnly: false }, manager)
   assert.deepEqual(await counts(), [1, 1])
+
+  const nevada = { place: 'Nevada', reviewedOn: '2026-01-15', rangeRequired: true, benefitsRequired: true }
+  await cmd('pay-rules', { rules: [nevada] })
+  assert.deepEqual(await counts(), [0, 0], 'both feeds withhold jobs missing newly required pay disclosures')
+  assert.deepEqual(await postFeeds(), { linkedin: [], indeed: [] })
+  await cmd('pay-rules', { rules: [] })
+  await cmd('request-opening', { id: job.id, approver: 'parker@example.test' }, manager)
+  const pending = (await state()).approvals.find(a => a.subjectId === job.id && a.status === 'pending')
+  assert.ok(pending)
+  assert.deepEqual(await counts(), [0, 0], 'an open job with changed, unapproved terms leaves both feeds')
+  await approve(pending.id)
+  assert.deepEqual(await counts(), [1, 1], 'approval restores both entries')
+
   await cmd('unpublish', { id: job.id, reason: 'Review the opening' }, manager)
   assert.deepEqual(await counts(), [0, 0])
   await cmd('publish', { id: job.id }, manager)

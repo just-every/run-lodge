@@ -87,8 +87,10 @@ publicPages.get('/jobs/legacy/:source/:id', async c => {
 
 for (const board of FREE_BOARDS) {
   publicPages.get(FREE_FEEDS[board].path, async c => {
+    const origin = runtimeBindings(c.env).AUTH_ORIGIN
+    if (!origin) return notFound()
     const s = await load(c.env.DB)
-    return feedResponse(await freeFeed(s, board, runtimeBindings(c.env).AUTH_ORIGIN))
+    return feedResponse(await freeFeed(s, board, origin))
   })
 }
 
