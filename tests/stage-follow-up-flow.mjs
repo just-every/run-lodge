@@ -28,6 +28,9 @@ export async function checkStageFollowUps({ h, cmd, send, state, owner, manager,
   await cmd('candidate-privacy', { id: privateApp.candidate, private: true })
 
   const create = name => cmd('sandbox-create', { name, vacancy: job.id, mode: 'historical', samples: [match, no, unanswered].map(app => ({ application: app.id, eventAt: '2026-12-01T01:00:00Z' })) }, admin)
+  // The new intake rule would route these old applicants if preview replayed intake.
+  await cmd('screening-rule', { vacancy: job.id, name: 'Route new shift candidates', question: question.id, when: { equals: 'yes' }, then: { kind: 'route', stage } })
+  const unrelated = await create('Earlier sandbox with other settings')
   const box = await create('Stage follow-up trial')
   const rule = { stage, question: question.id, when: { equals: 'yes' }, owner: assignee, note: 'Confirm shift details', dueDays: 2 }
   const edit = (box, input, cookie = admin, status = 200) => cmd('sandbox-edit', { id: box.id, edits: [{ op: 'stage-follow-up', input }] }, cookie, status)
@@ -53,6 +56,15 @@ export async function checkStageFollowUps({ h, cmd, send, state, owner, manager,
   assert.equal((await live()).status, 'open')
   assert.equal((await live()).stageFollowUp.version, version)
   assert.deepEqual(await taskRows(), before, 'activation never runs on a past stage entry')
+
+  // A sandbox opened before activation must preserve the live rule when deploying other settings.
+  await cmd('unpublish', { id: job.id, reason: 'Review screening settings' })
+  await cmd('sandbox-edit', { id: unrelated.id, edits: [{ op: 'job-questions', input: { questions: [{ question: question.id, required: true }, { question: freeText.id }] } }] }, manager)
+  const unrelatedPreview = await cmd('sandbox-preview', { id: unrelated.id }, manager)
+  assert.ok(!unrelatedPreview.impact.changes.some(change => change.area === 'Stage follow-up'))
+  await deploy(unrelated, unrelatedPreview.token, manager)
+  assert.equal((await live()).stageFollowUp.version, version)
+  await cmd('publish', { id: job.id })
 
   for (const [app, destination] of [[no, stage], [unanswered, stage], [privateApp, stage], [elsewhere, otherJob.stages[1].id]]) assert.equal((await move(app, destination)).status, 200)
   assert.deepEqual(await taskRows(), before, 'nonmatches and out-of-scope applications create no task')
@@ -80,4 +92,37 @@ export async function checkStageFollowUps({ h, cmd, send, state, owner, manager,
   assert.equal((await live()).status, 'open')
   assert.equal((await move(afterRollback)).status, 200)
   assert.equal((await taskRows()).length, before.length + 1, 'rollback stops future triggers and keeps the existing task')
+
+  // A mixed deployment can still undo its task trigger after publication and live moves.
+  const otherStage = otherJob.stages[1].id
+  const matching = await apply('mixed-match', 'yes', otherJob), stopped = await apply('mixed-stopped', 'yes', otherJob)
+  const mixed = await cmd('sandbox-create', { name: 'Mixed change', vacancy: otherJob.id, mode: 'historical', samples: [{ application: matching.id }] }, admin)
+  await cmd('unpublish', { id: otherJob.id, reason: 'Review screening settings' })
+  await cmd('sandbox-edit', { id: mixed.id, edits: [
+    { op: 'job-questions', input: { questions: [{ question: question.id, required: true }, { question: freeText.id }] } },
+    { op: 'stage-follow-up', input: { ...rule, stage: otherStage, dueDays: undefined } },
+  ] }, admin)
+  let mixedPreview = await preview(mixed)
+  assert.ok(mixedPreview.impact.outcomes[0].followUps[0]?.due)
+  const mixedDeployment = await deploy(mixed, mixedPreview.token)
+  assert.equal(mixedDeployment.config.stageFollowUp.dueDays, 0)
+  const undoRule = (cookie, status) => cmd('sandbox-rollback', { id: mixed.id, stageFollowUpOnly: true }, cookie, status)
+  await undoRule(admin, 200)
+  await rollback(mixed)
+  assert.equal((await state()).vacancies.find(v => v.id === otherJob.id).questions.find(q => q.question === question.id).required, false)
+  mixedPreview = await preview(mixed)
+  await deploy(mixed, mixedPreview.token)
+  await cmd('publish', { id: otherJob.id })
+  assert.equal((await move(matching, otherStage)).status, 200)
+  assert.equal((await taskRows()).length, before.length + 2)
+  await rollback(mixed, admin, 409)
+  await undoRule(manager, 403)
+  const undone = await undoRule(admin, 200)
+  assert.ok(undone.followUpRolledBackAt)
+  await undoRule(admin, 409)
+  const restoredJob = (await state()).vacancies.find(v => v.id === otherJob.id)
+  assert.equal(restoredJob.stageFollowUp, null)
+  assert.equal(restoredJob.questions.find(q => q.question === question.id).required, true)
+  assert.equal((await move(stopped, otherStage)).status, 200)
+  assert.equal((await taskRows()).length, before.length + 2)
 }

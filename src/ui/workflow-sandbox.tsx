@@ -67,7 +67,11 @@ export function WorkflowSandbox({ w, mutate }: PageProps) {
         <Form label="Preview expected outcomes" compact onSubmit={x => mutate('sandbox-preview', { id: box.id, tryStageFollowUp: x.tryStageFollowUp })}>{box.config.stageFollowUp && <Check name="tryStageFollowUp" label="Trial a move into the follow-up stage for cases without a move" defaultChecked />}</Form></>}
       <Impact box={box} />
       {box.status === 'review' && <Form label="Deploy this reviewed version" onSubmit={x => mutate('sandbox-deploy', { id: box.id, token: box.preview.token, confirmProduction: x.confirmProduction })}><Check name="confirmProduction" label="I approve this exact reviewed configuration for production" /></Form>}
-      {box.status === 'deployed' && <Form label="Rollback prior configuration" compact onSubmit={() => mutate('sandbox-rollback', { id: box.id })} />}
+      {box.status === 'deployed' && <>
+        <Form label="Rollback prior configuration" compact onSubmit={() => mutate('sandbox-rollback', { id: box.id })} />
+        {box.followUpDeployment && box.rollbackStamp && !box.followUpRolledBackAt && w.canAuthorRules && !w.actor.agent && <Form label="Rollback only the stage follow-up" compact onSubmit={() => mutate('sandbox-rollback', { id: box.id, stageFollowUpOnly: true })} />}
+        {box.followUpRolledBackAt && <p>The stage follow-up was rolled back.</p>}
+      </>}
     </article>)}
     <ProviderSetup w={w} mutate={mutate} />
   </div>

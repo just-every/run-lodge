@@ -122,9 +122,13 @@ export function validateConfiguration(s: State, a: Actor, id: string, config: Da
 
 /** Fenced dependencies include absence, permissions, selected history and scheduling facts.
  * Deliberately conservative: another hiring change can require a fresh preview. */
-export async function sourceStamp(s: State, content = false) {
+export async function sourceStamp(s: State, content = false, omitFollowUpFrom?: string) {
   const kinds = ['vacancy', 'screening-rule', 'question', 'member', 'business', 'permission-level', 'application', 'candidate', 'interview', 'rejection-reasons', 'rejection-template', 'fair-chance', 'department', 'office', 'provider-setup', 'document', 'resume-extraction', 'blind-identity', 'application-email-template', 'application-email-policy', 'application-email-transport']
-  const revisions = kinds.flatMap(kind => s.scan(kind).map(r => ({ kind, id: r.id, ...(content ? { value: r } : { revision: s.revisionOf(kind, r.id) }) }))).sort((x, y) => (x.kind + x.id).localeCompare(y.kind + y.id))
+  const revisions = kinds.flatMap(kind => s.scan(kind).map(r => {
+    if (!content) return { kind, id: r.id, revision: s.revisionOf(kind, r.id) }
+    const value = kind === 'vacancy' && r.id === omitFollowUpFrom ? { ...r, stageFollowUp: undefined, stageFollowUpDeployment: undefined } : r
+    return { kind, id: r.id, value }
+  })).sort((x, y) => (x.kind + x.id).localeCompare(y.kind + y.id))
   return sha256(canonical(revisions))
 }
 

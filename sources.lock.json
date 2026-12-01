@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5f0c7cc4f2a3731241d0f1424bdf205d8b12421b2ce6f55305a56730003faaf7",
+      "sha256": "88ddec2b8f91822aae3b3de9f83358e05772ca1be9ed61acfa1eb490395314d8",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "68842076779bde4d6bf9a63f4f21305d58665b7f11d4872be5443a116b50d49b",
+      "sha256": "3636aaadae2bd9f564f1481fd0e4391fb3b3bf31e7b6980ddf21900c4a44c743",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f6931f748cbdc6feb81d487b034ef14389577249fce31cf6ed4090bfc381d181",
+      "sha256": "a3dfce33e8b3fd72bf9f9d3521a6f08b73ca16be132ad21249546be993422fd4",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -1715,7 +1715,7 @@
       "executable": false
     },
     "src/lodge/operations/configuration.ts": {
-      "sha256": "61534d4ccb17c95b4560c83aebe0c7861c1873aa21eb6da41c36de7c63ad51b5",
+      "sha256": "dfb8cf273222a8febcb7c17381e7378a0c5ab432dc3c6e8cff34301d285f7375",
       "executable": false
     },
     "src/lodge/operations/providers.ts": {
@@ -1723,11 +1723,11 @@
       "executable": false
     },
     "src/lodge/operations/sandbox.ts": {
-      "sha256": "da3bd58d17c56ac62a846ffe548c48c1ea44cadf685d40e61bdfcca888f09c7c",
+      "sha256": "e38f0f3b8953c7e68fb0cd1fd2581516b4d45eed9d7df6a67903400c7981c481",
       "executable": false
     },
     "src/lodge/operations/trial.ts": {
-      "sha256": "f05211c51ae8b5e983d6792f8a128adea513c98e1f2cf7eb868401a36811aa42",
+      "sha256": "e5e2439179ac5df2448e1801043b0976bea173ff28d88af2e9cf0ffde502543c",
       "executable": false
     },
     "src/lodge/records/approval-chains.ts": {
@@ -1883,7 +1883,7 @@
       "executable": false
     },
     "src/lodge/records/stage-follow-ups.ts": {
-      "sha256": "7c783cdad6cb2a64f95de0809ec5eb72ed7f742c3a25396d3c0e13748bdc21e9",
+      "sha256": "6687e04c739c6331d5961bdea724adfb5170d69980f93a050859b64bb78d1eb8",
       "executable": false
     },
     "src/lodge/records/tasks.ts": {
@@ -4759,7 +4759,7 @@
       "executable": false
     },
     "src/ui/workflow-sandbox.tsx": {
-      "sha256": "9a251f751fc51b86cef71d68d52fad982e85ff9847a3fe6145cb5d045108b74c",
+      "sha256": "e76c0fa298ca86428ade2f81e54e12c5df3d17304b0f5ad226cd1da1969dc3a0",
       "executable": false
     },
     "src/ui/your-work.tsx": {
@@ -5231,7 +5231,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "a13a68b803fc890c821d8b41b8e277378980edb0f150a31cf06aac5a9349b2ac",
+      "sha256": "da6c85436e4f1e4dc9541334af79093bc5799d0a16dd5fb570bba1be2ae28ffa",
       "executable": false
     },
     "tests/posts-page.mjs": {
@@ -5351,7 +5351,7 @@
       "executable": false
     },
     "tests/stage-follow-up-flow.mjs": {
-      "sha256": "1742b41bab6a8fc5f54bf823dd4236960da25bb9d1bb9708ad2e136b23a0b428",
+      "sha256": "1a9b78e70bfea5523a15d7efdeb4d96d6696ae750a58f58021e95c6a56a9ea25",
       "executable": false
     },
     "tests/surveys-driver.mjs": {

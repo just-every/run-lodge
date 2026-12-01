@@ -29,7 +29,7 @@ export function selection(s: State, a: Actor, job: string, input: Data) {
   return { mode, samples, approvalDecisions, confirmSynthetic: mode === 'synthetic' }
 }
 
-export async function trial(s: State, a: Actor, job: string, selected: Data) {
+export async function trial(s: State, a: Actor, job: string, selected: Data, { replayHistoricalIntake = true } = {}) {
   const v = s.get('vacancy', job), outcomes: Data[] = []
   for (const [index, sample] of selected.samples.entries()) {
     // Each sample gets its own independent state. Neither another sample nor production changes.
@@ -47,8 +47,12 @@ export async function trial(s: State, a: Actor, job: string, selected: Data) {
       const schema = schemaOf(v), values = validateValues(schema, sample.customValues ?? {})
       for (const [kind, row] of [['candidate', isolated.get('candidate', candidate)], ['application', app], ['vacancy', isolated.get('vacancy', job)]] as const) isolated.put(kind, row.id, { ...row, customValues: { ...row.customValues, ...valuesFor(schema, values, kind) } })
     }
-    requireStageFields(isolated, isolated.get('vacancy', job), isolated.get('application', id), app.stage)
-    evaluate(isolated, isolated.get('application', id), selected.mode === 'historical' ? 'Sandbox historical replay' : 'Sandbox synthetic intake')
+    // A follow-up-only trial moves historical applications from their saved state.
+    // Replaying intake first could route or reject a case that the live move can use.
+    if (selected.mode === 'synthetic' || replayHistoricalIntake) {
+      requireStageFields(isolated, isolated.get('vacancy', job), isolated.get('application', id), app.stage)
+      evaluate(isolated, isolated.get('application', id), selected.mode === 'historical' ? 'Sandbox historical replay' : 'Sandbox synthetic intake')
+    }
     if (sample.move) move(isolated, a, { ...sample.move, application: id }, new Date(eventAt).toISOString())
     let scheduling: Data | null = null
     if (sample.interview) {

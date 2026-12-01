@@ -24,7 +24,7 @@ export function stageFollowUp(s: State, a: Actor, b: Data) {
   const rule = {
     version: uid(), stage: b.stage, question: q.question, questionVersion: q.version, questionText: q.text,
     when: screeningCondition(q, b.when), owner: email(b.owner, 'Task owner'), note: text(b.note, 'Task note', 1000),
-    dueDays: integer(b.dueDays, 'Calendar days until due', 0, 365), by: a.email, at: now(),
+    dueDays: integer(b.dueDays ?? 0, 'Calendar days until due', 0, 365), by: a.email, at: now(),
   }
   validateStageFollowUp(s, v, rule)
   return s.put('vacancy', v.id, { ...v, stageFollowUp: rule })
