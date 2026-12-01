@@ -1,6 +1,7 @@
 // Shared HTTP and browser driver; each public-door journey retains its own assertions.
 import assert from "node:assert/strict"
 import { businessHarness } from "./harness.mjs"
+import { hiringScenario } from "./hiring-fixture.mjs"
 import { browserWidths } from "./browser-widths.mjs"
 import { join } from "node:path"
 import { readDevKey, signInAs } from "../src/modules/operator-auth/dev/sign-in-as.mjs"
@@ -11,6 +12,87 @@ import { current, session } from "./browser-journey.mjs"
 
 
 const resume = { name: 'agency-original.txt', mediaType: 'text/plain', base64: Buffer.from('Agency original resume\nWorked on site safety').toString('base64') }
+
+async function inviteAgency(h, agency) {
+  assert.equal((await h.send('/api/lodge/invite', { email: agency.email }, h.owner)).status, 200)
+  const rows = await h.db.prepare('SELECT message FROM rer_mail_development_outbox ORDER BY sequence DESC').all()
+  const mail = rows.results.map(r => JSON.parse(r.message)).find(m => m.to.includes(agency.email))
+  const token = new URL(mail.text.match(/http:\/\/\S+\/auth\/confirm\?token=\S+/)[0]).searchParams.get('token')
+  const confirmed = await h.send('/auth/confirm', { token })
+  assert.equal(confirmed.status, 303)
+  return confirmed.cookie
+}
+
+export async function checkAgencyScreening(t) {
+  const { h, cmd, openJob, manager, owner, send, state } = await hiringScenario(t)
+  const job = await openJob('Agency warehouse role')
+  const question = { text: 'Years holding a Class A CDL for this role', type: 'number', required: false }
+  const cdl = await cmd('question', question)
+  const story = await cmd('question', { text: 'Describe a delivery you handled', type: 'long-text' })
+  await cmd('job-questions', { id: job.id, questions: [{ question: cdl.id, required: true }, { question: story.id }] }, manager)
+  const rule = await cmd('screening-rule', {
+    vacancy: job.id, name: 'Agency CDL threshold', question: cdl.id, when: { below: 1 },
+    then: { kind: 'propose-reject', reason: 'Requires one year with a Class A CDL', closeReason: 'certification' },
+  })
+  const agency = await cmd('agency', { email: 'screening-agency@example.test', name: 'Warehouse Staffing' })
+  const cookie = await inviteAgency(h, agency)
+  await cmd('agency-job', { agency: agency.id, vacancy: job.id })
+  const form = async () => (await state(cookie)).agencyPortal.jobs.find(x => x.id === job.id)
+  const first = await form()
+  assert.deepEqual(first.questions.map(q => [q.question, q.version, q.text, q.required]), [[cdl.id, 1, question.text, true]])
+
+  const submit = (form, name, raw) => send('/api/lodge/command/agency-submit', {
+    vacancy: job.id, name, email: name.toLowerCase().replaceAll(' ', '-') + '@example.test',
+    confirmed: true, consentNote: 'Candidate agreed to share these answers for this job',
+    questionFormVersion: form.questionFormVersion, answers: raw,
+  }, cookie)
+  assert.equal((await submit(first, 'Missing CDL', {})).status, 400)
+  assert.equal((await submit(first, 'Invalid CDL', { [cdl.id]: 'one' })).status, 400)
+  const hit = await submit(first, 'Agency CDL Hit', { [cdl.id]: '0.5', [story.id]: 'Not part of this form' })
+  assert.equal(hit.status, 200)
+  assert.deepEqual(Object.keys(hit.value).sort(), ['id', 'outcome', 'progress'])
+
+  const revised = 'Years holding your current Class A CDL'
+  await cmd('question', { ...question, id: cdl.id, text: revised })
+  assert.equal((await submit(first, 'Stale CDL', { [cdl.id]: '1' })).status, 409)
+  const second = await form()
+  assert.equal(second.questions[0].version, 2)
+  const miss = await submit(second, 'Agency CDL Near Miss', { [cdl.id]: '1' })
+  assert.equal(miss.status, 200)
+  const pending = await state(manager)
+  assert.deepEqual(pending.applications.filter(x => x.vacancy === job.id), [])
+  assert.deepEqual(pending.ruleMatches.filter(x => x.vacancy === job.id), [])
+
+  // The hit answered before automatic rejection was approved, even though a recruiter accepts it later.
+  await cmd('approve-auto-reject', { id: rule.id })
+  const review = { id: hit.value.id, outcome: 'Accepted-credited', reason: 'Reviewed consent and screening answers' }
+  const acceptedHit = await cmd('agency-review', review)
+  const acceptedMiss = await cmd('agency-review', { ...review, id: miss.value.id })
+  await cmd('agency-review', review, owner, 409)
+
+  const employer = await state(manager)
+  const apps = [acceptedHit, acceptedMiss].map(sub => employer.applications.find(x => x.id === sub.application))
+  assert.deepEqual(apps.map(app => [app.status, app.answers.map(a => [a.question, a.version, a.text, a.value])]), [
+    ['active', [[cdl.id, 1, question.text, 0.5]]], ['active', [[cdl.id, 2, revised, 1]]],
+  ])
+  const matches = employer.ruleMatches.filter(m => m.vacancy === job.id)
+  assert.deepEqual(matches.map(m => [m.application, m.rule, m.status, m.questionVersion, m.question, m.answer, m.intakePath]), [
+    [acceptedHit.application, rule.id, 'queued', 1, question.text, 0.5, 'Agency submission'],
+  ])
+  const portal = await state(cookie)
+  assert.equal(portal.ruleMatches, undefined)
+  assert.equal(portal.screeningRules, undefined)
+  assert.deepEqual(portal.agencyPortal.submissions.find(s => s.id === hit.value.id).answers, apps[0].answers)
+  const exported = await send('/api/lodge/agency/export', undefined, cookie)
+  assert.equal(exported.status, 200)
+  for (const internal of [matches[0].id, rule.name, matches[0].reason, acceptedHit.application]) {
+    assert.ok(!JSON.stringify(portal).includes(internal))
+    assert.ok(!exported.text.includes(internal))
+  }
+  assert.equal((await send('/api/lodge/command/preview-rule', { id: rule.id }, cookie)).status, 404)
+  assert.equal((await send('/api/lodge/command/decide-rule-matches', { id: matches[0].id, decision: 'confirm' }, cookie)).status, 404)
+}
+
 export async function checkAgency(t) {
   const h = await businessHarness(); t.after(() => h.close())
   const { command: cmd, send, state } = h
@@ -27,16 +109,7 @@ export async function checkAgency(t) {
   const first = await job('North crew supervisor'), second = await job('South crew supervisor')
   const one = await cmd('agency', { email: 'north-agency@example.test', name: 'North Recruiting' })
   const two = await cmd('agency', { email: 'south-agency@example.test', name: 'South Recruiting' })
-  async function inviteAgency(agency) {
-    assert.equal((await send('/api/lodge/invite', { email: agency.email }, h.owner)).status, 200)
-    const rows = await h.db.prepare('SELECT message FROM rer_mail_development_outbox ORDER BY sequence DESC').all()
-    const mail = rows.results.map(r => JSON.parse(r.message)).find(m => m.to.includes(agency.email))
-    const token = new URL(mail.text.match(/http:\/\/\S+\/auth\/confirm\?token=\S+/)[0]).searchParams.get('token')
-    const confirmed = await send('/auth/confirm', { token })
-    assert.equal(confirmed.status, 303)
-    return confirmed.cookie
-  }
-  const cookie1 = await inviteAgency(one), cookie2 = await inviteAgency(two)
+  const cookie1 = await inviteAgency(h, one), cookie2 = await inviteAgency(h, two)
   const interviewer = await h.member('agency-panel@example.test', ['interviewer'])
   await cmd('agency-job', { agency: one.id, vacancy: first.id, feeTerms: 'USD 12,000 on start, net 30' })
   await cmd('agency-job', { agency: two.id, vacancy: second.id, feeTerms: 'USD 10,000 on start, net 30' })
@@ -159,8 +232,8 @@ export async function checkAgency(t) {
   assert.deepEqual((await state(cookie2)).agencyPortal.submissions, [])
 }
 
-// CRM-005: real employer invitations, agency submissions and ownership review
-// in the installed app. Every state is exercised at desktop and phone widths.
+// CRM-005 and SCREEN-002: agency invitations, screening and ownership review
+// through the installed app at desktop and phone widths.
 
 
 
@@ -178,6 +251,15 @@ export async function agencyPage(browser, { root, origin, run, evidence, ownerEm
   const request = await run('request-vacancy-approval', { id: job.id, approver: ownerEmail })
   await run('decide-approval', { id: request.id, decision: 'approved', version: request.version, reason: 'Budget and interview plan reviewed' })
   await run('publish', { id: job.id })
+  const trainingQuestion = 'Which site safety courses did the candidate complete?'
+  const yearsQuestion = 'Years supervising occupied sites'
+  const training = await run('question', { text: trainingQuestion, type: 'multiple-choice', options: ['First aid', 'Site safety', 'None'] })
+  const years = await run('question', { text: yearsQuestion, type: 'number' })
+  await run('job-questions', { id: job.id, questions: [{ question: training.id }, { question: years.id }] })
+  await run('screening-rule', {
+    vacancy: job.id, name: 'Site supervision experience', question: years.id, when: { below: 1 },
+    then: { kind: 'propose-reject', reason: 'Requires one year of site supervision', closeReason: 'certification' },
+  })
   for (const width of browserWidths) {
     const employer = await session(browser, root, origin, 'owner', width)
     let agencyContext
@@ -218,6 +300,9 @@ export async function agencyPage(browser, { root, origin, run, evidence, ownerEm
       await form.getByLabel('Candidate summary').fill('Supervised three occupied residential renovations with zero lost-time incidents. Available after two weeks’ notice.')
       await form.getByLabel('Consent note').fill('Robin agreed to this named role and resume sharing during our call this morning.')
       await form.getByLabel('Resume', { exact: true }).setInputFiles({ name: 'robin-resume.txt', mimeType: 'text/plain', buffer: Buffer.from('Robin Wallace\nResidential superintendent, Hudson Construction, 2019–2026.') })
+      const questions = form.getByRole('group', { name: 'Screening questions' })
+      await questions.getByRole('listbox', { name: trainingQuestion }).selectOption(['First aid', 'Site safety'])
+      await questions.getByRole('spinbutton', { name: yearsQuestion }).fill('0.5')
       await form.getByRole('checkbox').check()
       await fits(portal, evidence, 'submission-form', width)
       await form.getByRole('button', { name: 'Submit candidate', exact: true }).click()
@@ -226,11 +311,17 @@ export async function agencyPage(browser, { root, origin, run, evidence, ownerEm
       await openJob()
       const review = section.getByRole('article', { name: 'Agency submission: Robin Wallace ' + width, exact: true })
       await review.getByText('Review ownership and submission', { exact: true }).click()
+      await review.getByText('First aid, Site safety', { exact: true }).waitFor()
+      await review.getByText(yearsQuestion + ' (version 1)', { exact: true }).waitFor()
       await review.getByLabel('Submission outcome').selectOption('Accepted-credited')
       await review.getByLabel('Reason for review decision').fill('Verified consent, source ownership and original resume; accepted for this job.')
       await fits(page, evidence, 'ownership-review', width)
       await review.getByRole('button', { name: 'Record agency review', exact: true }).click()
       await review.getByText('Accepted-credited', { exact: true }).waitFor()
+      const queue = page.getByRole('region', { name: 'Screening rules', exact: true })
+      const match = queue.getByRole('listitem').filter({ hasText: 'Robin Wallace ' + width })
+      await match.filter({ hasText: 'answered 0.5 · Agency submission' }).waitFor()
+      assert.equal(await match.count(), 1)
       await review.getByText('Share progress and agency feedback', { exact: true }).click()
       await review.getByLabel('Progress visible to agency').selectOption('Interviewing')
       await review.getByLabel('Feedback addressed to agency').fill('Please confirm Robin can attend our site walk next week.')
@@ -238,6 +329,7 @@ export async function agencyPage(browser, { root, origin, run, evidence, ownerEm
       await review.locator('p').filter({ hasText: 'Feedback to agency:' }).waitFor()
       await portal.getByRole('button', { name: 'Refresh', exact: true }).click()
       await portal.getByText('Please confirm Robin can attend our site walk next week.', { exact: false }).waitFor()
+      assert.equal(await portal.getByRole('heading', { name: /rule matches/i }).count(), 0)
       await fits(portal, evidence, 'progress', width)
       await fits(page, evidence, 'employer-progress', width)
       const w = await current(employer.context, origin), saved = w.agencies.find(x => x.email === email)

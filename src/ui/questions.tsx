@@ -1,5 +1,5 @@
 import type { PageProps } from './app'
-import { Check, Field, Form, Status, type D } from './shared'
+import { Check, Field, fileFrom, Form, readFile, Status, type D } from './shared'
 
 const TYPES: D = { 'yes-no': 'Yes or no', 'single-choice': 'One choice', 'multiple-choice': 'Several choices', number: 'Number', date: 'Date', file: 'File', 'short-text': 'Short text', 'long-text': 'Long text' }
 const current = (q: D) => q.versions.at(-1)
@@ -38,6 +38,42 @@ function QuestionForm({ q, mutate }: { q?: D; mutate: PageProps['mutate'] }) {
     <Field label="Help for applicants" name="help" required={false} defaultValue={now?.help} />
     <Check label="Required by default" name="required" defaultChecked={now?.required ?? true} />
   </Form>
+}
+
+/** The attached screening questions shown in referral and agency submissions. */
+export function ScreeningQuestionFields({ questions }: { questions: D[] }) {
+  return <>{questions.map(q => {
+    const name = 'answer-' + q.question
+    const choices: string[] = q.type === 'yes-no' ? ['yes', 'no'] : q.options
+    let control
+    if (q.type === 'single-choice' || q.type === 'multiple-choice' || q.type === 'yes-no') {
+      const multiple = q.type === 'multiple-choice'
+      control = <select name={name} multiple={multiple} required={q.required}>
+        {!multiple && <option value="">Choose…</option>}
+        {choices.map(value => <option key={value} value={value}>{q.type === 'yes-no' ? (value === 'yes' ? 'Yes' : 'No') : value}</option>)}
+      </select>
+    } else if (q.type === 'long-text') {
+      control = <textarea name={name} required={q.required} maxLength={8000} />
+    } else {
+      const type = q.type === 'short-text' ? 'text' : q.type
+      control = <input name={name} type={type} required={q.required} step={type === 'number' ? 'any' : undefined} maxLength={type === 'text' ? 300 : undefined} />
+    }
+    return <label key={q.question + ':' + q.version}>{q.text}{control}{q.help && <small>{q.help}</small>}</label>
+  })}</>
+}
+
+export async function readScreeningAnswers(questions: D[], form: HTMLFormElement) {
+  const data = new FormData(form), answers: D = {}
+  for (const q of questions) {
+    const key = 'answer-' + q.question
+    if (q.type === 'file') {
+      const file = fileFrom(form, key)
+      if (file) answers[q.question] = await readFile(file)
+    } else {
+      answers[q.question] = q.type === 'multiple-choice' ? data.getAll(key) : data.get(key)
+    }
+  }
+  return answers
 }
 
 /** The applicant's answers, each on the question version they answered. */

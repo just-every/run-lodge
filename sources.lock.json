@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1519b168de6031a9ab480b15c8ee28c625ce9efffc7b961a872c71fd31afabe5",
+      "sha256": "e682481cf8e982afde6df69d140d7e052a432a686e22b43db9994cc5199f7b4f",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a5cbbe31cc3b9e3d67d1689cf0d33d805cfcb851f8b997b3484111f4c7e034f0",
+      "sha256": "cabdeb0d6abeeb02947d812476f5725a707208c8685b9528e628162840a7d78d",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "12bbd4c94fb8f123531e4a255c2ad0dba013f2008015befaa0a4f42d9782657a",
+      "sha256": "02dbf721e49db80660eccd33ee8e652ada28619bb1aae2f42beb22dd22c812d0",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -1171,11 +1171,11 @@
       "executable": false
     },
     "src/lodge/agency/records.ts": {
-      "sha256": "bf84e834328d86bf5d3183b43216c861e7287d06e89452719fde2ade1282740b",
+      "sha256": "39260faa988b2e782676f5cc00d7eac39eb42a9c15ebb649fb370f06e83d1804",
       "executable": false
     },
     "src/lodge/agency/views.ts": {
-      "sha256": "9bd7735e4149016ffd662b6306b913065466e22783b15ab7170f3f9b7e168cf9",
+      "sha256": "2752074406ae73cfb11dfc0f940660532f9d1902b052d88b24dcd0e5e38ffb21",
       "executable": false
     },
     "src/lodge/agent-door/context.ts": {
@@ -1855,7 +1855,7 @@
       "executable": false
     },
     "src/lodge/records/questions.ts": {
-      "sha256": "9157d644aac28428651fcd60d934da1af78b7db15bb47e660b9e8e194e8f62ef",
+      "sha256": "d930e5319f20558a438201e2658e9564806fbf72359fb3a9152b35704595673f",
       "executable": false
     },
     "src/lodge/records/rejections.ts": {
@@ -1871,7 +1871,7 @@
       "executable": false
     },
     "src/lodge/records/rules.ts": {
-      "sha256": "86ba0ae4da1e6d597bf5338a8055e2d8bed353056c501c21884dbc46143862f6",
+      "sha256": "8dbf910f709b4d21c2f5d5c160f0ef970e878a8533f97bd1086855ea0174816b",
       "executable": false
     },
     "src/lodge/records/scorecards.ts": {
@@ -4391,7 +4391,7 @@
       "executable": false
     },
     "src/ui/agency-portal.tsx": {
-      "sha256": "c259c383e2871570ed3da08d65326aea5d1eb862b7907dda3d0670c6b14ad4ca",
+      "sha256": "2a5b0490a51c01536c2bacc05731bfe23de6549fc60be116f4f72b43776a216d",
       "executable": false
     },
     "src/ui/app.tsx": {
@@ -4655,7 +4655,7 @@
       "executable": false
     },
     "src/ui/questions.tsx": {
-      "sha256": "8c36f710572d303e23e7537d669d0c45f5420cc02331f0f9080830f213bb1ae6",
+      "sha256": "bbeb807e9f47afa2fdc8836bd5aeb83f4762f2c66170faa00ef7e67747572f05",
       "executable": false
     },
     "src/ui/references.tsx": {
@@ -4663,7 +4663,7 @@
       "executable": false
     },
     "src/ui/referrals.tsx": {
-      "sha256": "f61ee510f9e5615682e01ea91852d27fa8f94b6ab139a36688db47886d08355d",
+      "sha256": "36fb6e9b664fbbb9d81fe4ca5580ed1ee533fe2b451084964dcfed5079030fd3",
       "executable": false
     },
     "src/ui/rejections.tsx": {
@@ -4759,7 +4759,7 @@
       "executable": false
     },
     "tests/agency-driver.mjs": {
-      "sha256": "cfa3791c3c5a64aed0e22bc9f603c97be38d1ff1f63ab92b12dd56d4245aa6e2",
+      "sha256": "6afea57a852b345c39db0d0054475cfab82c03456f398dcebce05fbb921cb74a",
       "executable": false
     },
     "tests/agent-attribution-browser.mjs": {
@@ -4943,7 +4943,7 @@
       "executable": false
     },
     "tests/clause-browser.mjs": {
-      "sha256": "a3cb21dae857167a4f408e28ac3ff61add3860480e5b358836d671b7103c5c3e",
+      "sha256": "95bf4b12da41f04709abdba203ceb2f10a575f0339b7d00a780288bd15ffeb2f",
       "executable": false
     },
     "tests/cohort-report-browser.mjs": {
@@ -5091,7 +5091,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "335b4424768d750201d6308b2f1556192f2a0dff9f1a914f3d082dc5576b0c46",
+      "sha256": "13433d946a95ebd71aba9c9b0f129b085e06e4ab432bc90326647763f91b4c4d",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {

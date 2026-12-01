@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { PageProps } from './app'
 import { amount, pay, when } from './format'
 import { Icon } from './icons'
+import { Answers, readScreeningAnswers, ScreeningQuestionFields } from './questions'
 import { Avatar, Check, Field, fileFrom, Form, readFile, Status, Table, type D } from './shared'
 
 /** Frozen submission material shared by the portal and the employer's review. */
@@ -11,6 +12,7 @@ export function AgencySubmission({ submission: s }: { submission: D }) {
     <p className="meta">Submitted {when(s.submittedAt)} · <Status>{s.outcome}</Status> <Status>{s.progress}</Status></p>
     <dl className="terms"><dt>Email</dt><dd>{s.email}</dd>{s.phone && <><dt>Phone</dt><dd>{s.phone}</dd></>}
       <dt>Summary</dt><dd className="prose">{s.summary || 'No summary supplied.'}</dd><dt>Consent note</dt><dd>{s.consentNote}</dd></dl>
+    <Answers app={s} />
     {s.files?.length > 0 && <ul>{s.files.map((f: D) => <li key={f.id}><a href={'/api/lodge/agency/file/' + encodeURIComponent(f.id)}>{f.name}</a> <small>{f.mediaType} · {f.bytes} bytes</small></li>)}</ul>}
     {s.feedback && <p><strong>Feedback to agency:</strong> {s.feedback}</p>}
     {s.interviews?.length > 0 && <><h4>Shared interviews</h4><ul>{s.interviews.map((i: D, n: number) => <li key={n}>{when(i.start)} – {when(i.end)} · {i.format}</li>)}</ul></>}
@@ -24,17 +26,23 @@ export function AgencyFees({ fees }: { fees: D[] }) {
 }
 
 function SubmissionForm({ job, mutate }: { job: D; mutate: PageProps['mutate'] }) {
+  const questions = job.questions ?? []
   return <details><summary>Submit a candidate for {job.title}</summary>
     <Form label="Submit candidate" reset onSubmit={async (x, form) => {
       if (!x.confirmed) throw new Error('Confirm the candidate agreed to this submission.')
       const resume = fileFrom(form, 'resume')
-      await mutate('agency-submit', { vacancy: job.id, name: x.name, email: x.email, phone: x.phone, summary: x.summary, consentNote: x.consentNote, confirmed: true, resume: resume ? await readFile(resume) : undefined })
+      await mutate('agency-submit', {
+        vacancy: job.id, name: x.name, email: x.email, phone: x.phone, summary: x.summary,
+        consentNote: x.consentNote, confirmed: true, resume: resume ? await readFile(resume) : undefined,
+        questionFormVersion: job.questionFormVersion, answers: await readScreeningAnswers(questions, form),
+      })
     }}>
       <Field label="Candidate name" name="name" /><Field label="Candidate email" name="email" type="email" />
       <Field label="Candidate phone" name="phone" required={false} />
       <Field label="Candidate summary" name="summary" type="textarea" wide required={false} />
       <Field label="Consent note" name="consentNote" type="textarea" wide />
       <label>Resume<input type="file" name="resume" /></label>
+      {questions.length > 0 && <fieldset className="wide"><legend>Screening questions</legend><ScreeningQuestionFields questions={questions} /></fieldset>}
       <Check name="confirmed" label="The candidate agreed to this submission and sharing these details and resume with this employer." />
     </Form>
   </details>

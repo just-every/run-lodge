@@ -82,7 +82,7 @@ export function jobForm(s: State, v: Data, post?: Data | null) {
     const q = s.find('question', x.question)
     if (!q || (fairChance && CRIMINAL_HISTORY.test(currentVersion(q).text))) return []
     const source = currentVersion(q), translated = post?.language !== 'en' && post?.translation?.questions?.[q.id]
-    return [{ question: q.id, required: x.required, ...source, ...(translated ? { sourceText: source.text, text: translated.text, help: translated.help, optionLabels: translated.options, language: post!.language } : {}) }]
+    return [{ question: q.id, ...source, required: x.required ?? source.required, ...(translated ? { sourceText: source.text, text: translated.text, help: translated.help, optionLabels: translated.options, language: post!.language } : {}) }]
   })
 }
 
@@ -94,7 +94,11 @@ export type Answer = string | string[] | { name: string; mediaType: string; base
  * returned for the caller to store as the application's documents.
  */
 export function answers(s: State, v: Data, given: Record<string, Answer>, post?: Data | null) {
-  return jobForm(s, v, post).flatMap((q: Data) => {
+  return answerForm(jobForm(s, v, post), given)
+}
+
+export function answerForm(form: Data[], given: Record<string, Answer>) {
+  return form.flatMap(q => {
     const raw = given[q.question]
     return about('answers.' + q.question, () => checked(q, raw))
   })

@@ -1030,7 +1030,7 @@ test('Candidate intake, job setup and reviewed bulk flows through real HTTP and 
     await checkMessageTemplates()
   })
 
-  await t.test('SCREEN-002 rules on objective answers route, tag and queue rejections; edits never re-run past applications except by preview and apply', async () => {
+  await t.test('SCREEN-002 rules on objective answers route, tag and queue rejections; edits never re-run past applications except by preview and apply', async t => {
     const library = (await state()).questions, q = text => library.find(x => x.versions[0].text === text).id
     const [authorized, relocate, cdl, story] = [q('Are you legally authorized to work in the US?'), q('Willing to relocate?'), q('Years holding a Class A CDL'), q('Tell us about a job you finished early')]
     const stages = (await state(manager)).vacancies.find(v => v.id === carpenter.id).stages
@@ -1089,6 +1089,7 @@ test('Candidate intake, job setup and reviewed bulk flows through real HTTP and 
     // DISP-001: every rule close, confirmed or automatic, carries the rule's listed reason and schedules its template after the delay.
     assert.deepEqual([hit.id, auto.id, wren.id].map(id => s.applications.find(x => x.id === id).history.at(-1).closeReason), ['work-authorization', 'work-authorization', 'work-authorization'])
     assert.deepEqual([hit.id, auto.id, wren.id].map(id => s.rejectionEmails.filter(m => m.application === id).map(m => [m.templateName, m.businessDays, m.state])), [hit.id, auto.id, wren.id].map(() => [['Standard decline', 2, 'scheduled']]))
+    await (await import('./agency-driver.mjs')).checkAgencyScreening(t)
   })
 
   await t.test('rule previews and the rule-match queue leave out applications the reader cannot see', async () => {
