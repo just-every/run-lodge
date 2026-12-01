@@ -10,6 +10,7 @@ import { coordinationCasePage } from './coordination-case-browser.mjs'
 import { takeHomePage } from './take-home-browser.mjs'
 import { delayAnalysisPage } from './delay-analysis-browser.mjs'
 import { interviewDayPage } from './interview-day-browser.mjs'
+import { bookingConflictsPage } from './booking-conflicts-browser.mjs'
 import { integrationsPage } from './integrations-browser.mjs'
 import { messageTemplatePage } from './message-template-browser.mjs'
 import { workflowChainPage } from './workflow-chain-browser.mjs'
@@ -115,6 +116,7 @@ try {
   await takeHomePage(browser, { root, origin: server.origin, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
   await backgroundAuthorizationPage(browser, { root, origin: server.origin, evidence: resolve(evidence, 'background-authorization'), ownerEmail: (await current(owner.context, server.origin)).actor.email })
   await interviewDayPage(browser, { root, origin: server.origin, run: (op, body) => api(owner.context, server.origin, op, body), evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
+  await bookingConflictsPage({ context: owner.context, origin: server.origin, run: (op, body) => api(owner.context, server.origin, op, body) })
   await cohortReportPage(browser, { root, origin: server.origin, run: (op, body) => api(owner.context, server.origin, op, body), evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
   await integrationsPage(browser, { root, origin: server.origin, run: (op, body) => api(owner.context, server.origin, op, body), evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
   await handoffExceptionPage(browser, { root, origin: server.origin, evidence: resolve(evidence, 'handoff-exceptions'), ownerEmail: (await current(owner.context, server.origin)).actor.email })

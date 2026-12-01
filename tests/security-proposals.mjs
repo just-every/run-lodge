@@ -33,7 +33,7 @@ export async function checkProposalAuthority(h) {
  ] }, h.agent)
  const coordination = await h.command('propose', { workflow: 'coordination', approver: 'm1@example.test', summary: 'Arrange a follow-up', sources: [{ kind: 'candidate', id: h.candidate.id }, { kind: 'interview', id: h.interview.id }, { kind: 'document', id: h.document.id }], changes: [
   { op: 'message', input: { application: h.app.id, purpose: 'interview-invitation', subject: 'A follow-up', body: 'Please join the next interview', to: h.candidate.email } },
-  { op: 'interview', input: { application: h.app.id, planItem: h.vacancy.plan[0].id, participants: ['panel@example.test'], slots: ['2026-12-07T15:00:00Z'] } },
+  { op: 'interview', input: { application: h.app.id, planItem: h.vacancy.plan[0].id, participants: ['panel@example.test'], slots: ['2026-12-08T15:00:00Z'] } },
   { op: 'schedule', input: { interview: { $result: 1 }, slot: 0 } },
  ] }, h.agent)
  const ownerPrepared = await h.command('propose', { workflow: 'prepare-vacancy', approver: 'm1@example.test', summary: 'Owner prepares manager review', sources: [{ kind: 'vacancy', id: h.pendingVacancy.id }], changes: [{ op: 'vacancy', input: { ...h.pendingVacancy, description: 'Owner wording for review' } }] })

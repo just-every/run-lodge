@@ -9,8 +9,10 @@ export async function checkMobileOffline(t) {
   const job = await openJob('synthetic-lodge-1')
   let sequence = 10
   const make = async () => {
-    const { application } = await cmd('candidate', { name: 'synthetic-lodge-2', email: address('synthetic-lodge-' + sequence++), source: 'Referral', consentBasis: 'referral', vacancy: job.id }, manager)
-    const iv = await cmd('interview', { application: application.id, planItem: job.plan[0].id, participants: [address('ivy')], slots: ['2027-01-04T15:00:00.000Z'] }, manager)
+    const day = sequence++
+    const { application } = await cmd('candidate', { name: 'synthetic-lodge-2', email: address('synthetic-lodge-' + day), source: 'Referral', consentBasis: 'referral', vacancy: job.id }, manager)
+    const start = new Date(Date.UTC(2027, 0, day, 15)).toISOString()
+    const iv = await cmd('interview', { application: application.id, planItem: job.plan[0].id, participants: [address('ivy')], slots: [start] }, manager)
     await cmd('schedule', { interview: iv.id, slot: 0 }, manager)
     return { app: application, iv }
   }

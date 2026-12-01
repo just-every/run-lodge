@@ -11,6 +11,9 @@ export function schedulingAuthority(s: State, a: Actor, vacancy: Data) {
 }
 
 export const eligible = (m: Data | undefined) => !!m?.active && !m.agent && canReview({ owner: m.owner, roles: m.roles })
+export const roomNames = (s: State, vacancy: string): string[] =>
+  (s.find('interviewer-pool', vacancy)?.versions.at(-1)?.rooms ?? []).map((room: Data) => room.name)
+
 export const words = (value: unknown, label: string) => [...new Set(list(value, label, 12, x => text(x, label, 80)))]
 export function windows(value: unknown, label: string) {
   return list(value, label, 24, (x: any) => {
