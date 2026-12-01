@@ -14,12 +14,22 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
  const src = await harness()
  let dst, sourceClosed = false
  try {
-  await src.command('business', BUSINESS)
+  await src.command('business', { ...BUSINESS, scorecardDueHours: 12 })
+  const brand = { intro: 'Local archive careers example.', primaryColor: '#26583c', backgroundColor: '#fbfcf7', textColor: '#202b24' }
+  await src.command('careers-brand', brand)
   const { candidate } = await src.command('candidate', { name: 'Archive candidate', email: 'archive@example.test', source: 'Direct', consentBasis: 'manual' })
   const listingOffice = await src.command('office', { name: 'Synthetic archive office' })
   let vacancy = await src.command('vacancy', { title: 'Archive role', officeId: listingOffice.id, location: 'New York', headcount: 1, compensation: { currency: 'USD', min: 100, max: 200, period: 'year' } })
   vacancy = await src.command('rubric', { id: vacancy.id, criteria: [{ name: 'Experience', description: 'Previous work example' }] })
   vacancy = await src.command('interview-plan', { id: vacancy.id, plan: [{ name: 'Review', stageName: 'Interview' }] })
+  vacancy = await src.command('field-schema', { id: vacancy.id, fields: [
+   { id: 'region', name: 'Preferred region', record: 'candidate', type: 'text' },
+   { id: 'available', name: 'Weekend availability', record: 'application', type: 'boolean' },
+   { id: 'cost-center', name: 'Cost center', record: 'vacancy', type: 'text' },
+  ] })
+  const [region, available, costCenter] = vacancy.customSchema.map(field => field.id)
+  await src.command('hiring-view', { id: vacancy.id, views: [{ id: 'weekday', name: 'Weekday applicants', filters: [{ field: available, equals: false }] }] })
+  await src.command('field-values', { vacancy: vacancy.id, values: { [costCenter]: 'OPS-41' } })
   const approval = await src.command('request-vacancy-approval', { id: vacancy.id, approver: 'owner@example.test' })
   await src.command('decide-approval', { id: approval.id, decision: 'approved', version: approval.version, reason: 'Approved' })
   await src.command('publish', { id: vacancy.id })
@@ -31,7 +41,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await src.command('offer', { application: application.id, title: 'Archive role', salary: { currency: 'USD', amount: 150, period: 'year' }, startDate: '2026-12-20' })
   const publicVacancy = (await src.state()).vacancies.find(v => v.id === vacancy.id)
   const form = new FormData()
-  for (const [key,value] of Object.entries({ name: 'Public archive applicant', email: 'public@example.test', consent: 'yes', noticeVersion: '1', accommodation: 'Accessible room', monitoring: 'Prefer not to say' })) form.append(key,value)
+  for (const [key,value] of Object.entries({ name: 'Public archive applicant', email: 'public@example.test', consent: 'yes', noticeVersion: '1', accommodation: 'Accessible room', monitoring: 'Prefer not to say', ['cf-' + region]: 'North', ['cf-' + available]: 'false' })) form.append(key,value)
   assert.equal((await src.send('/jobs/' + publicVacancy.slug, form)).status, 200)
   const doc = await src.command('document', { candidate: candidate.id, name: 'resume.txt', kind: 'resume', mediaType: 'text/plain', base64: Buffer.from('ORIGINAL-ARCHIVE-DOCUMENT').toString('base64') })
   // CRM-005: both pending originals and accepted, subsequently merged people travel.
@@ -85,6 +95,13 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal(appCredential.status, 200, appCredential.text)
   const appToken = appCredential.value.token
   const appHash = createHash('sha256').update(appToken).digest('hex')
+  const vacancyDownload = '/api/lodge/download/vacancy/' + vacancy.id
+  const originalHistory = (await src.send(vacancyDownload, undefined, src.owner)).value
+  const originalPublic = originalHistory.candidates.find(c => c.email === 'public@example.test')
+  const originalApplication = originalHistory.applications.find(a => a.candidate === originalPublic.id)
+  assert.equal(originalPublic.customValues[region], 'North')
+  assert.equal(originalApplication.customValues[available], false)
+  assert.equal(originalHistory.vacancy.customValues[costCenter], 'OPS-41')
   // OPS-001: the complete audit round-trips through the archive unchanged, with no erased person's text in it.
   const audit = (await src.send('/api/lodge/audit', undefined, src.owner)).value
   assert.ok(audit.total > 20 && audit.events.some(e => e.action === 'candidate-deleted' && e.record === 'candidate:' + deleted.id) && !JSON.stringify(audit).includes('Deleted person'))
@@ -215,16 +232,27 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal((await target.imports.status(id)).phase, 'complete')
   // The restored owner is the same person and signs in with an ordinary emailed link.
   const owner = await dst.signIn('owner@example.test')
+  assert.deepEqual((await dst.send('/api/lodge/audit', undefined, owner)).value.events, audit.events)
+  const restoredHistory = (await dst.send(vacancyDownload, undefined, owner)).value
+  assert.deepEqual(restoredHistory.vacancy.customSchema, originalHistory.vacancy.customSchema)
+  assert.deepEqual(restoredHistory.vacancy.customValues, originalHistory.vacancy.customValues)
+  assert.deepEqual(restoredHistory.candidates.find(c => c.id === originalPublic.id).customValues, originalPublic.customValues)
+  assert.deepEqual(restoredHistory.applications.find(a => a.id === originalApplication.id).customValues, originalApplication.customValues)
+  const savedView = await dst.send('/api/lodge/views/' + vacancy.id + '/weekday', undefined, owner)
+  assert.equal(savedView.status, 200)
+  assert.deepEqual(savedView.value.applications.map(a => a.id), [originalApplication.id])
+  assert.equal((await dst.send('/api/lodge/reports/interviewers', undefined, owner)).value.dueHours, 12)
+  assert.ok((await dst.send('/careers/brand.css')).text.includes(brand.primaryColor))
   const restoredListing = (await dst.state(owner)).vacancies.find(v => v.id === vacancy.id).jobPostingSettings.find(x => x.post === listingPost.id)
   assert.equal(restoredListing.review.enabled, false, 'restored metadata is historical until fresh human review')
   assert.equal(restoredListing.review.metadata.addresses[0].streetAddress, '100 Synthetic Street')
   const restoredListingPage = await dst.send('/jobs/' + listingPost.slug)
   assert.equal(restoredListingPage.status, 200)
+  assert.ok(restoredListingPage.text.includes(brand.intro))
   assert.deepEqual(structuredListings(restoredListingPage.text), [])
   assert.equal((await dst.db.prepare('SELECT COUNT(*) AS n FROM l_app_credentials').first()).n, 0)
   assert.equal((await dst.send('/api/integrations/v1/applications', undefined, '', { authorization: 'Bearer ' + appToken })).status, 401)
   assert.deepEqual((await dst.send('/api/lodge/integrations', undefined, owner)).value.credentials, [])
-  assert.deepEqual((await dst.send('/api/lodge/audit', undefined, owner)).value.events, audit.events)
   const download = await dst.send('/api/lodge/download/document/' + doc.id, undefined, owner)
   assert.equal(download.status, 200)
   assert.equal(download.text, 'ORIGINAL-ARCHIVE-DOCUMENT')

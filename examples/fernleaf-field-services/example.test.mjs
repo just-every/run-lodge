@@ -13,8 +13,8 @@ test('Fernleaf careers, crew preference and scorecard deadline', async t => {
 
   const ownerEmail = (await state()).actor.email
   const vacancy = await command('vacancy', { ...profile.vacancy, manager: ownerEmail })
-  await command('rubric', { id: vacancy.id, criteria: [profile.rubric] })
-  await command('interview-plan', { id: vacancy.id, plan: [profile.interview] })
+  const rubric = await command('rubric', { id: vacancy.id, criteria: [profile.rubric] })
+  await command('interview-plan', { id: vacancy.id, plan: [{ ...profile.interview, criteria: [rubric.rubrics.at(-1).criteria[0].id] }] })
   const configured = await command('field-schema', { id: vacancy.id, fields: [profile.crewField] })
   const [field] = configured.customSchema
   const { id: viewId, name, choice } = profile.teamView
@@ -41,12 +41,15 @@ test('Fernleaf careers, crew preference and scorecard deadline', async t => {
   for (const [name, email, crew] of [
     ['Sam Rivera', 'sam@fernleaf.example', choice],
     ['Jordan Lee', 'jordan@fernleaf.example', profile.crewField.choices[0]],
+    ['Casey Chen', 'casey@fernleaf.example', ''],
   ]) {
     const data = new FormData()
     for (const [key, value] of Object.entries({ name, email, noticeVersion: '1', consent: 'yes', [`cf-${field.id}`]: crew })) {
       data.set(key, value)
     }
-    assert.equal((await send(jobPage, data)).status, 200, 'the public application is accepted')
+    const receipt = await send(jobPage, data)
+    assert.equal(receipt.status, 200, 'the public application is accepted')
+    assert.ok(receipt.text.includes(`<strong>${business.name}</strong>`), 'the receipt identifies Fernleaf without a logo')
   }
 
   const workspace = await state()

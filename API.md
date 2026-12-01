@@ -434,6 +434,8 @@ Use the returned `customSchema[].id` in filters, form names and values. The
 server adds the vacancy prefix during schema creation. A
 `GET /api/lodge/download/vacancy/:id` response uses those same IDs in
 `vacancy.customSchema` and the corresponding record's `customValues`.
+This JSON is a scoped history report. Use `rer export` and `rer import`
+for an installation restore.
 
 ## Employer settings
 

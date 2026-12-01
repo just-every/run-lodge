@@ -12,7 +12,7 @@ import { boardSettings } from '../records/job-board'
 import { listingBySlug, listings, shownJob, type Listing } from '../records/posts'
 import { departmentPath, subtree } from '../records/org'
 import { jobForm } from '../records/questions'
-import { apply, cpraFor, esc, form, page, careersDocument, recoveryForm, recoverPage } from './public'
+import { applicationJob, apply, cpraFor, esc, form, page, careersDocument, recoveryForm, recoverPage } from './public'
 
 // ATTR-008: the job board and application form inside the employer's own site.
 // The admin's snippet (People → Public job board) loads /embed.js, which frames
@@ -135,7 +135,7 @@ embedPages.get('/embed/jobs/:slug', async c => {
   if (!l) return page('Not found', '<h1>This role is not available</h1><p><a href="/embed/jobs">See open roles</a></p>', 404, embed)
   const values = c.req.query(), campaign = campaignOf(values)
   const back = query(Object.fromEntries(FILTERS.concat(CAMPAIGN).filter(k => values[k]).map(k => [k, values[k]])))
-  const v: Data = { ...shownJob(s, l), customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }
+  const v = applicationJob(s, l)
   return page(v.title, `<p><a href="/embed/jobs${esc(back)}">${l.post && l.post.language !== 'en' ? '← ' + esc(uiCopy(l.post).back) : '← All open roles'}</a></p>${form(v, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), `/embed/jobs/${l.slug}`, campaign, cpraFor(s, l))}`, 200, embed, l.post?.language ?? 'en')
 })
 

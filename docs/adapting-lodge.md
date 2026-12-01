@@ -55,6 +55,18 @@ careers content is controlled by the saved business and careers settings.
    `vacancy.customValues` for a requisition field. Listings, search and
    export all use the signed-in person's permitted records.
 
+The vacancy JSON is a history report. To move a Lodge installation, use
+[`rer export` and `rer import`](backup-and-restore.md). The installation
+archive carries the field definitions and values, saved team views, careers
+branding and scorecard interval.
+
+For [Workable move-in](move-in.md), set **Workable CSV column (optional)**
+on each custom field you want to import. Use the exact header from the jobs
+CSV for requisition fields and from the candidates CSV for candidate and
+application fields. Select the vacancy as the typed field template before
+previewing the package. Custom columns without a mapping are left out of
+the hiring records, and imported fields use the imported vacancy's IDs.
+
 Use **Workflow sandbox** to try changes to a published job's field schema
 or views against isolated data. Review the preview and unpublish the job
 before deploying that exact configuration.

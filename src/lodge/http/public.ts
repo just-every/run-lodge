@@ -39,13 +39,14 @@ export async function careersDocument(c: C, next: () => Promise<void>) {
   const path = new URL(c.req.url).pathname
   if (!c.res.headers.get('content-type')?.includes('text/html') || !/^\/(jobs|embed)(\/|$)/.test(path)) return
   const s = await load(c.env.DB), brand = employerBrand(s)
-  if (!brand) return
-  const name = s.find('business', 'main')?.name ?? 'Employer'
-  const nameInHeading = /^(\/embed)?\/jobs\/?$/.test(path)
+  const name = s.find('business', 'main')?.name
+  const nameInHeading = c.res.ok && /^(\/embed)?\/jobs\/?$/.test(path)
+  const header = brandHtml(brand, name, !nameInHeading)
+  if (!brand && !header) return
   let html = await c.res.text()
-  html = html.replace('class="rer-themed"', 'class="rer-themed employer-careers"').replace('class="lodge-public', 'class="employer-careers lodge-public')
+  if (brand) html = html.replace('class="rer-themed"', 'class="rer-themed employer-careers"').replace('class="lodge-public', 'class="employer-careers lodge-public')
     .replace('</head>', '<link rel="stylesheet" href="/careers/brand.css"></head>')
-    .replace(/<main[^>]*>/, main => main + brandHtml(brand, name, !nameInHeading))
+  html = html.replace(/<main[^>]*>/, main => main + header)
   c.res = new Response(html, { status: c.res.status, headers: c.res.headers })
 }
 publicPages.use('*', careersDocument)
@@ -163,6 +164,11 @@ ${cpra ? cpraSection(cpra) : ''}
 </form>${draftTools(SOURCE_UI, questions)}`
 }
 
+/** Application pages need the typed controls in addition to the public listing. */
+export function applicationJob(s: State, l: Listing): Data {
+  return { ...shownJob(s, l), customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }
+}
+
 publicPages.get('/careers/logo', async c => {
   const logo = employerBrand(await load(c.env.DB))?.logo
   return logo ? new Response(Uint8Array.from(atob(logo.base64), x => x.charCodeAt(0)), { headers: { 'content-type': logo.mediaType, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }) : new Response('Not found', { status: 404 })
@@ -201,13 +207,13 @@ publicPages.get('/jobs/:slug', async c => {
   const s = await load(c.env.DB)
   const l = listingBySlug(s, 'careers', c.req.param('slug'))
   if (!l) return notFound()
-  const shown = shownJob(s, l)
+  const shown = applicationJob(s, l)
   const reviewed = await currentJobPosting(s, l)
   const structured = reviewed ? `<script type="application/ld+json">${safeStructuredJson(jobPostingData(s, l, reviewed, runtimeBindings(c.env).AUTH_ORIGIN))}</script>` : ''
   const details = reviewed ? `<section aria-label="Reviewed listing details"><h2>Listing details</h2><p>${esc(reviewed.employerName)} · <a href="${esc(reviewed.employerUrl)}">Employer website</a></p><p>Posted ${esc(reviewed.datePosted)} · Listing expires ${esc(reviewed.validThrough)}</p>${reviewed.addresses.map((x: Data) => `<p>${esc(s.get('office', x.officeId).name)}: ${esc([x.streetAddress, x.addressLocality, x.addressRegion, x.postalCode, x.addressCountry].join(', '))}</p>`).join('')}${l.v.workMode === 'remote' ? `<p>Remote applicant countries: ${esc(reviewed.applicantCountries.join(', '))}</p>` : ''}</section>` : ''
   const alternatives = listings(s, 'careers').filter(x => x.v.id === l.v.id)
   const languages = alternatives.length > 1 ? `<nav aria-label="${esc(shown.language && shown.language !== 'en' ? uiCopy(l.post!).language : 'Language')}">${alternatives.map(x => `<a href="/jobs/${esc(x.slug)}" lang="${esc(x.post?.language ?? 'en')}">${esc(new Intl.DisplayNames([x.post?.language ?? 'en'], { type: 'language' }).of(x.post?.language ?? 'en'))}</a>`).join(' · ')}</nav>` : ''
-  return page(shown.title, structured + languages + form({ ...shown, customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), undefined, undefined, cpraFor(s, l)) + details, 200, undefined, shown.language ?? 'en')
+  return page(shown.title, structured + languages + form(shown, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), undefined, undefined, cpraFor(s, l)) + details, 200, undefined, shown.language ?? 'en')
 })
 
 publicPages.post('/jobs/:slug', c => apply(c, APPLICATION_PAGE))
@@ -250,7 +256,7 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
     return receiptPage(receipt, accommodationContact, businessZone(s.find('business', 'main')), copy, embed, code)
   } catch (error) {
     if (!(error instanceof Fault)) throw error
-    const shown: Data = { ...shownJob(s, l), customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }
+    const shown = applicationJob(s, l)
     return page(shown.title, form(shown, s.get('business', 'main'), error.message, values, questions, embed?.action, embed?.hidden, cpraFor(s, l)), error.status, embed, shown.language ?? 'en')
   }
 }
