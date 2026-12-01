@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1519b168de6031a9ab480b15c8ee28c625ce9efffc7b961a872c71fd31afabe5",
+      "sha256": "37b417f09ff791b1e5177ea7ee734d764a530fbec94be5ee3e419020635a23f5",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a5cbbe31cc3b9e3d67d1689cf0d33d805cfcb851f8b997b3484111f4c7e034f0",
+      "sha256": "767602243906e53e3c0c26d76a1fc777777707231602eab3b9fd3e6552930f07",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "12bbd4c94fb8f123531e4a255c2ad0dba013f2008015befaa0a4f42d9782657a",
+      "sha256": "2076eea86cde8005b02596f06acaedbdea927adc318b0eafe6372ebe35225306",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -1307,7 +1307,7 @@
       "executable": false
     },
     "src/lodge/candidate/account.ts": {
-      "sha256": "4a13a1ab8d5c709d92abe4ead9dac3472b7743c2ae6e4d2fe9a661c0d7ebea8c",
+      "sha256": "9fec443ab6beb431b67aa3c84fbedf8e40f66b16cb5a67661a2ac39d63c3ada5",
       "executable": false
     },
     "src/lodge/candidate/booking.ts": {
@@ -1587,7 +1587,7 @@
       "executable": false
     },
     "src/lodge/http/candidate-pages.ts": {
-      "sha256": "90351a27f6625cc0e6feaaaac3e1028396ff528f4c6f23c40f3b853e1aa3cc08",
+      "sha256": "625cfa2dc2918c57cebaced537093fa5fca4f0da4decc364d92bdb5a4e26b28e",
       "executable": false
     },
     "src/lodge/http/capture-pages.ts": {
@@ -4903,7 +4903,7 @@
       "executable": false
     },
     "tests/candidate-driver.mjs": {
-      "sha256": "79f09f23048c9466019ecee99472db3d2f8bd91fe613509d26c71dc1d028e51b",
+      "sha256": "46da0686db2bcf70cc7749d3843e7b373b13f7ee064ee2baa7b45fc0ede9a6a2",
       "executable": false
     },
     "tests/candidate-itinerary-browser.mjs": {

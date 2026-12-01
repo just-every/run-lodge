@@ -6,6 +6,7 @@ import { browserWidths } from "./browser-widths.mjs"
 import { join } from "node:path"
 import { readDevKey, signInAs } from "../src/modules/operator-auth/dev/sign-in-as.mjs"
 import { session } from "./browser-journey.mjs"
+import { resumeFiles, unreadableResume } from "./resume-fixtures.mjs"
 
 const form = fields => { const body = new FormData(); for (const [key, value] of Object.entries(fields)) body.set(key, value); return body }
 
@@ -158,6 +159,90 @@ export async function latestMail(h, address) {
 }
 export { form as candidateForm }
 
+const originalScan = { name: 'resume_scan.jpg', mediaType: 'image/jpeg', bytes: Buffer.from([255, 216, 255, 0, 128, 10]) }
+
+function attachResume(h, app, file) {
+  return h.command('document', { application: app.id, kind: 'resume', name: file.name, mediaType: file.mediaType, base64: file.bytes.toString('base64') })
+}
+
+function replacementUpload(request, file) {
+  const data = form({ request })
+  data.set('resume', new Blob([file.bytes], { type: file.mediaType }), file.name)
+  return data
+}
+
+async function checkReplacementResume({ h, alice, bob, cookie, bobCookie, admin, manager, interviewer, agent, rows }) {
+  const path = alice.path + '/account', upload = path + '/replacement-resume'
+  const employer = '/candidate/employer/' + alice.app.id, requestPath = employer + '/replacement-resume'
+  const original = await attachResume(h, alice.app, originalScan)
+  const other = await attachResume(h, bob.app, originalScan)
+  const [pdf] = resumeFiles(alice.person.name, alice.person.email, 'replacement')
+  const download = id => '/api/lodge/download/document/' + id
+  assert.match((await h.send(employer, undefined, admin)).text, /Request replacement resume/)
+  for (const denied of [manager, interviewer, agent, cookie])
+    assert.equal((await h.send(requestPath, form({ original: original.id }), denied)).status, 403)
+  assert.equal((await h.send(requestPath, form({ original: other.id }), admin)).status, 404)
+  assert.equal((await h.send(requestPath, form({ original: original.id }), admin, { origin: 'https://foreign.example.test' })).status, 403)
+  const requested = await h.send(requestPath, form({ original: original.id }), admin)
+  assert.equal(requested.status, 303, requested.text)
+  assert.equal(requested.headers.get('location'), employer)
+  assert.equal((await h.send(requestPath, form({ original: original.id }), admin)).status, 409)
+  const app = (await h.state()).applications.find(a => a.id === alice.app.id)
+  const [request] = app.candidateAccount.resumeRequests
+  assert.equal(request.original, original.id)
+  assert.ok(request.at && request.by)
+  const shown = await h.send(path, undefined, cookie)
+  assert.match(shown.text, /Readable PDF resume requested/)
+  assert.ok(shown.text.includes(request.id))
+  assert.ok(!shown.text.includes(original.name) && !shown.text.includes(original.id))
+  assert.match((await h.send(employer, undefined, admin)).text, /Awaiting replacement resume/)
+  assert.ok(!(await h.send(bob.path + '/account', undefined, bobCookie)).text.includes('Readable PDF resume requested'))
+  const before = await rows()
+  for (const [url, identity, status, headers] of [
+    [upload, bobCookie, 404],
+    [bob.path + '/account/replacement-resume', bobCookie, 404],
+    [upload, '', 401],
+    [upload, cookie, 403, { origin: 'https://foreign.example.test' }],
+  ]) assert.equal((await h.send(url, replacementUpload(request.id, pdf), identity, headers)).status, status)
+  assert.equal((await h.send(upload, replacementUpload(request.id, unreadableResume), cookie)).status, 400)
+  assert.equal((await h.send(upload, replacementUpload(request.id, { ...pdf, bytes: Buffer.alloc(1_000_001) }), cookie)).status, 413)
+  assert.deepEqual(await rows(), before, 'refused uploads save neither documents nor answers')
+
+  const attempts = await Promise.all([0, 1].map(() => h.send(upload, replacementUpload(request.id, pdf), cookie)))
+  assert.deepEqual(attempts.map(r => r.status).sort(), [303, 409], 'one concurrent upload commits')
+  assert.equal((await h.send(upload, replacementUpload(request.id, pdf), cookie)).status, 409, 'a later replay is refused')
+  const updated = await h.state()
+  const { submission } = updated.applications.find(a => a.id === app.id).candidateAccount.resumeRequests[0]
+  assert.ok(submission.at && submission.by)
+  assert.deepEqual(updated.documents.filter(d => d.application === app.id).map(d => d.id).sort(), [original.id, submission.document].sort())
+  const received = await h.send(path, undefined, cookie)
+  assert.match(received.text, /Replacement resume received/)
+  assert.doesNotMatch(received.text, /Send replacement resume/)
+  const employerPage = await h.send(employer, undefined, admin)
+  assert.match(employerPage.text, /Replacement resume received/)
+  for (const [id, file] of [[original.id, originalScan], [submission.document, pdf]]) {
+    assert.ok(employerPage.text.includes(download(id)))
+    const response = await h.mf.dispatchFetch(h.origin + download(id), { headers: { cookie: admin } })
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), file.mediaType)
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), file.bytes)
+    assert.equal((await h.send(download(id), undefined, interviewer)).status, 404)
+    assert.equal((await h.send(download(id), undefined, bobCookie)).status, 403)
+  }
+  for (const action of ['candidate-resume-requested', 'candidate-resume-received']) {
+    const { events } = (await h.send('/api/lodge/audit?action=' + action, undefined, h.owner)).value
+    assert.equal(events.length, 1)
+    assert.equal(events[0].request, request.id)
+    assert.ok(events[0].actor && events[0].at)
+  }
+  for (const kind of ['document', 'blob', 'receipt']) {
+    const prior = before.filter(r => r.kind === kind)
+    const after = await rows()
+    assert.deepEqual(after.filter(r => prior.some(p => p.kind === r.kind && p.id === r.id)), prior, 'preserves original ' + kind + ' rows')
+  }
+  return { upload, request: request.id, pdf, documentIds: [original.id, submission.document] }
+}
+
 export async function checkCandidateAccount() {
   const { h, alice, bob, cookie, bobCookie } = await candidateFixture()
   try {
@@ -203,6 +288,7 @@ export async function checkCandidateAccount() {
     assert.equal((await h.send(path + '/answer', form({ request: request.id, answer: 'Overwrite' }), cookie)).status, 409)
     assert.equal((await h.send(bob.path + '/account/answer', form({ request: request.id, answer: 'Forged' }), bobCookie)).status, 404)
     assert.match((await h.send('/candidate/employer/' + alice.app.id, undefined, h.owner)).text, /Two weeks after notice/)
+    const replacement = await checkReplacementResume({ h, alice, bob, cookie, bobCookie, admin, manager, interviewer, agent, rows })
     // Explicitly grant, then withdraw; a prepared approved email must not retain stale permission.
     assert.equal((await h.send(path + '/preferences', form({ preference: 'email', talentPool: 'yes' }), cookie)).status, 303)
     assert.ok((await h.send('/api/lodge/talent?q=Avery', undefined, h.owner)).value.matches.some(m => m.candidate === alice.person.id))
@@ -309,12 +395,14 @@ export async function checkCandidateAccount() {
     await h.db.prepare('UPDATE oa_sessions SET expires_at=0 WHERE operator_id=(SELECT id FROM oa_operators WHERE email=?)').bind(newEmail).run()
     assert.equal((await h.send(path, undefined, cookie)).status, 401)
     assert.equal((await h.send(path + '/preferences', form({ preference: 'email' }), cookie)).status, 401)
+    assert.equal((await h.send(replacement.upload, replacementUpload(replacement.request, replacement.pdf), cookie)).status, 401)
     const beforeHeldErasure = await rows()
     assert.equal((await h.send('/api/lodge/delete-candidate', { candidate: alice.person.id, confirm: alice.person.name, reason: 'Applicant request' }, h.owner)).status, 409)
     assert.deepEqual(await rows(), beforeHeldErasure, 'hold refuses erasure without losing the pending challenge or evidence')
     await h.command('release-hold', { id: JSON.parse(hold[0].value).id, reason: 'Claim resolved' })
     const erased = await h.send('/api/lodge/delete-candidate', { candidate: alice.person.id, confirm: alice.person.name, reason: 'Applicant request' }, h.owner)
     assert.equal(erased.status, 200, erased.text)
+    assert.ok(!(await rows()).some(r => ['document', 'blob'].includes(r.kind) && replacement.documentIds.includes(r.id)), 'erasure removes both resume originals')
     assert.ok(!(await rows()).some(r => r.kind === 'candidate-email-change' && r.id === alice.person.id))
     const erasedAudit = await h.send('/api/lodge/audit', undefined, h.owner)
     for (const address of [alice.person.email, newEmail, 'expired-account@example.test']) assert.ok(!erasedAudit.text.includes(address), 'erasure removes both addresses and the unconfirmed address from retained audit text')

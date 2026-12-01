@@ -4,18 +4,19 @@ import { backgroundAuthorizationPages } from '../background-checks/http'
 import { takeHomePages } from '../assessments/http'
 import { bookableSlots, candidateBook, ownInterview } from '../candidate/booking'
 import { times } from '../core/time'
-import { answerRequest, preferences, PROGRESS, publishCandidateAccount, withdraw } from '../candidate/account'
+import { accountReceipt, answerRequest, preferences, PROGRESS, publishCandidateAccount, requestableResumes, requestReplacementResume, resumeRequests, submitReplacementResume, withdraw } from '../candidate/account'
 import { beginEmail, confirmEmail } from '../candidate/email'
 import { actorFor } from '../core/store'
-import { requireAdmin, requireApplication } from '../core/access'
+import { canSeeDocument, requireAdmin, requireApplication } from '../core/access'
 import { Hono, type Context } from 'hono'
 import { operatorAuth, runtimeBindings, type Bindings } from '../../auth.server'
 import { candidateActor, ownReceipt, ownReceipts } from '../candidate/access'
 import { recoveryUi } from '../careers/recovery-copy'
 import { load, save, signedIn } from '../core/store'
 import { businessZone } from '../core/time'
-import { Fault, requireThat } from '../core/types'
+import { Fault, requireThat, type Actor, type Data } from '../core/types'
 import { translatedReceipt } from '../languages/forms'
+import { MAX_DOCUMENT_BYTES } from '../records/documents'
 import { submitPrivacyRequest } from '../records/privacy'
 import { esc, formBody, page } from './public'
 import { privacyRequestForm, privacyRequestStatus } from './privacy-pages'
@@ -98,10 +99,31 @@ candidatePages.get('/candidate/receipts/:receipt/requests/:request', async c => 
 
 
 const accountPath = (receipt: string) => base(receipt) + '/account'
+const resumeAction = '/replacement-resume'
 function ownApplication(state: Awaited<ReturnType<typeof load>>, actor: ReturnType<typeof candidateActor>, id: string) {
   const own = ownReceipt(state, actor.email, id)
   return { ...own, app: state.get('application', own.receipt.application) }
 }
+
+function candidateResumeSection(app: Data, path: string) {
+  const requests = resumeRequests(app)
+  if (!requests.length) return ''
+  return '<h2>Replacement resume</h2>' + requests.map(request => `<section><h3>Readable PDF resume requested</h3><p>Requested ${esc(request.at)}</p>${request.submission
+    ? `<p role="status">Replacement resume received ${esc(request.submission.at)}</p>`
+    : app.status === 'active'
+      ? `<form method="post" enctype="multipart/form-data" action="${path + resumeAction}"><input type="hidden" name="request" value="${esc(request.id)}"><label>Resume PDF (up to 1 MB)<input type="file" name="resume" accept=".pdf,application/pdf" required></label><button type="submit">Send replacement resume</button></form>`
+      : '<p>This request is closed.</p>'}</section>`).join('')
+}
+
+candidatePages.post('/candidate/receipts/:receipt/account' + resumeAction, async c => {
+  const { state, actor } = await context(c)
+  const { receipt, app } = ownApplication(state, actor, c.req.param('receipt') ?? '')
+  requireThat(Number(c.req.header('content-length') ?? 0) <= MAX_DOCUMENT_BYTES * 1.5, 'Files may be at most 1 MB in this release', 413)
+  const data = await formBody(c)
+  await submitReplacementResume(state, actor, app, data.get('request'), data.get('resume'))
+  await save(c.env.DB, state, actor)
+  return c.redirect(accountPath(receipt.id), 303)
+})
 
 candidatePages.get('/candidate/receipts/:receipt/account', async c => {
   const { state, actor } = await context(c)
@@ -113,7 +135,7 @@ candidatePages.get('/candidate/receipts/:receipt/account', async c => {
   const takeHomeLink = takeHome ? `<h2>Take-home assignment</h2><p><a href="${base(receipt.id)}/take-home/${encodeURIComponent(takeHome.id)}">Open your take-home</a></p>` : ''
   const progress = app.candidateWithdrawnAt ? 'Withdrawn' : account?.progress ?? 'No progress update shared yet'
   const questions = (account?.requests ?? []).map((r: Record<string, any>) => `<section><h3>${esc(r.question)}</h3>${r.answeredAt ? `<p>Your answer: ${esc(r.answer)}</p><p>Received ${esc(r.answeredAt)}</p>` : app.status === 'active' ? `<form method="post" action="${path}/answer"><input type="hidden" name="request" value="${esc(r.id)}"><label>Your answer<textarea name="answer" required maxlength="5000"></textarea></label><button type="submit">Send answer</button></form>` : '<p>This request is closed.</p>'}</section>`).join('')
-  return signedPage('Your application', `<h1>Your application</h1><p>${esc(receipt.vacancyTitle)}</p><h2>Progress</h2><p role="status">${esc(progress)}</p>${account?.message ? `<p>${esc(account.message)}</p>` : ''}<h2>Interviews</h2>${interviews ? `<ul>${interviews}</ul>` : '<p>No interview booking offered right now.</p>'}${app.status === 'active' && app.candidateItinerary?.enabled ? `<p><a href="${base(receipt.id)}/itinerary">${esc(app.candidateItinerary.copy.heading)}</a></p>` : ''}${takeHomeLink}${authorizationLink}<h2>Requested information</h2><p>Answers are additional information. Your submitted application stays unchanged. Do not include medical, monitoring or other sensitive information here.</p>${questions || '<p>Nothing requested right now.</p>'}<h2>Contact preferences</h2><form method="post" action="${path}/preferences"><label for="candidate-contact">Preferred contact</label><select id="candidate-contact" name="preference">${[['email','Email'],['phone','Phone'],['none','No optional contact']].map(([value,label]) => `<option value="${value}"${(candidate.contactPreference?.preference ?? 'email') === value ? ' selected' : ''}>${label}</option>`).join('')}</select><label><input type="checkbox" name="talentPool" value="yes"${candidate.consent?.talentPool ? ' checked' : ''}> You may contact me about other suitable roles.</label><button type="submit">Save contact preferences</button></form><h2>Email address</h2><p>${esc(candidate.email)}</p>${app.status === 'active' ? `<p>Changing your email needs a recent sign-in and confirmation sent to the new address. Other sessions and old sign-in links will end.</p><form method="post" action="${path}/email"><label>New email<input name="email" type="email" required maxlength="254" autocomplete="email"></label><button type="submit">Verify new email</button></form><h2>Withdraw application</h2><p>This closes this application and stops its pending contact. It does not delete your records or release legal holds.</p><form method="post" action="${path}/withdraw"><label><input type="checkbox" name="confirm" value="yes" required> I want to withdraw this application.</label><button type="submit">Withdraw application</button></form>` : '<p>This application is closed.</p>'}<p><a href="${base(receipt.id)}">Your original receipt</a></p>`)
+  return signedPage('Your application', `<h1>Your application</h1><p>${esc(receipt.vacancyTitle)}</p><h2>Progress</h2><p role="status">${esc(progress)}</p>${account?.message ? `<p>${esc(account.message)}</p>` : ''}<h2>Interviews</h2>${interviews ? `<ul>${interviews}</ul>` : '<p>No interview booking offered right now.</p>'}${app.status === 'active' && app.candidateItinerary?.enabled ? `<p><a href="${base(receipt.id)}/itinerary">${esc(app.candidateItinerary.copy.heading)}</a></p>` : ''}${takeHomeLink}${authorizationLink}<h2>Requested information</h2><p>Answers are additional information. Your submitted application stays unchanged. Do not include medical, monitoring or other sensitive information here.</p>${questions || '<p>Nothing requested right now.</p>'}${candidateResumeSection(app, path)}<h2>Contact preferences</h2><form method="post" action="${path}/preferences"><label for="candidate-contact">Preferred contact</label><select id="candidate-contact" name="preference">${[['email','Email'],['phone','Phone'],['none','No optional contact']].map(([value,label]) => `<option value="${value}"${(candidate.contactPreference?.preference ?? 'email') === value ? ' selected' : ''}>${label}</option>`).join('')}</select><label><input type="checkbox" name="talentPool" value="yes"${candidate.consent?.talentPool ? ' checked' : ''}> You may contact me about other suitable roles.</label><button type="submit">Save contact preferences</button></form><h2>Email address</h2><p>${esc(candidate.email)}</p>${app.status === 'active' ? `<p>Changing your email needs a recent sign-in and confirmation sent to the new address. Other sessions and old sign-in links will end.</p><form method="post" action="${path}/email"><label>New email<input name="email" type="email" required maxlength="254" autocomplete="email"></label><button type="submit">Verify new email</button></form><h2>Withdraw application</h2><p>This closes this application and stops its pending contact. It does not delete your records or release legal holds.</p><form method="post" action="${path}/withdraw"><label><input type="checkbox" name="confirm" value="yes" required> I want to withdraw this application.</label><button type="submit">Withdraw application</button></form>` : '<p>This application is closed.</p>'}<p><a href="${base(receipt.id)}">Your original receipt</a></p>`)
 })
 
 for (const action of ['answer', 'preferences', 'withdraw', 'email'] as const) candidatePages.post('/candidate/receipts/:receipt/account/' + action, async c => {
@@ -151,14 +173,37 @@ async function employerContext(c: C) {
   const app = requireApplication(state, actor, c.req.param('application') ?? '')
   return { state, actor, app }
 }
+
+function employerResumeSection(state: Awaited<ReturnType<typeof load>>, actor: Actor, app: Data) {
+  const requests = resumeRequests(app)
+  if (!requests.length && (app.status !== 'active' || !accountReceipt(state, app))) return ''
+  const available = app.status === 'active' ? requestableResumes(state, actor, app) : []
+  const download = (id: string, label: string) => {
+    const doc = state.find('document', id)
+    return doc && canSeeDocument(state, actor, doc) ? `<p><a href="/api/lodge/download/document/${encodeURIComponent(doc.id)}">${label} · ${esc(doc.name)}</a></p>` : ''
+  }
+  const history = requests.map(r => `<section><h3>${r.submission ? 'Replacement resume received' : app.status === 'active' ? 'Awaiting replacement resume' : 'Replacement request closed'}</h3>
+    <p>Requested ${esc(r.at)}</p>${download(r.original, 'Download original resume')}${r.submission ? download(r.submission.document, 'Download replacement resume') : ''}</section>`).join('')
+  if (!available.length && !history) return ''
+  const form = available.length ? `<form method="post" action="/candidate/employer/${encodeURIComponent(app.id) + resumeAction}"><label>Original resume<select name="original" required>${available.map(doc => `<option value="${esc(doc.id)}">${esc(doc.name)}</option>`).join('')}</select></label><p>The candidate will see a request for a readable PDF in their account. Lodge keeps the original file.</p><button type="submit">Request replacement resume</button></form>` : ''
+  return '<h2>Replacement resume</h2>' + form + history
+}
+
 candidatePages.get('/candidate/employer/:application', async c => {
-  const { app } = await employerContext(c)
+  const { state, actor, app } = await employerContext(c)
   const account = app.candidateAccount
-  return signedPage('Candidate updates', `<h1>Candidate updates</h1><p>Only this published update and the questions below reach the candidate. Internal stages and notes stay private.</p>${app.status === 'active' ? `<form method="post"><label for="candidate-progress">Published progress</label><select id="candidate-progress" name="progress">${PROGRESS.map(p => `<option${account?.progress === p ? ' selected' : ''}>${p}</option>`).join('')}</select><label>Message to candidate<textarea name="message" maxlength="2000">${esc(account?.message)}</textarea></label><label>Request additional information (optional)<textarea name="request" maxlength="1000"></textarea></label><p>Request only ordinary application or scheduling information. Use the existing restricted channels for sensitive information.</p><button type="submit">Publish candidate update</button></form>` : '<p>This application is closed.</p>'}<h2>Requested information</h2>${(account?.requests ?? []).map((r: Record<string, any>) => `<h3>${esc(r.question)}</h3><p>${r.answeredAt ? esc(r.answer) : 'Awaiting answer'}</p>`).join('') || '<p>No requests yet.</p>'}<p><a href="/app">Back to Lodge</a></p>`)
+  return signedPage('Candidate updates', `<h1>Candidate updates</h1><p>Published updates and requests appear in the candidate’s account. Internal stages and notes stay private.</p>${app.status === 'active' ? `<form method="post"><label for="candidate-progress">Published progress</label><select id="candidate-progress" name="progress">${PROGRESS.map(p => `<option${account?.progress === p ? ' selected' : ''}>${p}</option>`).join('')}</select><label>Message to candidate<textarea name="message" maxlength="2000">${esc(account?.message)}</textarea></label><label>Request additional information (optional)<textarea name="request" maxlength="1000"></textarea></label><p>Request only ordinary application or scheduling information. Use the existing restricted channels for sensitive information.</p><button type="submit">Publish candidate update</button></form>` : '<p>This application is closed.</p>'}<h2>Requested information</h2>${(account?.requests ?? []).map((r: Record<string, any>) => `<h3>${esc(r.question)}</h3><p>${r.answeredAt ? esc(r.answer) : 'Awaiting answer'}</p>`).join('') || '<p>No requests yet.</p>'}${employerResumeSection(state, actor, app)}<p><a href="/app">Back to Lodge</a></p>`)
 })
 candidatePages.post('/candidate/employer/:application', async c => {
   const { state, actor, app } = await employerContext(c), data = await formBody(c)
   publishCandidateAccount(state, actor, { application: app.id, progress: data.get('progress'), message: data.get('message'), request: data.get('request') })
+  await save(c.env.DB, state, actor)
+  return c.redirect('/candidate/employer/' + encodeURIComponent(app.id), 303)
+})
+
+candidatePages.post('/candidate/employer/:application' + resumeAction, async c => {
+  const { state, actor, app } = await employerContext(c), data = await formBody(c)
+  requestReplacementResume(state, actor, app, data.get('original'))
   await save(c.env.DB, state, actor)
   return c.redirect('/candidate/employer/' + encodeURIComponent(app.id), 303)
 })
