@@ -9,10 +9,13 @@ From an authorized Harvest V3 snapshot, combine the pages for each collection
 into one JSON array. Put `jobs.json`, `candidates.json` and `applications.json`
 at the ZIP root. Add `scorecards.json` and `attachments.json` when available.
 Put each downloaded resume at `resumes/<attachment ID>/<filename>` using the
-ID and filename from its attachment record.
+ID and filename from its attachment record. Add
+`job_interview_stages.json` and `application_stages.json` to recover the
+last known stage of closed applications.
 
 On **Move in**, select **Greenhouse** and upload the snapshot ZIP. The preview
-reports missing resumes and rows that need correction. A committed import
+reports missing resumes, rows that need correction and fields kept only
+in the import journal. A committed import
 keeps jobs and applications as history. Resumes stay on their source
 application or candidate profile, and only the owner can read the imported
 scorecards. Lodge reads the ZIP offline.

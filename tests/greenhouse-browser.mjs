@@ -14,8 +14,10 @@ export async function greenhousePage(browser, { root, origin }) {
       const at = '2026-10-05T13:00:00.000Z'
       const pkg = zip([
         json('jobs', [{ id, name: title, status: 'closed' }]),
-        json('candidates', [{ id, first_name: 'Lee', last_name: `Moreno ${width}`, created_at: at }, { id: id + 1, first_name: 'Pat', last_name: `Vale ${width}`, created_at: at }]),
-        json('applications', [{ id, job_id: id, candidate_id: id, stage_id: 1, stage_name: 'Onsite', status: 'rejected' }]),
+        json('candidates', [{ id, first_name: 'Lee', last_name: `Moreno ${width}`, created_at: at, tags: ['Conference'] }, { id: id + 1, first_name: 'Pat', last_name: `Vale ${width}`, created_at: at }]),
+        json('applications', [{ id, job_id: id, candidate_id: id, stage_id: null, stage_name: null, status: 'rejected' }]),
+        json('job_interview_stages', [{ id, job_id: id, name: 'Onsite', sort_order: 1 }]),
+        json('application_stages', [{ id, application_id: id, job_interview_stage_id: id, entered_at: at, exited_at: at, current: false }]),
         json('attachments', [
           { id, application_id: id, candidate_id: id, filename: 'resume.txt', type: 'resume' },
           { id: id + 1, application_id: id, candidate_id: id, filename: 'missing.txt', type: 'resume' },
@@ -36,6 +38,8 @@ export async function greenhousePage(browser, { root, origin }) {
       const scorecards = page.getByRole('row').filter({ hasText: 'Scorecards' })
       assert.equal(await scorecards.getByRole('cell').last().textContent(), '1')
       await page.getByText(`resumes/${id + 1}/missing.txt`, { exact: false }).waitFor()
+      await page.getByText('Fields kept in the journal only', { exact: true }).click()
+      await page.getByText('candidates.json · tags', { exact: true }).waitFor()
       const { scroll, viewport } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, viewport: innerWidth }))
       assert.ok(scroll <= viewport + 1, 'Move in preview fits the viewport')
       assert.ok(!(await current(context, origin)).vacancies.some(v => v.title === title))

@@ -5,7 +5,7 @@ import { importSource, sentence } from './names'
 import { call, Field, fileFrom, Form, readFile, Table, type D } from './shared'
 import { Cutover } from './cutover'
 
-const AREAS: D = { job: 'Jobs', member: 'Team members', candidate: 'Candidates', 'candidate-row': 'Candidate rows set aside', application: 'Applications', file: 'Files', resume: 'Resumes', attachment: 'Other attachments', scorecard: 'Scorecards', comment: 'Comments', rating: 'Ratings', event: 'Events', 'inbound-message': 'Messages received', 'outbound-message': 'Messages sent' }
+const AREAS: D = { job: 'Jobs', member: 'Team members', candidate: 'Candidates', 'candidate-row': 'Candidate rows set aside', application: 'Applications', file: 'Files', resume: 'Resumes', 'job-interview-stage': 'Job interview stages', 'application-stage': 'Application stage history', attachment: 'Other attachments', scorecard: 'Scorecards', comment: 'Comments', rating: 'Ratings', event: 'Events', 'inbound-message': 'Messages received', 'outbound-message': 'Messages sent' }
 const KINDS: D = { vacancy: 'Job', candidate: 'Candidate', application: 'Application', document: 'File', 'source-member': 'Workable team member', 'imported-note': 'Comment', 'imported-rating': 'Rating', 'imported-message': 'Message' }
 const batchName = (j: D) => [j.package ?? `${importSource(j.source)} export`, day(j.startedAt)].filter(Boolean).join(' · ')
 
@@ -34,6 +34,9 @@ function Preview({ preview, onCommit }: { preview: D; onCommit: () => Promise<vo
     {preview.report.missingAttachments.length > 0 && <><h3>Resumes named but missing from the package</h3><ul>{preview.report.missingAttachments.map((m: D, i: number) => <li key={i}>{m.name}: {m.file}</li>)}</ul></>}
     {preview.report.orphanedAttachments.length > 0 && <><h3>Files that match no candidate</h3><ul>{preview.report.orphanedAttachments.map((f: string) => <li key={f}>{f}</li>)}</ul></>}
     {preview.report.omitted.length > 0 && <><h3>Not carried over</h3><ul>{preview.report.omitted.map((o: D) => <li key={o.file}>{o.file}: {o.reason}</li>)}</ul></>}
+    {preview.report.journalFields?.length > 0 && <details><summary>Fields kept in the journal only</summary><ul>
+      {preview.report.journalFields.map((row: D) => <li key={row.file}>{row.file} · {row.fields.join(', ')}</li>)}
+    </ul></details>}
     {preview.report.notes.map((n: string) => <p key={n} className="hint">{n}</p>)}
     <Form compact label="Commit this exact preview" onSubmit={onCommit} />
   </section>
@@ -60,7 +63,7 @@ export function MoveIn({ w, mutate, reload, setNotice }: PageProps) {
       <label className="wide" key={source}>{source === 'greenhouse' ? 'Greenhouse snapshot ZIP' : 'Workable export ZIP'}
         <input type="file" name="package" accept=".zip" required onChange={() => setReview(null)} />
         <small>{source === 'greenhouse'
-          ? 'Use Harvest V3 JSON arrays in jobs.json, candidates.json, applications.json, attachments.json and scorecards.json. Place downloaded resumes at resumes/<attachment ID>/<filename>.'
+          ? 'Use Harvest V3 JSON arrays in jobs.json, candidates.json and applications.json. Add attachments.json and scorecards.json when available. Put downloaded resumes at resumes/<attachment ID>/<filename>.'
           : 'Ask Workable support for its full data export ZIP, which includes resumes.'}</small>
       </label>
       {source === 'workable' && <Field label="Typed field mapping from job (optional)" name="fieldTemplate" required={false} options={w.vacancies.filter((v: D) => v.manages && v.customSchema?.some((f: D) => f.importColumn)).map((v: D) => ({ value: v.id, label: v.title }))} hint="Uses this job’s configured Workable CSV columns for typed fields." />}

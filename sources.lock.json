@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "dbc28a9567b641305b2eeb1589e6dcee681c77a0687fd095ad56c3306dda72fc",
+      "sha256": "78e5b44b85b8f32662e12c40684a86171c41c10a38d420c5b746702c0fa88ecd",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "7c63166bdd4b0ba621527dd41ac3e4d9f4d474552d21c22d4197f605fe695025",
+      "sha256": "26a91337bf579524ae2432dd354085a6f3c0125a41bbeaa3c12736ab8b3c98a4",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "2922df4aafcb289217657490739acbbfad84fb79db623709ad69f073407c8092",
+      "sha256": "24b00303c76bd3e50e4f81e242ab82d808b99d924e1bdd80e1a44b3dbb652969",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -239,7 +239,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "98641aa0d22c4fa7e72a32f2d7b90c3d812a29ad6eaa02a961b7f66a22a70ae8",
+      "sha256": "03c90dd49bd31249653fe2ab8a495fae40bae6f7f6f93870af72d7a8bf23264a",
       "executable": false
     },
     "docs/offers.md": {
@@ -323,7 +323,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "68b6e597cc42202fd2266b6fba7c3baeb3a55471acf5dcad227ac29a2ce0adad",
+      "sha256": "8af71cd8215d0641c4455cf5e4d7f278363d0d46eb3b3ded54e0c4fb7c2dbe15",
       "executable": false
     },
     "LICENSE": {
@@ -1655,11 +1655,11 @@
       "executable": false
     },
     "src/lodge/move-in/greenhouse.ts": {
-      "sha256": "5470220767515061492b8a4f11f79c5f963bed83498b69c2f96ee56e796d54f9",
+      "sha256": "3d086b684eefb64be4d2da85c3909a349a76be6f3e24be50ca4b7fe62b5a2b15",
       "executable": false
     },
     "src/lodge/move-in/imports.ts": {
-      "sha256": "d13e5e8872b99dcce908b831ee272ca2636425def4bbdb6092df8cb079c2a29a",
+      "sha256": "531a6e9a074b7d6c2963db14aaac00897be22b78e92fc6467304946633169cf3",
       "executable": false
     },
     "src/lodge/move-in/legacy-links.ts": {
@@ -4559,7 +4559,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "b2cc5b34171821be34edd1d16dd7a47f331ae75196932cac1f296344f2c64907",
+      "sha256": "ba31eb9626712f93ed7a78e53f222e4e5aeb7b4f4922e532ef84a072219f6f20",
       "executable": false
     },
     "src/ui/names.ts": {
@@ -5083,7 +5083,7 @@
       "executable": false
     },
     "tests/greenhouse-browser.mjs": {
-      "sha256": "3f6d10d67fb08fac0ff38f881532624af262b1a49422c96234d5269456933fd1",
+      "sha256": "8ff6c7d87476e65040b69656c9bfac9d8d9ca5cd9381456c82c01af5e253d304",
       "executable": false
     },
     "tests/handoff-exception-browser.mjs": {
@@ -5195,7 +5195,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "fcdc82f27545a9e1a73a483edf5a070f851f8fcab46079fe6dc6e57902ebeecd",
+      "sha256": "35b286d5a04d3f0052264f2bd1616a900d6591fa1c4e9ff8d25832fe32db1bdb",
       "executable": false
     },
     "tests/notify-driver.mjs": {

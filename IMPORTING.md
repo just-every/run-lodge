@@ -13,6 +13,8 @@ for each endpoint into a single JSON array. Put these files at the ZIP root.
 | `applications.json` | Applications from `/v3/applications`, joined by candidate and job ID, with source stage and disposition |
 | `attachments.json` | Attachment rows from `/v3/attachments`. Only resumes are imported. |
 | `scorecards.json` | Scorecards from `/v3/scorecards`, joined by application ID |
+| `job_interview_stages.json` | Stage definitions from `/v3/job_interview_stages`, scoped to each job |
+| `application_stages.json` | Stage history from `/v3/application_stages`, used with the definitions to recover the last known stage for closed applications |
 
 The first three files are required. Include an empty array for an area
 you exported and found empty. Download the resumes while you have access
@@ -20,15 +22,20 @@ and put each file at `resumes/<attachment ID>/<filename>`, using the exact
 `id` and `filename` from its attachment row. You can omit the temporary
 `url` values after downloading. Lodge reads the ZIP locally and matches
 files by attachment ID and name. A resume with an application ID stays on
-that application, and its candidate ID must match. A resume with only a
+that application. If the attachment supplies a candidate ID, it must match the application’s candidate. A resume with only a
 candidate ID stays on the candidate profile. The journal retains unchanged originals
-for supported files. When the import kit removes credentials or signed URL
-parameters from a JSON file, the journal records its hash and marks the
+for supported files. When Lodge removes credentials or temporary attachment
+download links from a JSON file, the journal records its hash and marks the
 original bytes unavailable. Resume downloads always use the file bytes from
 the ZIP.
 
 The preview shows per-area counts, rejected rows, missing resumes,
-unmatched files and unsupported areas. Commit the reviewed fingerprint.
+unmatched files and unsupported areas. It lists fields that stay in the
+journal, such as candidate tags and custom fields when supplied. The journal
+also keeps additional contact values, their types and the complete stage
+sequence when supplied. Lodge uses the first contact value of each kind on
+the candidate profile and shows the last known stage on a closed application.
+Commit the reviewed fingerprint.
 You can find the history under **Vacancies**, **Candidates** and **Applications**.
 The owner can open an imported application to read its scorecards and
 download its resumes. Because the snapshot cannot recreate Greenhouse
@@ -108,8 +115,7 @@ per-person erasure of imported records.
 
 After a whole-installation restore (`rer export` / `rer import`), import
 batches and their retained originals come across, but each batch stays bound to
-the operator who ran it and sign-in identities are not archived, so the restored
-owner can read a batch but not resume or undo it. Undo before moving if you may
-need to. A reviewed custody hand-over is phase 2.
+the operator who ran it. The same operator can sign in after restore and
+resume or undo their own batches.
 
 Lever and Ashby kits are later, in that order.

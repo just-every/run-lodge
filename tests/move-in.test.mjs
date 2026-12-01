@@ -133,22 +133,33 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     const manager = await h.member('import-manager@example.test', ['manager'])
     const json = (name, rows) => ({ name: name + '.json', bytes: Buffer.from(JSON.stringify(rows, null, 2) + '\r\n') })
     const at = '2026-10-05T13:00:00.000Z'
+    const temporaryLink = 'https://example.test/download/opaque-example'
     const resume = { name: 'resumes/500/lee.pdf', bytes: Buffer.concat([Buffer.from('%PDF-1.7\r\n'), Buffer.from([0, 255, 128, 10])]) }
     const candidateResume = { name: 'resumes/502/pat.txt', bytes: Buffer.from('Candidate profile resume\r\n') }
     const entries = [
       json('jobs', [{ id: 10, name: 'Estimator', status: 'open' }, { id: 11, name: 'Private search', status: 'closed', confidential: true }]),
       json('candidates', [
-        { id: 20, first_name: 'Lee', last_name: 'Moreno', created_at: at, email_addresses: [{ value: 'lee@example.test' }], can_email: true },
+        { id: 20, first_name: 'Lee', last_name: 'Moreno', created_at: at, email_addresses: [{ value: 'lee@example.test' }, { value: 'lee.other@example.test', type: 'work' }], can_email: true, tags: ['Design'], custom_fields: { sample: 'Preserved value' } },
         { id: 21, first_name: 'Pat', last_name: 'Vale', private: false },
       ]),
       json('applications', [
-        { id: 30, job_id: 10, candidate_id: 20, stage_id: 1, stage_name: 'Phone Screen', status: 'in_process', created_at: at },
-        { id: 31, job_id: 10, candidate_id: 20, stage_id: 2, stage_name: 'Onsite', status: 'rejected', rejection_reason_id: 2, rejected_at: at },
+        { id: 30, job_id: 10, candidate_id: 20, stage_id: 1, job_interview_stage_id: 100, status: 'in_process', created_at: at },
+        { id: 31, job_id: 10, candidate_id: 20, stage_id: null, job_interview_stage_id: null, stage_name: null, status: 'rejected', rejection_reason_id: 2, rejected_at: at },
         { id: 32, job_id: 11, candidate_id: 21, stage_id: 3, stage_name: 'Offer', status: 'hired' },
         { id: 33, job_id: 99, candidate_id: 20, status: 'in_process' },
       ]),
+      json('job_interview_stages', [
+        { id: 101, job_id: 10, name: 'Onsite', sort_order: 2 },
+        { id: 100, job_id: 10, name: 'Phone Screen', sort_order: 1 },
+        { id: 102, job_id: 11, name: 'Confidential review', sort_order: 1 },
+      ]),
+      json('application_stages', [
+        { id: 400, application_id: 31, job_interview_stage_id: 101, entered_at: at, exited_at: at, current: false },
+        { id: 401, application_id: 31, job_interview_stage_id: 100, entered_at: '2026-10-01T12:00:00Z', exited_at: at, current: false },
+        { id: 402, application_id: 31, job_interview_stage_id: 102, entered_at: at, exited_at: null, current: true },
+      ]),
       json('attachments', [
-        { id: 500, type: 'resume', application_id: 31, candidate_id: 20, filename: 'lee.pdf', url: 'https://example.test/lee.pdf?X-Amz-Signature=removed', created_at: at },
+        { id: 500, type: 'resume', application_id: 31, candidate_id: null, filename: 'lee.pdf', url: temporaryLink, created_at: at },
         { id: 501, type: 'resume', application_id: 30, candidate_id: 20, filename: 'missing.pdf', url: 'https://example.test/missing.pdf' },
         { id: 502, type: 'resume', application_id: null, candidate_id: 21, filename: 'pat.txt' },
         { id: 503, type: 'resume', application_id: 30, candidate_id: 21, filename: 'wrong-person.pdf' },
@@ -173,13 +184,16 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     assert.deepEqual(await recordSnapshot(h), before, 'preview writes no rows or audit events')
     assert.deepEqual(await jobs(), journalBefore, 'preview creates no journal batch')
     const { plan, report } = preview.value
-    assert.deepEqual(report.areas, { job: 2, candidate: 2, application: 4, resume: 4, scorecard: 3 })
+    assert.deepEqual(report.areas, { job: 2, candidate: 2, application: 4, 'job-interview-stage': 3, 'application-stage': 3, resume: 4, scorecard: 3 })
+    assert.deepEqual(report.journalFields, [{ file: 'candidates.json', fields: ['can_email', 'custom_fields', 'tags'] }])
+    assert.ok(report.notes.some(note => note.includes('temporary attachment links')))
     assert.deepEqual(report.missingAttachments, [{ candidate: '20', name: 'Lee Moreno', file: 'resumes/501/missing.pdf' }])
     assert.deepEqual(report.orphanedAttachments, ['resumes/999/stray.pdf'])
     assert.deepEqual(report.omitted.map(o => o.file), ['offers.json'])
     assert.ok(report.notes.some(note => note.includes('1 candidate records have no readable activity or creation date')))
     assert.equal(plan.counts.effects, 10)
-    assert.equal(plan.counts.rejected, 5)
+    assert.equal(plan.counts.rejected, 6)
+    assert.match(plan.rejected.find(r => r.sourceId === '402').reason, /from that application’s job/)
     assert.match(plan.rejected.find(r => r.sourceId === '503').reason, /imported candidate/)
     assert.match(plan.rejected.find(r => r.sourceId === '62').reason, /candidate does not match/)
 
@@ -190,6 +204,10 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     assert.equal(committed.status, 200, JSON.stringify(committed.value))
     const { id } = committed.value.job
     assert.equal(committed.value.job.state, 'completed')
+    const custody = await h.db.prepare('SELECT plan_json FROM ik_jobs WHERE id=?').bind(id).first()
+    assert.ok(!custody.plan_json.includes(temporaryLink), 'temporary attachment links must stay out of custody')
+    const source = JSON.parse(custody.plan_json).source.records
+    assert.deepEqual(source.find(row => row.kind === 'candidate' && row.sourceId === '20').payload, JSON.parse(entries[1].bytes)[0])
     assert.equal((await importAt('resume', { id })).value.job.id, id)
     assert.equal((await importAt('status', { id }, admin)).status, 403)
 
@@ -198,6 +216,7 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     const history = s.applications.filter(a => a.candidate === lee.id)
     assert.equal(s.importJobs.find(j => j.id === id).source, 'greenhouse')
     assert.deepEqual([estimator.status, estimator.sourceState, s.totals.openVacancies, s.totals.activeApplications], ['imported', 'open', 0, 0])
+    assert.deepEqual(estimator.stages.map(stage => stage.name), ['Phone Screen', 'Onsite'])
     assert.deepEqual(history.map(a => [a.vacancy, a.status, a.sourceStatus, a.sourceStage]).sort((a, b) => a[2].localeCompare(b[2])), [
       [estimator.id, 'imported', 'in_process', 'Phone Screen'], [estimator.id, 'imported', 'rejected', 'Onsite'],
     ])

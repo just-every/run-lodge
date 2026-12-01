@@ -14,12 +14,16 @@ import { MAPPING_VERSION as WORKABLE_VERSION, NAMESPACE as WORKABLE, buildWorkab
 // who started them; every batch re-checks that owner's live session in SQL.
 
 type Source = typeof WORKABLE | typeof GREENHOUSE
-const context = (db: D1Database, a: Actor, source: Source, template?: { id: string; revision: string | null }): D1ImportContext => ({
+const context = (db: D1Database, a: Actor, source: Source, dependency?: { kind: string; id: string; revision: string | null }): D1ImportContext => ({
   destination: 'main', namespace: source, mappingVersion: source === GREENHOUSE ? GREENHOUSE_VERSION : WORKABLE_VERSION, reversalPolicy: 'preserve-conflicts',
   storage: { database: db as any, targets: lodgeTargets },
   authorization: { principalId: a.id, predicate: () => {
     const auth = authority(a, true)
-    return template ? { sql: `(${auth.sql}) AND EXISTS(SELECT 1 FROM l_records WHERE kind='vacancy' AND id=? AND revision=?)`, params: [...auth.params, template.id, template.revision] } as any : auth as any
+    if (!dependency) return auth as any
+    return {
+      sql: `(${auth.sql}) AND (SELECT revision FROM l_records WHERE kind=? AND id=?) IS ?`,
+      params: [...auth.params, dependency.kind, dependency.id, dependency.revision],
+    } as any
   } },
   batchSize: 50, maxBatches: 4,
 })
@@ -40,7 +44,7 @@ async function planFor(db: D1Database, a: Actor, b: Data, state: State) {
   requireThat(typeof b.base64 === 'string' && b.base64.length > 0, 'Choose the export ZIP')
   requireThat(source === WORKABLE || !b.fieldTemplate, 'Typed field mappings apply to Workable CSV exports')
   const template = b.fieldTemplate ? fieldTemplate(state.get('vacancy', b.fieldTemplate)) : undefined
-  const fence = template ? { id: template.id, revision: state.revisionOf('vacancy', template.id) } : undefined
+  const fence = template ? { kind: 'vacancy', id: template.id, revision: state.revisionOf('vacancy', template.id) } : undefined
   const bytes = base64ToBytes(b.base64)
   const built = source === GREENHOUSE
     ? await buildGreenhouse(filename, bytes, timestamp => retentionUntil(state, undefined, timestamp))
@@ -73,7 +77,10 @@ export async function imports(db: D1Database, a: Actor, op: string, b: Data, sta
       const prior = packageKey && await db.prepare('SELECT id,fingerprint FROM ik_jobs WHERE destination=? AND principal_id=? AND namespace=? AND mapping_version=? AND operation_key IN (?,?) ORDER BY rowid LIMIT 1')
         .bind(ctx.destination, a.id, ctx.namespace, ctx.mappingVersion, packageKey, plan.fingerprint).first<{ id: string; fingerprint: string }>()
       requireThat(b.fingerprint === plan.fingerprint || (prior && b.fingerprint === prior.fingerprint), 'The package or mapping changed since your preview; preview it again', 409)
-      const job = prior || await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: plan.fingerprint, operationKey: packageKey ?? plan.fingerprint })
+      const creation = ctx.namespace === GREENHOUSE
+        ? context(db, a, GREENHOUSE, { kind: 'business', id: 'main', revision: state.revisionOf('business', 'main') })
+        : ctx
+      const job = prior || await createD1ImportJob(plan, { ...creation, reviewedFingerprint: plan.fingerprint, operationKey: packageKey ?? plan.fingerprint })
       return { job: await applyD1ImportBatches(job.id, ctx), report }
     }
     requireThat(typeof b.id === 'string', 'Choose an import batch')
