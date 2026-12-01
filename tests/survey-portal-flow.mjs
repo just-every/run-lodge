@@ -17,12 +17,14 @@ async function exerciseSurveyPortal(h, browser, evidence) {
   const { command, send, owner, state } = h
   const job = await careersJob(command, 'Portal survey crew')
   const trigger = job.stages.at(-1).id
-  const configure = (event, title, portalEnabled = true) => command('survey-configure', {
+  const configure = (event, title, portalEnabled = true, cookie = owner) => command('survey-configure', {
     vacancy: job.id, trigger: event, title, questions: ['How clear was the process?'],
     language: 'en', subject: 'Experience survey', invitation: 'Share voluntary feedback.', enabled: true, portalEnabled,
-  })
+  }, cookie)
   await configure(trigger, 'Email-only interview experience', false)
   await configure('withdrawn', 'Withdrawal experience')
+  const emailOnly = await configure(job.stages[0].id, 'Email-only follow-up', false)
+  const lateEmail = await command('candidate', { name: 'Email-only follow-up candidate', email: 'portal-survey-email-only@example.test', vacancy: job.id, source: 'Direct', consentBasis: 'manual' })
   const report = async (survey, cookie = owner) => {
     const result = await send('/api/lodge/reports/surveys', undefined, cookie)
     assert.equal(result.status, 200)
@@ -180,6 +182,11 @@ async function exerciseSurveyPortal(h, browser, evidence) {
   assert.equal(await h.db.prepare("SELECT COUNT(*) AS n FROM l_records WHERE kind='survey-receipt'").first('n'), 0)
   await command('survey-consent', { application: anonymous.app.id, basis: 'Recorded new email consent', enabled: true }, currentOwner)
   assert.equal((await send('/surveys/send', form({ application: anonymous.app.id, survey: closure.id, confirm: 'yes' }), currentOwner)).status, 409, 'email cannot reopen a survey after receipt deletion')
+  await configure('withdrawn', 'Email-only withdrawal experience', false, currentOwner)
+  assert.equal((await send('/surveys/send', form({ application: anonymous.app.id, survey: closure.id, confirm: 'yes' }), currentOwner)).status, 409, 'unpublishing cannot reopen the shared window')
+  await configure('withdrawn', 'Withdrawal experience', true, currentOwner)
+  await command('survey-consent', { application: lateEmail.application.id, basis: 'Candidate opted in by phone', enabled: true }, currentOwner)
+  assert.equal((await send('/surveys/send', form({ application: lateEmail.application.id, survey: emailOnly.id, confirm: 'yes' }), currentOwner)).status, 200, 'email-only surveys keep their invitation timing')
 
   await h.setTime('2030-06-03T12:00:00.000Z')
   await h.mf.getWorker().then(w => w.scheduled({ scheduledTime: Date.parse('2030-06-03T12:00:00.000Z'), cron: '0 * * * *' }))

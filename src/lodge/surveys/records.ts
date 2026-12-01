@@ -13,8 +13,11 @@ export function configureSurvey(s: State, a: Actor, b: Data) {
   const id = v.id + ':' + trigger, old = s.find('survey', id)
   const questions = list(b.questions, 'Experience questions', 5, x => text(x, 'Question', 240))
   requireThat(questions.length > 0, 'Add an experience question')
+  const portalEnabled = b.portalEnabled === true
+  // Keep the shared response window after unpublishing a portal survey.
+  const portalPublished = portalEnabled || old?.portalPublished === true || old?.portalEnabled === true
   // Experience ratings are process feedback only; no free text or protected-answer collection.
-  const row = s.put('survey', id, { vacancy: v.id, trigger, title: text(b.title, 'Survey title'), questions, language: oneOf(b.language, ['en', 'es'], 'Reviewed language'), subject: text(b.subject, 'Reviewed email subject', 200), invitation: text(b.invitation, 'Reviewed email text', 2000), version: (old?.version ?? 0) + 1, enabled: b.enabled === true, portalEnabled: b.portalEnabled === true, reviewedBy: a.email, reviewedAt: now() })
+  const row = s.put('survey', id, { vacancy: v.id, trigger, title: text(b.title, 'Survey title'), questions, language: oneOf(b.language, ['en', 'es'], 'Reviewed language'), subject: text(b.subject, 'Reviewed email subject', 200), invitation: text(b.invitation, 'Reviewed email text', 2000), version: (old?.version ?? 0) + 1, enabled: b.enabled === true, portalEnabled, portalPublished, reviewedBy: a.email, reviewedAt: now() })
   s.audit(a, 'survey-configured', 'vacancy:' + v.id, { survey: id, version: row.version })
   return row
 }
@@ -94,8 +97,10 @@ export async function prepareInvitation(s: State, a: Actor, b: Data) {
   const app = requireApplication(s, a, b.application), c = s.get('candidate', app.candidate)
   const survey = s.get('survey', b.survey)
   requireThat(survey.enabled && survey.vacancy === app.vacancy && survey.trigger === (app.status === 'active' ? app.stage : app.status), 'The application is not at this survey stage or closure', 409)
-  const cutoff = surveyTriggerCutoff(s, app, c, survey.trigger)
-  requireThat(!cutoff || Date.parse(cutoff) > Date.now(), 'The survey window has closed', 409)
+  if (survey.portalPublished || survey.portalEnabled) {
+    const cutoff = surveyTriggerCutoff(s, app, c, survey.trigger)
+    requireThat(!cutoff || Date.parse(cutoff) > Date.now(), 'The survey window has closed', 409)
+  }
   requireThat(contactable(s, c), 'Explicit survey consent and permitted contact are required', 409)
   requireThat((app.language ?? 'en') === survey.language, 'Review the survey and email in the application language first', 409)
   const id = survey.id + ':' + app.id
