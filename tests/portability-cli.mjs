@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, copyFile, cp, symlink, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile, copyFile, cp, symlink, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { spawn } from 'node:child_process'
@@ -20,7 +20,10 @@ export async function checkCliPolicy(valid, invalid, documentId) {
   child.stdout.on('data',chunk=>{output+=chunk});child.stderr.on('data',chunk=>{output+=chunk})
   const code=await new Promise((resolve,reject)=>{child.once('close',resolve);child.once('error',reject)})
   children.delete(child)
-  return {code,output}
+  // The pinned CLI reports integration errors in the child command log.
+  const log = output.match(/Full output: (\.seed\/installer\/commands-\d+\/install\.log)/)?.[1]
+  const details = log ? await readFile(join(root, log), 'utf8') : ''
+  return {code,output,details}
  }
  try {
   // CLI containment checks require real source directories, not a symlinked adapter.
@@ -37,7 +40,7 @@ export async function checkCliPolicy(valid, invalid, documentId) {
    await writeFile(join(root,'invalid.rer'),bytes(archive),{mode:0o600})
    const result=await restore('invalid.rer')
    assert.notEqual(result.code,0,name)
-   assert.match(result.output,/lodge_staged_validation/,name+': '+result.output)
+   assert.match(result.output + '\n' + result.details,/lodge_staged_validation/,name+': '+result.output)
    await inspect(async db => {
     assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM l_records').first()).n,0,name)
     assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM ik_jobs').first()).n,0,name)

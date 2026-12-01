@@ -3,8 +3,8 @@ import { structuredListings } from './office-job-posting-flow.mjs'
 import { seedTakeHome, file as assessmentFile, original as assessmentOriginal } from './take-home-flow.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { DOMParser } from '@xmldom/xmldom'
+import { createHash, randomBytes } from 'node:crypto'
 import { BUSINESS, harness } from './harness.mjs'
 import { createPortability, readArchive, makePart } from '@runeditrun/rer/modules/portability'
 import { ArchiveVerifier, ContentVerifier } from '@runeditrun/rer/modules/portability/format'
@@ -13,7 +13,9 @@ import { checkCliPolicy } from './portability-cli.mjs'
 import { seedReplacementArchive } from './esign-driver.mjs'
 
 test('LDG-015 actual seed restore policy rejects broken records and lineage before publication', async () => {
- const src = await harness()
+ const webhookEndpoint = 'https://archive.example.com/stage-changes'
+ const src = await harness({ bindings: { INSTALLATION_KEY: randomBytes(32).toString('hex') },
+  outboundService: request => new Response(null, { status: request.url === webhookEndpoint ? 204 : 502 }) })
  let dst, sourceClosed = false
  try {
   await src.command('business', BUSINESS)
@@ -96,6 +98,14 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal(appCredential.status, 200, appCredential.text)
   const appToken = appCredential.value.token
   const appHash = createHash('sha256').update(appToken).digest('hex')
+  const webhookApproval = await src.send('/api/lodge/integrations/webhooks', {
+   name: 'Synthetic archive receiver', endpoint: webhookEndpoint, jobs: [vacancy.id], approved: true,
+  }, src.owner)
+  assert.equal(webhookApproval.status, 201)
+  const webhookId = webhookApproval.value.webhook.id
+  await src.command('move', { application: application.id, to: vacancy.stages[1].id, reason: 'Archive stage change' })
+  const delivered = (await src.send('/api/lodge/integrations', undefined, src.owner)).value.webhooks.find(x => x.id === webhookId).deliveries[0]
+  assert.equal(delivered.attempts[0].httpStatus, 204)
   // OPS-001: the complete audit round-trips through the archive unchanged, with no erased person's text in it.
   const audit = (await src.send('/api/lodge/audit', undefined, src.owner)).value
   assert.ok(audit.total > 20 && audit.events.some(e => e.action === 'candidate-deleted' && e.record === 'candidate:' + deleted.id) && !JSON.stringify(audit).includes('Deleted person'))
@@ -116,6 +126,10 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal(records[0].tables.some(t => t.name === 'l_app_credentials'), false)
   assert.equal(JSON.stringify(records).includes(appToken), false)
   assert.equal(JSON.stringify(records).includes(appHash), false)
+  const archivedWebhook = originalItems.find(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === 'stage-webhook')
+  const savedWebhook = JSON.parse(archivedWebhook.row.value)
+  assert.ok(savedWebhook.revokedAt && savedWebhook.endpoint === '' && savedWebhook.keyDigest === '' && savedWebhook.authorSession === '')
+  assert.ok(!JSON.stringify(records).includes(webhookApproval.value.secret))
   for (const item of originalItems.filter(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === 'receipt')) {
    const receipt = JSON.parse(item.row.value)
    assert.equal(receipt.recoveryHash, undefined, 'receipt recovery credentials never travel in an installation archive')
@@ -141,6 +155,12 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
    ['replacement points to another application', (_d,_b,items) => changeAgency(items, 'offer', signing.replacement.id, { application: application.id })],
    ['missing signed replacement', (_d,_b,items) => removeAgency(items, 'offer', signing.replacement.id)],
    ['live restored signing request', (_d,_b,items) => changeAgency(items, 'esign-envelope', signing.pending.sent.id, { status: 'active' })],
+   ['active archived webhook', (_d,_b,items) => changeAgency(items, 'stage-webhook', webhookId, { revokedAt: null })],
+   ['detached webhook delivery', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { event: 'missing-stage-event' })],
+   ['altered webhook payload', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { to: 'another-stage' })],
+   ['empty webhook history', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { attempts: [] })],
+   ['malformed webhook history', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { attempts: { status: 'accepted' } })],
+   ['live archived attempt', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { attempts: [{ ...delivered.attempts[0], status: 'sending' }, ...delivered.attempts] })],
    ['missing listing post', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { post: 'missing-post' })],
    ['missing listing reviewer', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { reviewedBy: 'missing-reviewer' })],
    ['active restored listing review', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { enabled: true })],
@@ -267,6 +287,11 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal((await dst.db.prepare('SELECT COUNT(*) AS n FROM l_app_credentials').first()).n, 0)
   assert.equal((await dst.send('/api/integrations/v1/applications', undefined, '', { authorization: 'Bearer ' + appToken })).status, 401)
   assert.deepEqual((await dst.send('/api/lodge/integrations', undefined, owner)).value.credentials, [])
+  const restoredWebhook = (await dst.send('/api/lodge/integrations', undefined, owner)).value.webhooks.find(x => x.id === webhookId)
+  assert.ok(restoredWebhook.revokedAt, 'restoring a subscription does not restore delivery authority')
+  assert.equal(restoredWebhook.active, false)
+  assert.deepEqual(restoredWebhook.deliveries, [delivered])
+  assert.equal((await dst.send('/api/lodge/integrations/webhooks/' + webhookId + '/events/' + delivered.event + '/replay', {}, owner)).status, 409)
   assert.deepEqual((await dst.send('/api/lodge/audit', undefined, owner)).value.events, audit.events)
   for (const path of [signing.original.path, signing.original.copyPath, signing.revised.path, signing.revised.copyPath, signing.pending.path]) {
    assert.equal((await dst.send(path)).status, 404, 'signing and copy links are local to the source installation')

@@ -1,6 +1,7 @@
 import { syncCoordinationCases } from '../agents/coordination-cases'
 import { base64ToBytes, sha256 } from './types'
 import { queueApplicationStageEmails } from '../communications/queue'
+import { queueStageWebhooks } from '../integrations/stage-webhooks'
 import { syncReferralAlerts } from '../referrals/records'
 import { requireStageFields } from '../fields/values'
 import { operatorAuth, runtimeBindings, type Bindings } from '../../auth.server'
@@ -54,6 +55,7 @@ export async function save(db: D1Database, state: State, actor: Actor | null, ex
     if (app.status === 'active' && (!before || before.stage !== app.stage || before.status !== app.status)) requireStageFields(state, state.get('vacancy', app.vacancy), app, app.stage)
   }
   await queueApplicationStageEmails(state)
+  queueStageWebhooks(state)
   syncReferralAlerts(state)
   recordBlindReveals(state, actor)
   // OFFER-005: an edit, email change, closure or outcome voids the offer's signing envelope in this same batch.

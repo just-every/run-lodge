@@ -7,10 +7,12 @@ import { surveyMaintenance } from '../surveys/http'
 import type { Bindings } from '../../auth.server'
 import { resumeIntakeMaintenance } from '../resumes/maintenance'
 import { flushReferralEmails } from '../referrals/email'
+import { flushStageWebhooks } from '../integrations/deliver-stage-webhooks'
 import { flushAlerts, sendDigests } from './deliver'
 
 /** The hourly scheduled run: resume intake upkeep, then every daily digest whose 8:00 has come round. */
 export async function scheduledRun(controller: ScheduledController, env: Bindings) {
+  await flushStageWebhooks(env)
   await surveyMaintenance(env)
   await resumeIntakeMaintenance(controller, env)
   await scheduledAnalysis(env, controller.scheduledTime)
@@ -25,6 +27,10 @@ export async function scheduledRun(controller: ScheduledController, env: Binding
 export async function afterWrite(request: Request, response: Response, env: Bindings) {
   const path = new URL(request.url).pathname
   const mailConfiguration = path === '/application-emails/settings' || /^\/api\/lodge\/command\/application-email-(policy|template)$/.test(path)
-  if (!['GET', 'HEAD'].includes(request.method) && response.status < 400) { if (!mailConfiguration) await flushApplicationEmails(env); await flushAlerts(env); await flushReferralEmails(env) }
+  if (!['GET', 'HEAD'].includes(request.method) && response.status < 400) {
+    if (!mailConfiguration) await flushApplicationEmails(env)
+    await flushAlerts(env); await flushReferralEmails(env)
+    await flushStageWebhooks(env)
+  }
   return response
 }

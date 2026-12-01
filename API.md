@@ -875,12 +875,51 @@ Restore grants no app credentials, including when the same human signs in again.
 Responses use no-store caching. Consumers must protect their own retained copies;
 Lodge cannot retract records already downloaded into another system.
 
-This is a read-only application increment. The original INT-001 target remains
-partial: mutating integrations and the remaining versioned resource APIs, signed
-stable-ID webhooks, delivery history, replay controls, downstream deduplication,
-inert imported notifications and an actual authorized Zapier workflow remain
-unproved. Broader delegation and provider boundaries require their own scope and
-proof. This increment sends no notifications and makes no hiring decision.
+### Signed stage-change webhooks
+
+In Settings under Application integrations, a human owner or hiring admin
+approves an exact public HTTPS endpoint and specifies its jobs. Copy the signing
+secret when Lodge displays it. Endpoint approval uses the approver's current
+permissions and the native session that authorized the subscription. When that
+session ends, Settings shows the subscription as inactive and replay returns
+409. Approve a new subscription to resume delivery or change its scope.
+
+- `GET /api/lodge/integrations` includes the signed-in admin's own subscriptions
+and currently visible delivery history. `active` reports whether the approval
+and signing key are still available. Each attempt records its time, outcome
+  and HTTP status when available. Lodge reports 2xx as accepted by the endpoint.
+- `POST /api/lodge/integrations/webhooks` accepts `name`, `endpoint`, a nonempty
+  `jobs` array of job IDs and `approved: true`. It returns the subscription and
+  one-time `secret`.
+- `POST /api/lodge/integrations/webhooks/:id/events/:event/replay` queues another
+  attempt for the same event. The event ID and body remain identical. Lodge
+  signs each attempt with its own timestamp.
+- `POST /api/lodge/integrations/webhooks/:id/revoke` stops delivery and replay.
+
+Lodge sends a JSON POST after a live application stage change commits. The
+version 1 payload contains `id`, `type` (`application.stage_changed`),
+`version`, `occurredAt` (UTC), `application`, `job`, `from` and `to`.
+The application and job values are IDs. The transition values are stage IDs
+or lifecycle statuses such as `withdrawn`. Intake and imported history are
+inert. The endpoint receives no candidate identity, contact details, decision
+reasons or notes. Lodge checks job and candidate access again before delivery
+and replay. Lodge does not follow receiver redirects. Installation archives
+keep delivery history and subscription names and job selections. They omit
+endpoint URLs, signing material and authorizing session IDs. On export, queued
+attempts become withheld and sending attempts become uncertain. Restored
+subscriptions are inactive, and a new subscription only receives future events.
+
+To verify the POST, read the Unix-seconds `X-Lodge-Timestamp` header and reject
+timestamps outside your tolerance window. With the UTF-8 signing secret as the
+HMAC-SHA256 key, sign the timestamp, a literal period and the raw HTTP body.
+Compare the result in constant time against the lowercase hexadecimal digest
+after the `sha256=` prefix in `X-Lodge-Signature`. Verify that
+`X-Lodge-Event-Id` matches the signed body ID. Store the verified ID alongside
+your downstream action to safely deduplicate replays. Lodge records failed
+and uncertain outcomes and leaves replays to the approving admin.
+
+INT-001 remains partial. Integration writes, the remaining versioned resource
+APIs and the connected Zapier workflow still require implementation and proof.
 
 
 ### Native delay diagnosis drafts
