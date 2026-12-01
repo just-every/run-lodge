@@ -491,11 +491,13 @@ async function fits(page, label) {
  assert.ok(scroll <= width + 1, `${label}: no sideways scrolling (${scroll} > ${width})`)
 }
 
-export async function replacementWorkspacePage(browser, { origin, evidence }) {
+export async function replacementWorkspacePage(browser, { root, origin, evidence }) {
  for (const width of browserWidths) {
   const h = await harness()
-  const context = await browser.newContext({ viewport: { width, height: 900 } })
+  let workspace
   try {
+   workspace = await session(browser, root, origin, 'owner', width)
+   const { context, page } = workspace
    const { draft, replacement } = await seedReplacementArchive(h)
    await h.command('offer-outcome', { id: draft.id, outcome: 'withdrawn', reason: 'Correct the proposed date' })
    const recruiter = await h.signIn('preparer@example.test')
@@ -505,7 +507,6 @@ export async function replacementWorkspacePage(browser, { origin, evidence }) {
     const response = await h.send(url.pathname + url.search, request.method() === 'GET' ? undefined : request.postDataJSON(), recruiter)
     await route.fulfill({ status: response.status, contentType: response.headers.get('content-type'), body: response.text })
    })
-   const page = await context.newPage()
    await page.goto(origin + '/app?application=' + replacement.application)
    await page.getByRole('tab', { name: 'Decisions', exact: true }).click()
    assert.equal(await page.getByRole('link', { name: 'Signed offer (PDF)' }).count(), 2)
@@ -527,7 +528,7 @@ export async function replacementWorkspacePage(browser, { origin, evidence }) {
    await fits(page, 'start-date replacement')
    await page.screenshot({ path: join(evidence, `OFFER-005-replacement-${width}.png`), fullPage: true })
   } finally {
-   await context.close()
+   await workspace?.context.close()
    await h.close()
   }
  }
@@ -535,7 +536,7 @@ export async function replacementWorkspacePage(browser, { origin, evidence }) {
 
 export async function esignPage(browser, { root, origin, run, evidence, ownerEmail }) {
  await candidateScreens(browser, evidence)
- await replacementWorkspacePage(browser, { origin, evidence })
+ await replacementWorkspacePage(browser, { root, origin, evidence })
  await run('esign-disclosure', { reviewed: true, contactName: 'Example hiring desk', contactEmail: 'hiring@example.test' })
  const body = 'Dear {{candidateName}},\nWe offer {{title}} at {{location}}, {{employmentType}}, from {{startDate}}.\nPay {{pay}}. Bonus {{bonus}}. Equity {{equity}}.\n{{contingencies}}\n{{terms}}'
  const template = await run('offer-template', { name: 'Native signed offer', body, contingencies: 'Subject to the employer-reviewed work authorization requirements.', normalApprover: 'approver@dev.localhost', exceptionApprover: ownerEmail, native: true, countersign: true, signer: ownerEmail, reviewed: true })

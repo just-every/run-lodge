@@ -5055,7 +5055,7 @@
       "executable": false
     },
     "tests/esign-driver.mjs": {
-      "sha256": "9a80e92578f5d2358c9fb3d282ef33875541def1d192a1fc1f2c9f1f6b0a5ef3",
+      "sha256": "0d6cd1fce43638ae4ab6f956a43181f214ac214985eaac257ccb622a5173298a",
       "executable": false
     },
     "tests/events-page.mjs": {
