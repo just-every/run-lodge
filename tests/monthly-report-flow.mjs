@@ -46,6 +46,19 @@ export async function checkMonthlyReports(t) {
   assert.equal((await h.send(api, { ...approval, recipients: [manager] }, admin)).status, 409)
   const enabled = await h.send(api, approval, admin)
   assert.equal(enabled.status, 201, enabled.text)
+  const id = enabled.value.schedule.id
+  assert.equal((await h.send(api + '/' + id + '/cancel', {}, admin)).status, 200)
+  assert.equal((await h.send(api, approval, admin)).status, 409, 'a confirmation from before cancellation is stale')
+  const fresh = await h.send(api + '/preview', spec, admin)
+  assert.equal(fresh.status, 200)
+  const resumed = { ...approval, reviewKey: fresh.value.reviewKey }
+  for (let submission = 0; submission < 2; submission++) {
+    const result = await h.send(api, resumed, admin)
+    assert.equal(result.status, 201)
+    assert.equal(result.value.schedule.id, id)
+    assert.equal(result.value.schedule.enabled, true, 'a fresh review of the same configuration re-enables it')
+  }
+  assert.equal((await read(api, admin)).schedules.length, 1)
 
   const add = async (name, owner) => (await h.command('candidate', { name, email: name + '@example.test', source: 'Referral', consentBasis: 'application', vacancy: h.job.id }, owner)).application
   await add('before-november', h.owner)

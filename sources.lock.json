@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5ea2af04e0444911ac0ceded0923d062e635c6ba6cdfa875348fd278859ea223",
+      "sha256": "3d0af03d9809f17511dd1c4fb55677869f2f7acc51cc88387da722aa1b98f3e1",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "215b31a5d9329a9bc110b5dc22406544e6dcb5f75f202c01c0bf4ab92d15a10b",
+      "sha256": "2f0bc3c193466f8d9804d351360651d2b34dd4b55a04fa7935ea885d5de392c1",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "6846c0af88062de86b70c8f9940caeafcd2486319f3219c98432fed137f1cba1",
+      "sha256": "568b612c46e41440fb2baab2f922c9dea6809d5506ebe4f7c5228e69c359e265",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -1955,7 +1955,7 @@
       "executable": false
     },
     "src/lodge/reports/schedules.ts": {
-      "sha256": "b2538b7dd1b2c8ea4d5afa8fb4f39efe929285a08b89cd4e254b0a85369ea863",
+      "sha256": "f8b6f406ca5bff2c2aca5619b6e16fcbc013cb66229b6343dffffb40c794fc73",
       "executable": false
     },
     "src/lodge/resumes/extraction.ts": {
@@ -4887,7 +4887,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "c4634a61154b7f1127ae12589585cc7614e200c2a001de8bf796a6331b05eb57",
+      "sha256": "8cffcbc58f8dc8770e1c49bb7f704dc24848adfd7e0fd5b632a02925eb65a7f0",
       "executable": false
     },
     "tests/bulk-invitations-browser.mjs": {
@@ -4943,7 +4943,7 @@
       "executable": false
     },
     "tests/clause-browser.mjs": {
-      "sha256": "a3cb21dae857167a4f408e28ac3ff61add3860480e5b358836d671b7103c5c3e",
+      "sha256": "66a5dd81e17dcbb16dbda586e1eac0cc17b1938baf64642d0c4ea64e6ea59660",
       "executable": false
     },
     "tests/cohort-report-browser.mjs": {
@@ -5187,7 +5187,7 @@
       "executable": false
     },
     "tests/monthly-report-flow.mjs": {
-      "sha256": "c2e77a3eedfb85fdc55b992d0011848e670a74dbe26cb0a2449e689c67999e89",
+      "sha256": "33a2c4f9aaedc6fbfa0180b31a8ecbec4bb4a8f7a09d2f11f45b17131aa1c46b",
       "executable": false
     },
     "tests/move-in.test.mjs": {
@@ -5359,7 +5359,7 @@
       "executable": false
     },
     "tests/weekly-report-browser.mjs": {
-      "sha256": "f5265e64604d0dd55f85ee462a9692eb666068e05ab2d66986b1d46d2404f0b5",
+      "sha256": "946781dd207b721dbbc44567045a0a72c00e4d34d4ae11cddf9a50c692b535c6",
       "executable": false
     },
     "tests/weekly-report-flow.mjs": {
@@ -5367,7 +5367,7 @@
       "executable": false
     },
     "tests/weekly-report-restore.mjs": {
-      "sha256": "04b745973793244ec902c919259717832460811ccc45d1fd511e2febd49f7e9e",
+      "sha256": "2329bc9cba19a62779b0d9e6a6cb9c2e2c49e4bf74348cf8ed3af30b7195ad19",
       "executable": false
     },
     "tests/workflow-chain-browser.mjs": {

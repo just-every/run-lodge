@@ -1,10 +1,35 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { browserWidths } from './browser-widths.mjs'
+import { session } from './browser-journey.mjs'
 import { iconTooltips } from './icon-tooltips.mjs'
 import { weeklyFixture, weeklySubject } from './weekly-report-flow.mjs'
 
 const cookies = (value, origin) => value.split('; ').map(part => { const at = part.indexOf('='); return { name: part.slice(0, at), value: part.slice(at + 1), url: origin } })
+export async function monthlyReportWorkspace(browser, { root, origin }) {
+  for (const width of browserWidths) {
+    for (const role of ['owner', 'manager']) {
+      const { context, page } = await session(browser, root, origin, role, width)
+      try {
+        const overview = page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name: 'Overview', exact: true })
+        await overview.click()
+        const schedule = page.getByRole('link', { name: 'Schedule monthly reports' })
+        if (role === 'owner') {
+          await schedule.click()
+          await page.getByRole('heading', { name: 'Monthly source and funnel reports' }).waitFor()
+          await page.goBack()
+          await overview.click()
+        } else {
+          assert.equal(await schedule.count(), 0)
+        }
+        await page.getByRole('link', { name: 'My report inbox' }).click()
+        await page.getByRole('heading', { name: 'My report inbox' }).waitFor()
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+      } finally { await context.close() }
+    }
+  }
+}
+
 export async function weeklyReportPage(browser, evidence) {
   await mkdir(evidence, { recursive: true })
   for (const width of browserWidths) {

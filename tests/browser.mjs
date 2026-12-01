@@ -16,7 +16,7 @@ import { workflowChainPage } from './workflow-chain-browser.mjs'
 import { cohortReportPage } from './cohort-report-browser.mjs'
 import { referencePage } from './reference-browser.mjs'
 import { payWorkspace } from './pay-transparency-browser.mjs'
-import { weeklyReportPage } from './weekly-report-browser.mjs'
+import { monthlyReportWorkspace, weeklyReportPage } from './weekly-report-browser.mjs'
 import { enterprisePage } from './enterprise-browser.mjs'
 import { bulkInvitationsPage } from './bulk-invitations-browser.mjs'
 import { analysisSchedulePage } from './analysis-schedule-browser.mjs'
@@ -104,6 +104,7 @@ try {
   for (const [as, roles, name] of PERSONAS) await api(owner.context, server.origin, 'member', { email: `${as}@dev.localhost`, name, roles })
 
   await agentAttributionPage(browser, { root, origin: server.origin, evidence: resolve(evidence, 'agent-attribution') })
+  await monthlyReportWorkspace(browser, { root, origin: server.origin })
   await applicationEmailWorkspace(browser, root, server.origin, resolve(evidence, 'application-emails'))
   await officeJobPostingPage(browser, { root, origin: server.origin, evidence: resolve(evidence, 'office-job-posting') })
   await agentRefusalPage(browser, { root, origin: server.origin, evidence: resolve(evidence, 'agent-refusal'), ownerEmail: (await current(owner.context, server.origin)).actor.email })

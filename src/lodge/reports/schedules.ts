@@ -63,7 +63,7 @@ async function signature(env: Bindings, a: Actor, preview: Data) {
   const signed = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(canonical({ actor: a.id, session: a.session, preview })))
   return [...new Uint8Array(signed)].map(n => n.toString(16).padStart(2, '0')).join('')
 }
-export async function reportPreview(env: Bindings, s: State, a: Actor, b: Data, frequency: Frequency) {
+async function prepareReport(env: Bindings, s: State, a: Actor, b: Data, frequency: Frequency) {
   reportAdmin(a)
   const monthly = frequency === 'monthly', channel = monthly ? 'inbox' : 'email'
   requireThat(b.channel === undefined || b.channel === channel, `This schedule supports only ${channel} delivery`, 409)
@@ -83,15 +83,22 @@ export async function reportPreview(env: Bindings, s: State, a: Actor, b: Data, 
     samples.push({ recipient, report: calculate(current.scope, preview.jobs, periodFor(preview.firstDate, frequency)) })
   }
   const reviewed = monthly ? { ...preview, frequency, recipientIds } : preview
-  return { preview: reviewed, samples, reviewKey: await signature(env, a, reviewed) }
+  const id = await sha256(canonical(reviewed)), previous = s.find('weekly-report', id)
+  // Cancellation or restore invalidates earlier confirmations. Keep the reviewed
+  // revision on activation so retrying the same confirmation stays idempotent.
+  const reviewRevision = previous && !previous.enabled ? s.revisionOf('weekly-report', id) : previous?.reviewRevision
+  const reviewKey = await signature(env, a, { ...reviewed, reviewRevision })
+  return { id, previous, reviewRevision, draft: { preview: reviewed, samples, reviewKey } }
+}
+export async function reportPreview(env: Bindings, s: State, a: Actor, b: Data, frequency: Frequency) {
+  return (await prepareReport(env, s, a, b, frequency)).draft
 }
 export async function enableReport(env: Bindings, s: State, a: Actor, b: Data, frequency: Frequency) {
   requireThat(b.reviewed === true && b.enabled === true, 'Explicitly review and enable this report schedule')
-  const draft = await reportPreview(env, s, a, b, frequency)
+  const { id, previous, reviewRevision, draft } = await prepareReport(env, s, a, b, frequency)
   requireThat(b.reviewKey === draft.reviewKey, 'The reviewed recipients, schedule or sender changed; preview again', 409)
-  const id = await sha256(canonical(draft.preview)), previous = s.find('weekly-report', id)
-  if (previous) return previous
-  const row = s.put('weekly-report', id, { ...draft.preview, nextDate: draft.preview.firstDate, enabled: true, status: 'scheduled', createdAt: now() })
+  if (previous?.enabled) return previous
+  const row = s.put('weekly-report', id, { ...draft.preview, nextDate: previous?.nextDate ?? draft.preview.firstDate, enabled: true, status: 'scheduled', createdAt: previous?.createdAt ?? now(), reviewRevision })
   s.audit(a, frequency + '-report-enabled', 'weekly-report:' + id)
   return row
 }
