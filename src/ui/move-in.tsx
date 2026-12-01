@@ -81,7 +81,7 @@ export function MoveIn({ w, mutate, reload, setNotice }: PageProps) {
     }} key={source}><label className="wide">{importSourceName(source)} export ZIP<input type="file" name="package" accept=".zip" required /></label>
       {source === 'workable' && <Field label="Typed field mapping from job (optional)" name="fieldTemplate" required={false} options={w.vacancies.filter((v: D) => v.manages && v.customSchema?.some((f: D) => f.importColumn)).map((v: D) => ({ value: v.id, label: v.title }))} hint="Uses this job’s configured Workable CSV columns for typed fields. Imported jobs remain inert history." />}
     </Form>
-    {review && review.upload.source === source && <Preview preview={review.preview} onCommit={async () => { const r = await call('import/commit', { ...review.upload, fingerprint: review.preview.plan.fingerprint }); setReview(null); setNotice(`Import ${r.job.state}: ${r.job.checkpoint} of ${r.job.total} records applied.`); await reload() }} />}
+    {review && review.upload.source === source && <Preview preview={review.preview} onCommit={async () => { const r = await call('import/commit', { ...review.upload, fingerprint: review.preview.plan.fingerprint }); setReview(null); setNotice(`Import ${r.job.state}: ${r.job.checkpoint} of ${r.job.total} records processed.`); await reload() }} />}
     <h2>Import batches</h2>
     {batchError && <p role="alert">{batchError}</p>}
     <Table heads={['Batch', 'Source', 'State', 'Progress', '']} empty="No imports yet.">{w.importJobs.map((j: D) => <tr key={j.id}><td title={j.id}>{batchName(j)}</td><td>{importSourceName(j.source)}</td><td>{sentence(j.state.replace(/_/g, ' '))}{j.error ? ` · ${j.error}` : ''}</td><td>{j.checkpoint}/{j.total}</td>

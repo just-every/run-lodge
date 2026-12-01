@@ -1867,7 +1867,7 @@
       "executable": false
     },
     "src/lodge/records/messages.ts": {
-      "sha256": "b97898755aebd16ece858c642f328769c4d9b9351917d8bae9216c56ce46fa5e",
+      "sha256": "0dc2f2fd1fda48faeb8bf52e13bad99d3ed651d43e5ee71ef719403d8c5869f6",
       "executable": false
     },
     "src/lodge/records/notes.ts": {
@@ -4611,7 +4611,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "c529849c9dd8e0660499af2217a9ce42cfb4d6cb60bbc54e1b74a0796f71fc49",
+      "sha256": "21d629c404e90ddd20c36b260f45a1383706486ab9c0bdaed0ff83491cb17ee6",
       "executable": false
     },
     "src/ui/names.ts": {
@@ -4683,11 +4683,11 @@
       "executable": false
     },
     "src/ui/pipeline/panel.tsx": {
-      "sha256": "7f8477d52979a9792515a994fd3844403c165cf77598b7c0303338ad0ef30c4e",
+      "sha256": "5fd0005d8fe7fe49d671e9f5fadcda0e2389f3e3f3823157fb716cda533033e1",
       "executable": false
     },
     "src/ui/pipeline/record.tsx": {
-      "sha256": "1edab53b026505d1943b4ff903e0257befab0cb35d19430cb65880a6f8659c27",
+      "sha256": "42379f64908e8654ae17f237cd2ece1169bfed6dcea2d214e37051d58ad82fcc",
       "executable": false
     },
     "src/ui/post-translation.tsx": {
@@ -5247,7 +5247,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "91a231fe941897b621dd93927fcd777ce5b594c4e9277add17ccf859f6f97f74",
+      "sha256": "7b525be3ec3301adf551bb7fd730ee3a7978281b545ca1d7ed106cfa2406cbd8",
       "executable": false
     },
     "tests/notify-driver.mjs": {

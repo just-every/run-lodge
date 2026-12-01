@@ -206,6 +206,12 @@ test('MIG-001 Greenhouse S3 snapshot imports linked recruiting history once, wit
     const application = apps.find(app => app.vacancy === job.id)
     assert.deepEqual([application.status, application.sourceStage, application.outcome, application.source, application.submittedAt],
       ['imported', 'Onsite, "Panel"', 'open-in-source', 'Referral, Montréal', '2025-10-02T14:35:19.125Z'])
+    const outreach = await h.send('/api/lodge/command/message', {
+      application: application.id, purpose: 'other', subject: 'Checking in', body: 'Do you have time to talk?',
+    }, h.owner)
+    assert.equal(outreach.status, 409)
+    assert.match(outreach.text, /does not grant a basis to contact/)
+    assert.deepEqual((await h.state()).messages, [])
     const rejected = s.applications.find(app => app.outcome === 'disqualified')
     assert.deepEqual([rejected.sourceStatus, rejected.disqualificationReason, rejected.disqualifiedAt],
       ['rejected', 'Withdrew, another offer', '2025-10-29T17:22:40.000Z'])

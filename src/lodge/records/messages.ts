@@ -17,6 +17,7 @@ export function requireMessageContact(s: State, a: Actor, app: Data) {
   const vacancy = s.get('vacancy', app.vacancy)
   requireManages(a, vacancy)
   requireCan(s, a, vacancy, 'contact')
+  requireThat(app.status !== 'imported' && !vacancy.imported, 'Imported application history does not grant a basis to contact the candidate', 409)
 }
 
 /** Recheck the live choice even for an approved draft made before consent was withdrawn. */
