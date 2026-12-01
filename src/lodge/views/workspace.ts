@@ -104,6 +104,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
   const appIds = new Set(applications.map(x => x.id))
   const myApprovals = s.all('approval').filter(x => canSeeApproval(s, a, x))
   const managed = s.all('vacancy').filter(v => managesVacancy(a, s.get('vacancy', v.id)))
+  const expenseJobs = new Set(managed.filter(v => cleared(a, v, 'confidential')).map(v => v.id))
   // REQ-003: a job's sourcers and interview pool see its role, stages and rubric; the people who run it see it all.
   const pooled = (v: Data) => !v.imported && v.status !== 'closed' && (teamOf(v, 'sourcers').includes(scope(a)) || teamOf(v, 'interviewers').includes(scope(a))) && cleared(a, v, 'confidential')
   const visibleVacancyIds = new Set([...managed.map(v => v.id), ...applications.map(x => x.vacancy), ...s.all('vacancy').filter(pooled).map(v => v.id)])
@@ -205,6 +206,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     referrals: !a.agent && s.find('business', 'main') ? referralsView(s, a, env ?? ({} as Bindings)) : null, referralReviews: employerReferrals(s, a),
     vacancies, agencies: employerAgencies(s, a),
     prospectCaptureJobs: vacancies.filter(v => canCaptureProspect(s, a, s.get('vacancy', v.id))).map(({ id, title }) => ({ id, title })),
+    recruitingExpenses: s.all('recruiting-expense').filter(expense => expenseJobs.has(expense.vacancy)),
     // Kickoffs: admins see all; a manager sees their own and those behind the jobs they run.
     kickoffs: s.all('kickoff').filter(k => admin || k.author === scope(a) || managed.some(v => v.id === k.vacancy)),
     candidateItineraries: (await Promise.all(applications.map(app => itinerarySettings(s, a, app)))).filter(Boolean),

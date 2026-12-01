@@ -38,6 +38,7 @@ export function validateAgencyRecords({ rows, get, reference, refuse, original }
   for (const fee of sub.fees) {
    refuse(fee && string(fee.id, 200, true) && string(fee.label, 200, true) && Number.isSafeInteger(fee.amountCents) && fee.amountCents >= 0);
    refuse(['agreed', 'due', 'paid'].includes(fee.status) && address(fee.by) && date(fee.at));
+   refuse(fee.recordedAt === undefined || date(fee.recordedAt) && new Date(fee.recordedAt).toISOString() === fee.recordedAt);
   }
   if (sub.candidate != null) refuse(!reference('candidate', sub.candidate).deleted);
   if (sub.application != null) reference('application', sub.application);

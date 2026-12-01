@@ -27,6 +27,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   const approval = await src.command('request-vacancy-approval', { id: vacancy.id, approver: 'owner@example.test' })
   await src.command('decide-approval', { id: approval.id, decision: 'approved', version: approval.version, reason: 'Approved' })
   await src.command('publish', { id: vacancy.id })
+  const expense = await src.command('recruiting-expense', { vacancy: vacancy.id, date: '2026-12-01', label: 'Archive assessment expense', amountCents: 42000 })
   const application = await src.command('apply', { candidate: candidate.id, vacancy: vacancy.id, source: 'Archive test' })
   const capture = { pageUrl: 'https://profiles.example.test/archive', selectedText: 'Synthetic archived experience', consentNote: 'Candidate agreed to be considered' }
   const draft = { ...capture, name: 'Archived browser prospect', email: 'browser-prospect@example.test', vacancy: vacancy.id }
@@ -57,6 +58,11 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   const pending = await src.command('agency-submit', submission, agencyCookie)
   const toAccept = await src.command('agency-submit', { ...submission, name: 'Accepted agency applicant', email: 'accepted-agency@example.test' }, agencyCookie)
   const accepted = await src.command('agency-review', { id: toAccept.id, outcome: 'Accepted-credited', reason: 'Consent and ownership reviewed' })
+  const placement = await src.command('offer', { application: accepted.application, opening: publicVacancy.openings[0].id, title: vacancy.title, salary: { currency: 'USD', amount: 150, period: 'year' }, startDate: '2099-12-20' })
+  const placementApproval = await src.command('request-offer-approval', { id: placement.id, approver: 'owner@example.test' })
+  await src.command('decide-approval', { id: placementApproval.id, decision: 'approved', version: placementApproval.version, reason: 'Approved' })
+  await src.command('offer-outcome', { id: placement.id, outcome: 'accepted', reason: 'Recorded acceptance' })
+  const { fees } = await src.command('agency-fee', { id: accepted.id, label: 'Archive placement fee', amountCents: 30000, status: 'due' })
   const survivor = (await src.command('candidate', { name: 'Merged agency applicant', source: 'Direct', consentBasis: 'manual' })).candidate
   await src.command('review-duplicate', { keep: survivor.id, other: accepted.candidate, decision: 'merge', reason: 'Same person' })
   const pendingFile = (await src.state(agencyCookie)).agencyPortal.submissions.find(s => s.id === pending.id).files[0]
@@ -111,6 +117,9 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   // OPS-001: the complete audit round-trips through the archive unchanged, with no erased person's text in it.
   const audit = (await src.send('/api/lodge/audit', undefined, src.owner)).value
   assert.ok(audit.total > 20 && audit.events.some(e => e.action === 'candidate-deleted' && e.record === 'candidate:' + deleted.id) && !JSON.stringify(audit).includes('Deleted person'))
+  const cohortPath = '/api/lodge/reports/cohort?vacancy=' + vacancy.id
+  const costsBefore = (await src.send(cohortPath, undefined, src.owner)).value.costs
+  assert.deepEqual([costsBefore.totalCents, costsBefore.perHireCents], [72000, 72000])
   const service = await createPortability({ db: src.db, policy })
   const exportId = await service.exports.create()
   while ((await service.exports.advance(exportId, { maxParts: 16 })).phase === 'building') {}
@@ -167,6 +176,10 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
    ['empty webhook history', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { attempts: [] })],
    ['malformed webhook history', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { attempts: { status: 'accepted' } })],
    ['live archived attempt', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { attempts: [{ ...delivered.attempts[0], status: 'sending' }, ...delivered.attempts] })],
+   ['detached recruiting expense', (_d,_b,items) => changeAgency(items, 'recruiting-expense', expense.id, { vacancy: 'missing-vacancy' })],
+   ['invalid recruiting expense date', (_d,_b,items) => changeAgency(items, 'recruiting-expense', expense.id, { date: '2026-02-30' })],
+   ['invalid recruiting expense amount', (_d,_b,items) => changeAgency(items, 'recruiting-expense', expense.id, { amountCents: '42000' })],
+   ['invalid agency fee recording date', (_d,_b,items) => changeAgency(items, 'agency-submission', accepted.id, { fees: [{ ...fees[0], recordedAt: 'invalid date' }] })],
    ['missing listing post', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { post: 'missing-post' })],
    ['missing listing reviewer', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { reviewedBy: 'missing-reviewer' })],
    ['active restored listing review', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { enabled: true })],
@@ -278,6 +291,12 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   const restoredListing = restoredVacancy.jobPostingSettings.find(x => x.post === listingPost.id)
   assert.deepEqual(restoredState.business, sourceBusiness, 'all saved business settings and notice versions are restored')
   assert.equal(restoredState.businessSetup, undefined, 'restored settings take precedence over destination setup inputs')
+  const restoredCosts = await dst.send(cohortPath, undefined, owner)
+  assert.equal(restoredCosts.status, 200, restoredCosts.text)
+  assert.deepEqual(restoredCosts.value.costs, costsBefore)
+  const restoredExpense = restoredState.recruitingExpenses.find(row => row.id === expense.id)
+  assert.deepEqual(restoredExpense, expense)
+  assert.deepEqual(restoredState.agencies.flatMap(agency => agency.submissions).find(row => row.id === accepted.id).fees, fees)
   assert.equal(restoredListing.review.enabled, false, 'restored metadata is historical until fresh human review')
   assert.equal(restoredListing.review.metadata.addresses[0].streetAddress, '100 Synthetic Street')
   const restoredListingPage = await dst.send('/jobs/' + listingPost.slug)
