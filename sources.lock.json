@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "013e0635f90ceebca818defe82ed72e805feabe0bfd36e7977b6df1ee3f461ed",
+      "sha256": "b69518d0a70cb3ab5d7192b93f719748028e1f32e7fcfb6ae2c7e61749c1474a",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "efb5ca7eef42411d8953cc666e59b05c3be73748a82c731d4de9fd079ba3480f",
+      "sha256": "f5b760eb2915a1c5455e8c00825d32c39dc8e8b5985642fd0b1940e82e9458d3",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "6fecb6b64ee9354ad5786efa767e7acd7f989a385883b8eee590a8c17a684a7b",
+      "sha256": "466d586d37f2f3bf8a56628904a80af2bb3dfdd655d62dcbe097c8f62314f757",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -5099,7 +5099,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "bb67a6c892db97e54a3eb76bc61bac6ecf9c3ab5a4c63a3b629bd19d5766ac63",
+      "sha256": "21732640751d4b07a72209e2423ccbec43c87ab145fb3ca473ce5c7a81777f99",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {
@@ -5231,7 +5231,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "a13a68b803fc890c821d8b41b8e277378980edb0f150a31cf06aac5a9349b2ac",
+      "sha256": "47bc326eb25b7cccc57871cbb1f3cf21269a230c8d8fe81e35d699e143404171",
       "executable": false
     },
     "tests/posts-page.mjs": {

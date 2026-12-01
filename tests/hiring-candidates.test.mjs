@@ -119,7 +119,7 @@ test('ATTR-003 opted-in posts serve LinkedIn and Indeed XML and receive attribut
   const postFeeds = async () => (await state(manager)).vacancies.find(v => v.id === job.id).servedPostFeeds
   assert.deepEqual(await postFeeds(), { linkedin: [primary.id, secondary.id], indeed: [primary.id, secondary.id] })
 
-  await cmd('job-post', { ...fields, post: primary.id, title: 'Packing lead' }, manager)
+  await cmd('job-post', { ...fields, feeds: undefined, post: primary.id, title: 'Packing lead' }, manager)
   assert.equal(get((await feed('linkedin')).find(node => get(node, 'title') === 'Packing lead'), 'partnerJobId'), get(linked, 'partnerJobId'))
   assert.equal(get((await feed('indeed')).find(node => get(node, 'title') === 'Packing lead'), 'referencenumber'), get(organic, 'referencenumber'))
   await status(secondary, 'paused')
@@ -168,7 +168,23 @@ test('ATTR-003 opted-in posts serve LinkedIn and Indeed XML and receive attribut
   assert.deepEqual(await counts(), [0, 0])
   await cmd('publish', { id: job.id }, manager)
   assert.deepEqual(await counts(), [1, 1])
+
+  const other = await cmd('vacancy', { title: 'Seasonal dispatch', officeId: reno.id, headcount: 1, compensation: RANGE, employmentType: 'temporary' }, manager)
+  await cmd('rubric', { id: other.id, criteria: RUBRIC }, manager)
+  await cmd('interview-plan', { id: other.id, plan: [{ name: 'Floor walk', stageName: 'Interview' }] }, manager)
+  await approve((await cmd('request-vacancy-approval', { id: other.id, approver: 'parker@example.test' }, manager)).id)
+  await cmd('publish', { id: other.id }, manager)
+  const otherPost = (await cmd('job-post', { ...fields, vacancy: other.id, title: other.title }, manager)).posts[0]
+  await cmd('post-status', { vacancy: other.id, post: otherPost.id, status: 'live' }, manager)
+  assert.deepEqual(await counts(), [2, 2], 'both approved jobs appear in both feeds')
+  for (const board of boards) {
+    const listing = (await feed(board)).find(node => get(node, 'title') === other.title)
+    assert.ok(!get(listing, 'jobtype'), 'omit the structured type when the board has no matching value')
+    assert.match(get(listing, 'description'), /Employment type: Temporary/)
+  }
   await cmd('close-vacancy', { id: job.id, reason: 'Filled' }, manager)
+  for (const board of boards) assert.deepEqual((await feed(board)).map(node => get(node, 'title')), [other.title])
+  await cmd('close-vacancy', { id: other.id, reason: 'Filled' }, manager)
   assert.deepEqual(await counts(), [0, 0])
   assert.equal((await send(tagged(primary, 'LinkedIn'))).status, 404)
 })
