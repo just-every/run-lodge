@@ -29,10 +29,31 @@ export async function postsPage(browser, { root, origin, run, offices, evidence 
       const add = posts.locator('details', { has: page.getByText('Add a post', { exact: true }) })
       await add.getByLabel('Post title').fill(title)
       await add.getByLabel(offices[1].name, { exact: true }).check()
+      await add.getByLabel('What this post says to applicants').fill('Load and stack incoming stock, record inventory in the warehouse system, and check each shift’s orders with the dispatch team.')
+      const feeds = [['LinkedIn Limited Listing', 'linkedin'], ['Indeed (organic)', 'indeed']]
+      for (const [name] of feeds) {
+        const option = add.getByLabel(name, { exact: true })
+        assert.equal(await option.isChecked(), false, 'free job-board feeds are opt-in')
+        await option.check()
+      }
+      await add.getByLabel('LinkedIn Company Page ID').fill('12345')
+      await add.getByLabel('LinkedIn job poster email', { exact: true }).fill('linkedin@example.test')
+      await add.getByLabel('Indeed account email').fill('indeed@example.test')
       await add.getByRole('button', { name: 'Add post' }).click()
+      const row = posts.locator('tr', { hasText: title })
+      await row.getByText('off the feed').first().waitFor()
       await posts.getByText(`Change post “${title}”`).click()
       await posts.locator('details', { has: page.getByText(`Change post “${title}”`) }).getByRole('button', { name: 'Go live' }).click()
-      await posts.locator('tr', { hasText: title }).getByText('live', { exact: true }).waitFor()
+      await row.getByText('live', { exact: true }).waitFor()
+      await row.getByText('feed served, listing not confirmed').nth(1).waitFor()
+      for (const [name, board] of feeds) {
+        const link = row.getByRole('link', { name, exact: true })
+        const href = await link.getAttribute('href')
+        assert.equal(href, `/jobs/feeds/${board}.xml`)
+        const xml = await page.request.get(origin + href)
+        assert.equal(xml.status(), 200)
+        assert.ok((await xml.text()).includes(title), `${name} serves this post`)
+      }
       const { scroll, inner } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }))
       assert.ok(scroll <= inner + 1, `job posts at ${width}: no sideways scrolling (${scroll} > ${inner})`)
       await page.screenshot({ path: join(evidence, `job-posts-${width}.png`), fullPage: true })

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { DOMParser } from '@xmldom/xmldom'
 import { checkOfficeJobPosting } from './office-job-posting-flow.mjs'
 import { createHash } from 'node:crypto'
 import { BUSINESS, harness } from './harness.mjs'
@@ -21,6 +22,183 @@ async function expectSubmissionThrottle(submitInvalid) {
   }
   assert.fail('repeated invalid submissions never triggered throttling')
 }
+
+test('ATTR-003 opted-in posts serve LinkedIn and Indeed XML and receive attributed applications', async t => {
+  const { h, cmd, send, state, manager, ivy, approve } = await hiringScenario(t)
+  const reno = await cmd('office', { name: 'Reno, NV' }), sparks = await cmd('office', { name: 'Sparks, NV' })
+  const job = await cmd('vacancy', {
+    title: 'Distribution associate', officeId: reno.id, locations: [sparks.id],
+    headcount: 2, manager: 'morgan@example.test', employmentType: 'part-time',
+    payRanges: [
+      { officeId: reno.id, compensation: { currency: 'USD', min: 2300, max: 2700, period: 'hour' } },
+      { officeId: sparks.id, compensation: { currency: 'USD', min: 2450, max: 2875, period: 'hour' } },
+    ],
+  }, manager)
+  await cmd('rubric', { id: job.id, criteria: RUBRIC }, manager)
+  await cmd('interview-plan', { id: job.id, plan: [{ name: 'Floor walk', stageName: 'Interview', durationMinutes: 30 }] }, manager)
+  await approve((await cmd('request-vacancy-approval', { id: job.id, approver: 'parker@example.test' }, manager)).id)
+
+  const boards = ['linkedin', 'indeed']
+  const fields = {
+    vacancy: job.id, title: 'Packing & shipping ]]> specialist', destinations: boards, locations: [reno.id],
+    description: 'Prepare outbound shipments, check each order against the packing list, and hand off completed orders to the carrier. Work with the team to reconcile mismatches.',
+    feeds: { linkedin: { companyId: '12345', email: 'postings@example.test' }, indeed: { email: 'indeed@example.test' } },
+  }
+  const primary = (await cmd('job-post', fields, manager)).posts[0]
+  const secondary = (await cmd('job-post', { ...fields, title: 'Regional packing associate', locations: [reno.id, sparks.id] }, manager)).posts[1]
+  const hosted = (await cmd('job-post', { ...fields, title: 'Careers-only associate', destinations: ['careers'] }, manager)).posts[2]
+  const status = (post, value, cookie = manager) => cmd('post-status', { vacancy: job.id, post: post.id, status: value }, cookie)
+  const get = (node, tag) => node.getElementsByTagName(tag)[0]?.textContent
+  const feed = async board => {
+    const res = await send('/jobs/feeds/' + board + '.xml')
+    assert.equal(res.status, 200)
+    assert.equal(res.headers.get('content-type'), 'application/xml; charset=utf-8')
+    assert.equal(res.headers.get('cache-control'), 'no-store')
+    assert.match(res.text, /^<\?xml version="1\.0" encoding="UTF-8"\?>/)
+    const invalid = message => assert.fail(message)
+    const doc = new DOMParser({ errorHandler: { warning: invalid, error: invalid, fatalError: invalid } }).parseFromString(res.text, 'application/xml')
+    assert.equal(doc.documentElement.tagName, 'source')
+    return Array.from(doc.documentElement.getElementsByTagName('job'))
+  }
+  const counts = async () => Promise.all(boards.map(async board => (await feed(board)).length))
+  assert.deepEqual(await counts(), [0, 0], 'approved draft posts are absent')
+  await cmd('publish', { id: job.id }, manager)
+  await status(hosted, 'live')
+  assert.deepEqual(await counts(), [0, 0], 'a public post must opt in')
+  await cmd('post-status', { vacancy: job.id, post: primary.id, status: 'live' }, ivy, 403)
+  await status(primary, 'live')
+  await status(secondary, 'live')
+  assert.deepEqual(await counts(), [2, 3], 'LinkedIn lists each post, and Indeed lists each post and location')
+  await cmd('delete-org', { kind: 'office', id: sparks.id }, h.owner, 409)
+  for (const board of boards) {
+    const foreign = await h.mf.dispatchFetch('https://other-employer.example.test/jobs/feeds/' + board + '.xml')
+    assert.equal(foreign.status, 404, 'unknown hostnames cannot read the installation feed')
+    assert.ok(!(await foreign.text()).includes(job.title))
+  }
+
+  const linkedin = await feed('linkedin'), indeed = await feed('indeed')
+  const linked = linkedin.find(node => get(node, 'title') === primary.title)
+  assert.match(get(linked, 'partnerJobId'), /^[a-f0-9]{40}$/)
+  assert.deepEqual(['company', 'companyId', 'posterEmail', 'location', 'jobtype', 'workplaceTypes'].map(tag => get(linked, tag)),
+    [BUSINESS.name, '12345', 'postings@example.test', 'Reno, NV', 'PART_TIME', 'On-site'])
+  assert.deepEqual(['lowEnd', 'highEnd'].map(tag => get(linked.getElementsByTagName(tag)[0], 'amount')), ['23', '27'])
+  assert.equal(get(linked, 'currencyCode'), 'USD')
+  assert.equal(get(linked, 'period'), 'HOURLY')
+  assert.ok(get(linked, 'description').includes(fields.description))
+  const regional = linkedin.find(node => get(node, 'title') === secondary.title)
+  assert.deepEqual(Array.from(regional.getElementsByTagName('alternateLocation'), node => node.textContent), ['Reno, NV', 'Sparks, NV'])
+  assert.equal(get(regional, 'salaries'), undefined)
+  assert.match(get(regional, 'description'), /Pay for Reno, NV: \$23–\$27.*Pay for Sparks, NV: \$24\.50–\$28\.75/)
+
+  const organic = indeed.find(node => get(node, 'title') === primary.title)
+  assert.deepEqual(['requisitionid', 'company', 'sourcename', 'email', 'city', 'state', 'country', 'jobtype', 'salary'].map(tag => get(organic, tag)),
+    [job.id, BUSINESS.name, BUSINESS.name, 'indeed@example.test', 'Reno', 'NV', 'US', 'parttime', '$23.00 - $27.00 per hour'])
+  assert.ok(Number.isFinite(Date.parse(get(organic, 'date'))))
+  assert.equal(new Set(indeed.map(node => get(node, 'referencenumber'))).size, 3)
+  const sparksListing = indeed.find(node => get(node, 'city') === 'Sparks')
+  assert.equal(get(sparksListing, 'salary'), '$24.50 - $28.75 per hour')
+  assert.equal((await send('/jobs/' + primary.slug)).status, 404, 'board-only posts stay off the hosted board')
+  const tagged = (post, source) => '/jobs/' + post.slug + '?source=' + source + '&feed=free'
+  assert.equal((await send('/jobs/' + hosted.slug + '?source=Indeed')).status, 200, 'ordinary campaign URLs still open the hosted post')
+  assert.equal((await send(tagged(hosted, 'Indeed'))).status, 404, 'a tag cannot opt a post in')
+
+  const sources = ['LinkedIn Limited Listing', 'Indeed (organic)']
+  for (const [i, url] of [get(linked, 'applyUrl'), get(organic, 'url')].entries()) {
+    const applyUrl = new URL(url), path = applyUrl.pathname + applyUrl.search
+    assert.equal(applyUrl.origin, h.origin)
+    assert.equal(path, tagged(primary, ['LinkedIn', 'Indeed'][i]))
+    const action = 'action="' + path.replace('&', '&amp;') + '"'
+    const page = await send(path)
+    assert.equal(page.status, 200)
+    assert.ok(page.text.includes(action))
+    const data = new FormData()
+    for (const [key, value] of Object.entries({
+      name: 'Feed applicant ' + i, email: 'feed-applicant-' + i + '@example.test',
+      noticeVersion: page.text.match(/name="noticeVersion" value="(\d+)"/)[1],
+      submissionKey: page.text.match(/name="submissionKey" value="([^"]+)"/)[1],
+    })) data.set(key, value)
+    const refused = await send(path, data)
+    assert.equal(refused.status, 400)
+    assert.ok(refused.text.includes(action), 'a form refusal preserves the board tag')
+    data.set('consent', 'yes')
+    assert.equal((await send(path, data)).status, 200)
+  }
+  const view = await state(manager)
+  assert.deepEqual(view.applications.filter(a => a.vacancy === job.id).map(a => [a.post, a.source]).sort(), sources.map(source => [primary.id, source]).sort())
+  assert.deepEqual((await state()).sources.filter(s => sources.includes(s.name)).map(s => [s.name, s.type, s.automatic]).sort(),
+    sources.map(source => [source, 'job-board', true]).sort())
+  const postFeeds = async () => (await state(manager)).vacancies.find(v => v.id === job.id).servedPostFeeds
+  assert.deepEqual(await postFeeds(), { linkedin: [primary.id, secondary.id], indeed: [primary.id, secondary.id] })
+
+  await cmd('job-post', { ...fields, feeds: undefined, post: primary.id, title: 'Packing lead' }, manager)
+  assert.equal(get((await feed('linkedin')).find(node => get(node, 'title') === 'Packing lead'), 'partnerJobId'), get(linked, 'partnerJobId'))
+  assert.equal(get((await feed('indeed')).find(node => get(node, 'title') === 'Packing lead'), 'referencenumber'), get(organic, 'referencenumber'))
+  await status(secondary, 'paused')
+  assert.deepEqual(await counts(), [1, 1])
+  assert.equal((await send(tagged(secondary, 'Indeed'))).status, 404)
+  await status(secondary, 'live')
+  assert.deepEqual(await counts(), [2, 3], 'reopening the paused post restores its entries')
+  await status(secondary, 'closed')
+  assert.deepEqual(await counts(), [1, 1], 'closing a live post withdraws its entries')
+  assert.deepEqual(await postFeeds(), { linkedin: [primary.id], indeed: [primary.id] })
+
+  await cmd('job-post', { ...fields, post: primary.id, destinations: ['linkedin'] }, manager)
+  assert.deepEqual(await counts(), [1, 0], 'removing a destination only withdraws that board’s entry')
+  await cmd('job-post', { ...fields, post: primary.id }, manager)
+  await cmd('office', { id: reno.id, name: 'Reno, XX' })
+  assert.deepEqual(await counts(), [1, 0], 'Indeed withholds a location it cannot express accurately')
+  await cmd('office', { id: reno.id, name: 'Reno, NV' })
+  assert.deepEqual(await counts(), [1, 1])
+
+  await cmd('vacancy-privacy', { id: job.id, confidential: true, publicTitle: 'Neutral public title' })
+  assert.deepEqual(await counts(), [0, 0], 'confidential jobs stay off both feeds even with a neutral title')
+  assert.equal((await send(tagged(primary, 'Indeed'))).status, 404)
+  await cmd('vacancy-privacy', { id: job.id, confidential: false })
+  await cmd('vacancy-internal', { id: job.id, internalOnly: true }, manager)
+  assert.deepEqual(await counts(), [0, 0], 'internal-only jobs stay off both feeds')
+  await cmd('vacancy-internal', { id: job.id, internalOnly: false }, manager)
+  assert.deepEqual(await counts(), [1, 1])
+
+  const nevada = { place: 'Nevada', reviewedOn: '2026-01-15', rangeRequired: true, benefitsRequired: true }
+  await cmd('pay-rules', { rules: [nevada] })
+  assert.deepEqual(await counts(), [0, 0], 'both feeds withhold jobs missing newly required pay disclosures')
+  assert.deepEqual(await postFeeds(), { linkedin: [], indeed: [] })
+  await cmd('pay-rules', { rules: [] })
+  await cmd('request-opening', { id: job.id, approver: 'parker@example.test' }, manager)
+  const pending = (await state()).approvals.find(a => a.subjectId === job.id && a.status === 'pending')
+  assert.ok(pending)
+  assert.deepEqual(await counts(), [0, 0], 'an open job with changed, unapproved terms leaves both feeds')
+  await status(primary, 'paused')
+  await cmd('post-status', { vacancy: job.id, post: primary.id, status: 'live' }, manager, 409)
+  await approve(pending.id)
+  assert.deepEqual(await counts(), [0, 0], 'approval does not undo the pause')
+  await status(primary, 'live')
+  assert.deepEqual(await counts(), [1, 1], 'approval restores both entries')
+
+  await cmd('unpublish', { id: job.id, reason: 'Review the opening' }, manager)
+  assert.deepEqual(await counts(), [0, 0])
+  await cmd('publish', { id: job.id }, manager)
+  assert.deepEqual(await counts(), [1, 1])
+
+  const other = await cmd('vacancy', { title: 'Seasonal dispatch', officeId: reno.id, headcount: 1, compensation: RANGE, employmentType: 'temporary' }, manager)
+  await cmd('rubric', { id: other.id, criteria: RUBRIC }, manager)
+  await cmd('interview-plan', { id: other.id, plan: [{ name: 'Floor walk', stageName: 'Interview' }] }, manager)
+  await approve((await cmd('request-vacancy-approval', { id: other.id, approver: 'parker@example.test' }, manager)).id)
+  await cmd('publish', { id: other.id }, manager)
+  const otherPost = (await cmd('job-post', { ...fields, vacancy: other.id, title: other.title }, manager)).posts[0]
+  await cmd('post-status', { vacancy: other.id, post: otherPost.id, status: 'live' }, manager)
+  assert.deepEqual(await counts(), [2, 2], 'both approved jobs appear in both feeds')
+  for (const board of boards) {
+    const listing = (await feed(board)).find(node => get(node, 'title') === other.title)
+    assert.ok(!get(listing, 'jobtype'), 'omit the structured type when the board has no matching value')
+    assert.match(get(listing, 'description'), /Employment type: Temporary/)
+  }
+  await cmd('close-vacancy', { id: job.id, reason: 'Filled' }, manager)
+  for (const board of boards) assert.deepEqual((await feed(board)).map(node => get(node, 'title')), [other.title])
+  await cmd('close-vacancy', { id: other.id, reason: 'Filled' }, manager)
+  assert.deepEqual(await counts(), [0, 0])
+  assert.equal((await send(tagged(primary, 'LinkedIn'))).status, 404)
+})
 
 test('Lodge hiring flows through native sessions and real D1', async t => {
   const h = await harness()

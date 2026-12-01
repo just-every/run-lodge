@@ -4,6 +4,7 @@ import { seedTakeHome, file as assessmentFile, original as assessmentOriginal } 
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { DOMParser } from '@xmldom/xmldom'
 import { BUSINESS, harness } from './harness.mjs'
 import { createPortability, readArchive, makePart } from '@runeditrun/rer/modules/portability'
 import { ArchiveVerifier, ContentVerifier } from '@runeditrun/rer/modules/portability/format'
@@ -16,7 +17,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
  try {
   await src.command('business', BUSINESS)
   const { candidate } = await src.command('candidate', { name: 'Archive candidate', email: 'archive@example.test', source: 'Direct', consentBasis: 'manual' })
-  const listingOffice = await src.command('office', { name: 'Synthetic archive office' })
+  const listingOffice = await src.command('office', { name: 'New York, NY' })
   let vacancy = await src.command('vacancy', { title: 'Archive role', officeId: listingOffice.id, location: 'New York', headcount: 1, compensation: { currency: 'USD', min: 100, max: 200, period: 'year' } })
   vacancy = await src.command('rubric', { id: vacancy.id, criteria: [{ name: 'Experience', description: 'Previous work example' }] })
   vacancy = await src.command('interview-plan', { id: vacancy.id, plan: [{ name: 'Review', stageName: 'Interview' }] })
@@ -61,7 +62,8 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   const referral = await src.command('referral-submit', { vacancy: vacancy.id, name: 'Referral archive applicant', email: 'referral-archive@example.test', consentNote: 'Candidate agreed to sharing the resume', confirmed: true, resume: { name: 'referral.txt', mediaType: 'text/plain', base64: Buffer.from('REFERRAL-FROZEN-ORIGINAL').toString('base64') } }, employee)
   const referralFile = (await src.state(employee)).referrals.submissions.find(r => r.id === referral.id).files[0]
 
-  const listingJob = await src.command('job-post', { vacancy: vacancy.id, title: 'Synthetic archive listing', description: 'Synthetic approved operations.', locations: [listingOffice.id], destinations: ['careers'] })
+  const feeds = { linkedin: { companyId: '12345', email: 'linkedin@example.test' }, indeed: { email: 'indeed@example.test' } }
+  const listingJob = await src.command('job-post', { vacancy: vacancy.id, title: 'Synthetic archive listing', description: 'Review incoming materials for quality, coordinate with the warehouse team, and record inventory movements at the end of each shift.', locations: [listingOffice.id], destinations: ['careers', 'linkedin', 'indeed'], feeds })
   const listingPost = listingJob.posts.at(-1)
   await src.command('post-status', { vacancy: vacancy.id, post: listingPost.id, status: 'live' })
   const listingSettings = (await src.state()).vacancies.find(v => v.id === vacancy.id).jobPostingSettings[0]
@@ -228,12 +230,27 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.deepEqual(restoredProspect.prospectCapture, capture)
   assert.equal(restoredProspect.source, 'Sourced: extension')
   assert.equal(restoredProspect.credit.who, 'owner@example.test')
-  const restoredListing = (await dst.state(owner)).vacancies.find(v => v.id === vacancy.id).jobPostingSettings.find(x => x.post === listingPost.id)
+  const restoredVacancy = (await dst.state(owner)).vacancies.find(v => v.id === vacancy.id)
+  const restoredPost = restoredVacancy.posts.find(p => p.id === listingPost.id)
+  assert.deepEqual(restoredPost.feeds, feeds)
+  assert.deepEqual(restoredPost.destinations, listingPost.destinations)
+  assert.equal(restoredPost.slug, listingPost.slug)
+  const restoredListing = restoredVacancy.jobPostingSettings.find(x => x.post === listingPost.id)
   assert.equal(restoredListing.review.enabled, false, 'restored metadata is historical until fresh human review')
   assert.equal(restoredListing.review.metadata.addresses[0].streetAddress, '100 Synthetic Street')
   const restoredListingPage = await dst.send('/jobs/' + listingPost.slug)
   assert.equal(restoredListingPage.status, 200)
   assert.deepEqual(structuredListings(restoredListingPage.text), [])
+  for (const [board, urlTag, source] of [['linkedin', 'applyUrl', 'LinkedIn'], ['indeed', 'url', 'Indeed']]) {
+    const response = await dst.send(`/jobs/feeds/${board}.xml`)
+    assert.equal(response.status, 200)
+    const doc = new DOMParser().parseFromString(response.text, 'application/xml')
+    const applyUrl = new URL(doc.getElementsByTagName(urlTag)[0].textContent)
+    assert.equal(applyUrl.origin, dst.origin, 'a restored feed links to its current installation')
+    assert.equal(applyUrl.pathname, `/jobs/${listingPost.slug}`)
+    assert.equal(applyUrl.searchParams.get('source'), source)
+    assert.equal((await dst.send(applyUrl.pathname + applyUrl.search)).status, 200)
+  }
   assert.equal((await dst.db.prepare('SELECT COUNT(*) AS n FROM l_app_credentials').first()).n, 0)
   assert.equal((await dst.send('/api/integrations/v1/applications', undefined, '', { authorization: 'Bearer ' + appToken })).status, 401)
   assert.deepEqual((await dst.send('/api/lodge/integrations', undefined, owner)).value.credentials, [])

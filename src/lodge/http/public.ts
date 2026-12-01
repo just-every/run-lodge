@@ -3,6 +3,7 @@ import { recoveryUi } from '../careers/recovery-copy'
 import { draftTools } from '../careers/draft'
 import { receiptRecoveryCode, recoverReceipt } from '../careers/receipt'
 import { employerBrand, brandHtml, brandCss } from '../careers/brand'
+import { boardFromTag, FREE_BOARDS, FREE_FEEDS, taggedJobPath } from '../careers/free-feeds'
 import { careersHost } from '../careers/domain'
 import { translatedForm, translatedReceipt, uiCopy, SOURCE_UI } from '../languages/forms'
 import { legacyListing } from '../move-in/legacy-links'
@@ -19,13 +20,14 @@ import type { State } from '../core/state'
 import { Fault, bytesToBase64, requireThat, type Data } from '../core/types'
 import { MAX_DOCUMENT_BYTES } from '../records/documents'
 import { APPLICATIONS_PER_HOUR, APPLICATION_PAGE, MONITORING_OPTIONS, interviewByToken, submit, type Door } from '../records/intake'
-import { listingBySlug, listings, shownJob } from '../records/posts'
+import { freeFeedListings, listingBySlug, listings, shownJob } from '../records/posts'
 import { RESUME_TYPES, countAttempt } from '../records/job-board'
 import { candidateAvailability } from '../records/interviews'
 import { jobForm } from '../records/questions'
 import { departmentPath, subtree } from '../records/org'
 import { cpraNotice, inCalifornia } from '../records/privacy'
 import type { Listing } from '../records/posts'
+import { feedResponse, freeFeed } from './free-feeds'
 
 // The pages applicants see: open roles, the application form (plain HTML that
 // works without JavaScript, every field labelled), the receipt, and the private
@@ -82,6 +84,15 @@ publicPages.get('/jobs/legacy/:source/:id', async c => {
   c.header('cache-control', 'no-store')
   return l ? c.redirect('/jobs/' + l.slug, 302) : notFound()
 })
+
+for (const board of FREE_BOARDS) {
+  publicPages.get(FREE_FEEDS[board].path, async c => {
+    const origin = runtimeBindings(c.env).AUTH_ORIGIN
+    if (!origin) return notFound()
+    const s = await load(c.env.DB)
+    return feedResponse(await freeFeed(s, board, origin))
+  })
+}
 
 publicPages.get('/jobs', async c => {
   const s = await load(c.env.DB)
@@ -195,15 +206,19 @@ publicPages.post('/jobs/receipt', async c => recoverPage(c, await load(c.env.DB)
 
 publicPages.get('/jobs/:slug', async c => {
   const s = await load(c.env.DB)
-  const l = listingBySlug(s, 'careers', c.req.param('slug'))
+  const slug = c.req.param('slug')
+  const board = boardFromTag(c.req.query('source'), c.req.query('feed'))
+  const l = board ? (await freeFeedListings(s, board, undefined, slug))[0] : listingBySlug(s, 'careers', slug)
   if (!l) return notFound()
   const shown = shownJob(s, l)
   const reviewed = await currentJobPosting(s, l)
   const structured = reviewed ? `<script type="application/ld+json">${safeStructuredJson(jobPostingData(s, l, reviewed, runtimeBindings(c.env).AUTH_ORIGIN))}</script>` : ''
   const details = reviewed ? `<section aria-label="Reviewed listing details"><h2>Listing details</h2><p>${esc(reviewed.employerName)} · <a href="${esc(reviewed.employerUrl)}">Employer website</a></p><p>Posted ${esc(reviewed.datePosted)} · Listing expires ${esc(reviewed.validThrough)}</p>${reviewed.addresses.map((x: Data) => `<p>${esc(s.get('office', x.officeId).name)}: ${esc([x.streetAddress, x.addressLocality, x.addressRegion, x.postalCode, x.addressCountry].join(', '))}</p>`).join('')}${l.v.workMode === 'remote' ? `<p>Remote applicant countries: ${esc(reviewed.applicantCountries.join(', '))}</p>` : ''}</section>` : ''
-  const alternatives = listings(s, 'careers').filter(x => x.v.id === l.v.id)
-  const languages = alternatives.length > 1 ? `<nav aria-label="${esc(shown.language && shown.language !== 'en' ? uiCopy(l.post!).language : 'Language')}">${alternatives.map(x => `<a href="/jobs/${esc(x.slug)}" lang="${esc(x.post?.language ?? 'en')}">${esc(new Intl.DisplayNames([x.post?.language ?? 'en'], { type: 'language' }).of(x.post?.language ?? 'en'))}</a>`).join(' · ')}</nav>` : ''
-  return page(shown.title, structured + languages + form({ ...shown, customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), undefined, undefined, cpraFor(s, l)) + details, 200, undefined, shown.language ?? 'en')
+  const alternatives = board
+    ? (await freeFeedListings(s, board, [l.v])).filter(x => x.id === l.id || x.post!.language !== l.post!.language)
+    : listings(s, 'careers', [l.v])
+  const languages = alternatives.length > 1 ? `<nav aria-label="${esc(shown.language && shown.language !== 'en' ? uiCopy(l.post!).language : 'Language')}">${alternatives.map(x => `<a href="${esc(board ? taggedJobPath(x.slug, board) : '/jobs/' + x.slug)}" lang="${esc(x.post?.language ?? 'en')}">${esc(new Intl.DisplayNames([x.post?.language ?? 'en'], { type: 'language' }).of(x.post?.language ?? 'en'))}</a>`).join(' · ')}</nav>` : ''
+  return page(shown.title, structured + languages + form({ ...shown, customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), board ? taggedJobPath(l.slug, board) : undefined, undefined, cpraFor(s, l)) + details, 200, undefined, shown.language ?? 'en')
 })
 
 publicPages.post('/jobs/:slug', c => apply(c, APPLICATION_PAGE))
@@ -223,8 +238,11 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
   if (!within) return page('Too many applications', '<h1>Too many applications from this connection</h1><p>Please try again in an hour.</p>', 429, embed)
   const s = await load(c.env.DB)
   // ATTR-012: the slug names the job's own page or one of its live posts on this destination.
-  const l = listingBySlug(s, embed ? 'embed' : 'careers', c.req.param('slug') ?? '')
+  const slug = c.req.param('slug') ?? ''
+  const board = embed ? undefined : boardFromTag(c.req.query('source'), c.req.query('feed'))
+  const l = board ? (await freeFeedListings(s, board, undefined, slug))[0] : listingBySlug(s, embed ? 'embed' : 'careers', slug)
   if (!l) return embed ? page('Not found', '<h1>This role is not available</h1>', 404, embed) : notFound()
+  if (board) door = { ...door, source: FREE_FEEDS[board].label, entry: FREE_FEEDS[board].label, sourceType: 'job-board' }
   const v = s.get('vacancy', l.v.id)
   const data = await formBody(c)
   const values: Data = Object.fromEntries([...data.entries()].filter(([, x]) => typeof x === 'string'))
@@ -247,7 +265,8 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
   } catch (error) {
     if (!(error instanceof Fault)) throw error
     const shown: Data = { ...shownJob(s, l), customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }
-    return page(shown.title, form(shown, s.get('business', 'main'), error.message, values, questions, embed?.action, embed?.hidden, cpraFor(s, l)), error.status, embed, shown.language ?? 'en')
+    const action = board ? taggedJobPath(l.slug, board) : embed?.action
+    return page(shown.title, form(shown, s.get('business', 'main'), error.message, values, questions, action, embed?.hidden, cpraFor(s, l)), error.status, embed, shown.language ?? 'en')
   }
 }
 
