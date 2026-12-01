@@ -94,7 +94,7 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     const unconfirmed = await send('/jobs/' + slug, form({ ...fields, consent: '' }))
     assert.equal(unconfirmed.status, 400, unconfirmed.text.slice(0, 600))
     // A changed notice is never silently accepted for a page showing the old one.
-    await cmd('business', { ...BUSINESS, privacyNotice: BUSINESS.privacyNotice + ' We do not sell data.' })
+    await cmd('business', { ...BUSINESS, retentionDays: 180, privacyNotice: BUSINESS.privacyNotice + ' We do not sell data.' })
     const stale = await send('/jobs/' + slug, form(fields))
     assert.equal(stale.status, 409)
     assert.equal((await send('/jobs/' + slug, form({ ...fields, noticeVersion: '2' }), '', { origin: 'https://elsewhere.example' })).status, 403)
@@ -107,7 +107,10 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     publicApp = s.applications.find(a => a.candidateName === 'Dana Whitfield')
     const receipt = (await h.db.prepare("SELECT value FROM l_records WHERE kind='receipt' AND id=?").bind(code).first()).value
     assert.equal(JSON.parse(receipt).noticeVersion, 2)
-    assert.equal(s.candidates.find(c => c.id === publicApp.candidate).consent.noticeVersion, 2)
+    const applicant = s.candidates.find(c => c.id === publicApp.candidate)
+    assert.equal(applicant.consent.noticeVersion, 2)
+    const retainedUntil = new Date(Date.parse(publicApp.submittedAt) + 180 * 86400000).toISOString().slice(0, 10)
+    assert.equal(applicant.retainUntil, retainedUntil)
     assert.equal((await send('/jobs/not-a-role')).status, 404)
   })
 

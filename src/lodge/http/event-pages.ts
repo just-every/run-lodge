@@ -6,7 +6,8 @@ import { MAX_DOCUMENT_BYTES } from '../records/documents'
 import { REGISTRATIONS_PER_HOUR, eventByToken, selfRegister } from '../records/events'
 import { countAttempt } from '../records/job-board'
 import { cpraNotice, inCalifornia } from '../records/privacy'
-import { cpraSection, esc, formBody, page, privacyNoticeHtml, sameOrigin } from './public'
+import { cpraSection, formBody, page, sameOrigin } from './public'
+import { esc, privacyNoticeHtml } from './html'
 
 // CRM-009: the page an attendee opens from the event's QR code. Plain HTML that
 // works without JavaScript, every field labelled, the current privacy notice and

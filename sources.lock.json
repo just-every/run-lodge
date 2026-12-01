@@ -191,7 +191,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "cd53da32eb70dc421f3110bf7ce81599666f064706cdd552ba6bcbe828ccf4a5",
+      "sha256": "4c57d7e7989cbd087b7f694166e271c1356652f386eaa02e87b7616506a47af6",
       "executable": false
     },
     "docs/agent-access.md": {
@@ -331,7 +331,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e2301d09c9dd991b7d48ff4ee4e04f0675b2b26fba22a0231b730c80fb1675c7",
+      "sha256": "eeb16f281297be1fac810050b42375130ed84522aa20612c9dc45dffcf7639d3",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -523,7 +523,7 @@
       "executable": false
     },
     "packaging.json": {
-      "sha256": "b671d1cbf4e14d6f3c2fee6b310d941cc9776bf817a9d58f66d12f4184f59d50",
+      "sha256": "d15e1e61c4122ad1c96ef6d12b666ee09a5d8fb55f98b33e5db216d824c38f67",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -791,7 +791,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "d8a851cbb7ae60604688944eb5f428f482367d79e0f3f2de84ce2da2d4ef81ca",
+      "sha256": "31ab1a7a133b973a0c7c1d5dbcead9a8c8c78d2f10b209c9b5dd56ae0403922c",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1603,7 +1603,11 @@
       "executable": false
     },
     "src/lodge/http/event-pages.ts": {
-      "sha256": "b5164588ec59598df6937a2c76f35405fbef5eb7bcfe738baf6d23d790ef14a3",
+      "sha256": "04fb81eb4e5e9ad6f147672b2a65dadc1874ef2d1e31238f2e806b3698982368",
+      "executable": false
+    },
+    "src/lodge/http/html.ts": {
+      "sha256": "489ba6997d47fe0402d1148d550d6538887a6c6dff2e592d11b3d6aefe7cba45",
       "executable": false
     },
     "src/lodge/http/integrations.ts": {
@@ -1615,7 +1619,7 @@
       "executable": false
     },
     "src/lodge/http/public.ts": {
-      "sha256": "26a82bb35c193a56ebe4de87a2ce11b702a144f9484d8e43658fcfa4ee4d7ccb",
+      "sha256": "efab50fa1c80cfcf963c776cbe7799a2b928cf3aaa0b059413abd50690d59a2d",
       "executable": false
     },
     "src/lodge/http/sign-pages.ts": {
@@ -1635,7 +1639,7 @@
       "executable": false
     },
     "src/lodge/languages/forms.ts": {
-      "sha256": "ab7e3b9399ecb0ad1e4ddcd1d01e5dda07a5e4e451fedaa8036b6f0a3740c9e0",
+      "sha256": "7ffbee30872a3ab1744d74acd6f4e8e47ab30e98b3f73ebac8b6e7f01135deda",
       "executable": false
     },
     "src/lodge/languages/posts.ts": {
@@ -4875,7 +4879,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "1f1fd413209745ee04a9c05756aaa8583618c0e15893a147389f8ede114d641f",
+      "sha256": "e0e9d9393d9d20b22aefcbcf78dd47f79093ab96ef19d552b42d084bb79f3c31",
       "executable": false
     },
     "tests/browser-runtime.mjs": {
@@ -4887,7 +4891,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "921d8c2ebe4fcae66ae7254615fd82a7230336764070e0a3165ffd3a7ccd9614",
+      "sha256": "01259e5ee54453314ed24f679a0ce7b36549841e606ba2c258c5b53366c8610b",
       "executable": false
     },
     "tests/bulk-invitations-browser.mjs": {
@@ -4943,7 +4947,7 @@
       "executable": false
     },
     "tests/clause-browser.mjs": {
-      "sha256": "98f0483d4622aa3359ef9a900ea9b576b43e62e3373d5ac23c6bb0acabf8271b",
+      "sha256": "5a04e93d0bb673da6fab9faabc0e956df851b2d15c3cc3bda7f6ea43d703ef61",
       "executable": false
     },
     "tests/cohort-report-browser.mjs": {
@@ -5091,7 +5095,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "795f460879e0bf214f38d8f7deacbe01ea92e20ba79a85444402f3940befa16e",
+      "sha256": "f16824326d49b6aeacacbcc6b14c9275b2b51584285418642def8fe5a2981326",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {
@@ -5147,7 +5151,7 @@
       "executable": false
     },
     "tests/languages-driver.mjs": {
-      "sha256": "d239ef1edff5b20e17e66ee43d85f34df326590d4a725562b03703fe7ace4f5f",
+      "sha256": "d28178a1a19383613ee3ed8c4990461769e190839eb3500b15f59c480048849c",
       "executable": false
     },
     "tests/languages-mail.mjs": {
@@ -5223,7 +5227,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "a13a68b803fc890c821d8b41b8e277378980edb0f150a31cf06aac5a9349b2ac",
+      "sha256": "de0270d4ce16f20996befea8da9de62ad35d342dbf402590c94895d2793c6599",
       "executable": false
     },
     "tests/posts-page.mjs": {

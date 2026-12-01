@@ -4,12 +4,10 @@ import { requireThat, type Data } from '../core/types'
 import { schemaOf } from '../fields/schema'
 import { MONITORING_OPTIONS } from '../records/intake'
 import { amount } from '../core/labels'
+import { esc, paragraphs, privacyNoticeHtml } from '../http/html'
 
 import { SPANISH, uiCopy } from './copy'
 export { SPANISH, SOURCE_UI, UI_KEYS, uiCopy } from './copy'
-
-const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
-const paragraphs = (v: string) => esc(v).split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('')
 
 /** Dictionary content and substitutions are text. Only the fixed privacy link is application HTML. */
 function message(copy: Record<string, string>, key: string, values: Data = {}) {
@@ -66,7 +64,7 @@ ${custom}${questions.length ? `<fieldset><legend>${m('questions')}</legend>${que
 <label>${m('coverNote')}<textarea name="coverNote" rows="5" maxlength="8000">${esc(values.coverNote)}</textarea></label>
 <label>${m('accommodation')}<textarea name="accommodation" rows="3" maxlength="4000">${esc(values.accommodation)}</textarea></label>
 <fieldset><legend>${m('monitoring')}</legend><p>${esc(tr.monitoring)}</p><p>${m('monitoringHelp')}</p><label>${m('answer')}<select name="monitoring">${MONITORING_OPTIONS.map((o, i) => `<option value="${esc(o)}"${values.monitoring === o ? ' selected' : ''}>${esc(tr.monitoringOptions[i])}</option>`).join('')}</select></label></fieldset>
-<details><summary>${m('notice', { version: notice.version })}</summary>${paragraphs(tr.notice)}</details><input type="hidden" name="noticeVersion" value="${esc(notice.version)}">${california}
+<details><summary>${m('notice', { version: notice.version })}</summary>${privacyNoticeHtml(tr.notice)}</details><input type="hidden" name="noticeVersion" value="${esc(notice.version)}">${california}
 <label><input type="checkbox" name="consent" value="yes" required> ${m(cpra ? 'consentCalifornia' : 'consent', { version: notice.version, californiaVersion: cpra?.version })}</label>
 <label><input type="checkbox" name="talentPool" value="yes"${values.talentPool === 'yes' ? ' checked' : ''}> ${m('talentPool')}</label>
 <button type="submit">${m('submit')}</button></form>${draftTools(copy, questions)}`
