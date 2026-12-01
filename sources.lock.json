@@ -1783,7 +1783,7 @@
       "executable": false
     },
     "src/lodge/records/intake.ts": {
-      "sha256": "ce3653e4090065064e08c9ca64c21ccd644cefd7230fd8088522d2a5e93a8b3d",
+      "sha256": "d93d5fcf68b6eea224ab01b8255634af057b139df382c7a79e75a762f1ab77d0",
       "executable": false
     },
     "src/lodge/records/internal.ts": {
@@ -5091,7 +5091,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "ada23d03362d8e3fe65512c236e42b23733eefa1526f1b9e0af401ae8e62a2cc",
+      "sha256": "0e80bd3983db67237b119b87f2538e4191f761e3ee4a852091562ab937b5c6ab",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {

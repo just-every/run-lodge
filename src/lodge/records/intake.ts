@@ -28,8 +28,10 @@ export interface Door { source: string; path: string; entry: string; campaign?: 
 export const APPLICATION_PAGE: Door = { source: 'Application page', path: 'Careers page', entry: 'Application page' }
 
 export function trackedApplicationDoor(link: ApplicationLink): Door {
-  return { ...APPLICATION_PAGE, source: link.board, entry: link.board, applicationLink: link.id,
-    campaign: { utm_source: link.board.toLowerCase().replaceAll(' ', '-'), utm_campaign: link.campaign } }
+  return {
+    ...APPLICATION_PAGE, source: link.board, entry: link.board, applicationLink: link.id,
+    campaign: { utm_source: link.board.toLowerCase().replaceAll(' ', '-'), utm_campaign: link.campaign },
+  }
 }
 
 export interface Submission { submissionKey?: unknown; name: unknown; email: unknown; phone?: unknown; location?: unknown; coverNote?: unknown; noticeVersion: unknown; cpraNoticeVersion?: unknown; consent: unknown; talentPool?: unknown; accommodation?: unknown; monitoring?: unknown; customValues?: Data; resume?: { name: string; mediaType: string; base64: string } | null; answers?: Record<string, Answer> }
@@ -97,7 +99,15 @@ export async function submit(s: State, vacancy: Data, input: Submission, door: D
   const coverNote = optionalText(input.coverNote, 'Cover note', 8000)
   const fingerprint = await sha256(canonical({ name: fields.name.toLowerCase().replace(/\s+/g, ' '), phone: fields.phone.replace(/\D/g, ''), coverNote, resume: input.resume?.base64 ?? null }))
   const likelySpam = likelySpamReasons(s, vacancy, fields.email, fingerprint)
-  const application = startApplication(s, null, candidate, vacancy, door.source, { language: post?.language ?? 'en', ...(post?.translation?.ui ? { languageUi: post.translation.ui } : {}), coverNote, fingerprint, customValues: input.customValues ?? {}, ...(cpra ? { cpraNoticeVersion: cpra.version } : {}), ...(post ? { post: post.id, postTitle: post.title } : {}), ...(door.campaign ? { campaign: door.campaign } : {}), ...(door.applicationLink ? { applicationLink: door.applicationLink } : {}), ...(likelySpam.length ? { likelySpam: { reasons: likelySpam, at: now() } } : {}) })
+  const application = startApplication(s, null, candidate, vacancy, door.source, {
+    language: post?.language ?? 'en', ...(post?.translation?.ui ? { languageUi: post.translation.ui } : {}),
+    coverNote, fingerprint, customValues: input.customValues ?? {},
+    ...(cpra ? { cpraNoticeVersion: cpra.version } : {}),
+    ...(post ? { post: post.id, postTitle: post.title } : {}),
+    ...(door.campaign ? { campaign: door.campaign } : {}),
+    ...(door.applicationLink ? { applicationLink: door.applicationLink } : {}),
+    ...(likelySpam.length ? { likelySpam: { reasons: likelySpam, at: now() } } : {}),
+  })
   if (input.resume) await stored('resume', () => storeDocument(s, { candidate: candidate.id, application: application.id, name: input.resume!.name, mediaType: input.resume!.mediaType, base64: input.resume!.base64, kind: 'resume', source: door.source }))
   if (answered.length) {
     for (const x of answered) if (x.type === 'file') {
