@@ -5,19 +5,26 @@
 Lodge is a hiring workspace for one business: from an approved vacancy to a
 recorded offer decision. Its website is at https://run-lodge.com.
 
-Install rer with `curl -fsSL https://runeditrun.com/install.sh | sh`. If the
-installer gives you a line to put rer on your PATH, run that first.
+Start it from nothing in two lines, as https://run-lodge.com/run shows. Install rer:
 
 ```sh
-rer install just-every/run-lodge
-cd run-lodge
+curl -fsSL https://runeditrun.com/install.sh | sh
+```
+
+It installs rer for you alone, with its own Node if you have no Node 22 or later. If its last line puts rer on
+your PATH, run that line first. Then start Lodge:
+
+```sh
+rer dev just-every/run-lodge
+```
+
+Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-lodge` does both steps in one line.
+To start it again later, run `cd run-lodge && rer dev`. To choose the owner mailbox yourself, run `rer install just-every/run-lodge`, then from the checkout:
+
+```sh
 rer setup --owner-email you@example.com
 rer dev
 ```
-
-During setup, provide the applicant privacy notice, accommodation contact and
-applicant data retention period. Start Lodge again later with `rer dev` from
-the same checkout.
 
 Commands select the exact Node version the project declares (22.20.0), using a
 matching installed runtime or a checksum-verified copy under `~/.rer/node`; set

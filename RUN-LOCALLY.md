@@ -1,6 +1,6 @@
 # Run Lodge locally
 
-Lodge setup prompts for your applicant privacy notice, accommodation contact and applicant data retention period.
+Start Lodge from nothing with one line: `npx -y @runeditrun/rer dev just-every/run-lodge` (set up only: `npx -y @runeditrun/rer setup just-every/run-lodge`; without Node: `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-lodge`). Lodge uses the exact published package pinned in package.json, with no checkout-local CLI copy. That one-line start fills the applicant privacy notice, accommodation contact and applicant data retention period with local placeholders; `rer setup` asks for all three.
 
 For your own owner mailbox, run `npx -y @runeditrun/rer install just-every/run-lodge`, then run `rer setup --owner-email you@example.com` followed by `rer dev` from the checkout. Open the printed private sign-in URL on this computer, finish owner setup at `/setup`, and the hiring workspace opens at `/app`. `/` is the Base Lobby, `/signin` the sign-in page and `/jobs` the public application pages. To sign in again later, run `rer outbox`: ordinary one-use links from `/signin` arrive there. No mail or provider account is needed locally. `rer dev --stop` stops the server.
 

@@ -1,6 +1,6 @@
 import type { RunData } from '../base/run-site'
 
-/** Shared site metadata used by Base's contract and not-found pages. */
+/** Every string and command on the run site's Run page (/run), Base's standard two-step page. */
 export const run: RunData = {
   name: 'Lodge',
   repository: 'https://github.com/just-every/run-lodge',
