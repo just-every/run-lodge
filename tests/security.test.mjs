@@ -67,11 +67,23 @@ test('LDG-006/008/016 current roles and principals govern every private HTTP doo
   assert.equal((await h.send('/api/lodge/command/member', { email: 'panel-agent@example.test', name: 'Panel agent', roles: ['manager'] }, admin)).status, 403)
   assert.equal((await h.send('/api/lodge/command/member', { email: 'm2@example.test', name: 'm2', agent: true, actsFor: 'panel@example.test' }, h.owner)).status, 409)
   assert.deepEqual(await snapshot(h), unchanged)
+  const newAdmin = { email: 'new-admin@example.test', name: 'New Admin', roles: ['admin'] }
+  const refusedRequests = [
+   { path: '/api/lodge/state', cookie: h.owner, headers: { 'sec-fetch-site': 'cross-site' }, status: 403 },
+   { path: '/api/lodge/command/member', body: newAdmin, cookie: h.owner, headers: { origin: 'https://evil.example' }, status: 403 },
+   { path: '/api/lodge/command/member', body: newAdmin, cookie: h.manager, status: 403 },
+   { path: '/api/lodge/command/nope', body: {}, cookie: h.owner, status: 404 },
+  ]
+  for (const { path, body, cookie, headers, status } of refusedRequests) {
+   assert.equal((await h.send(path, body, cookie, headers)).status, status, path)
+   assert.deepEqual(await snapshot(h), unchanged, `${path} refusal changed durable records or audits`)
+  }
   const stale = []
   for (const mode of ['inactive', 'missing', 'empty']) {
    const email = mode + '@example.test', cookie = await h.member(email, ['interviewer'])
-   if (mode === 'missing') await h.db.prepare("DELETE FROM l_records WHERE kind='member' AND id=?").bind(email).run()
-   else await h.db.prepare("UPDATE l_records SET revision=?,value=json_set(value,'$.active',json(?),'$.roles',json(?)) WHERE kind='member' AND id=?").bind(crypto.randomUUID(), mode === 'inactive' ? 'false' : 'true', mode === 'empty' ? '[]' : '["interviewer"]', email).run()
+   if (mode === 'inactive') await h.command('member', { email, name: mode, roles: ['interviewer'], active: false })
+   else if (mode === 'missing') await h.db.prepare("DELETE FROM l_records WHERE kind='member' AND id=?").bind(email).run()
+   else await h.db.prepare("UPDATE l_records SET revision=?,value=json_set(value,'$.roles',json('[]')) WHERE kind='member' AND id=?").bind(crypto.randomUUID(), email).run()
    stale.push({ name: mode + ' member', cookie, denied: 403 })
   }
   for (const mode of ['inactive', 'missing']) {

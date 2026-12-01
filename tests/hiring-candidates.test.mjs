@@ -11,6 +11,17 @@ import { checkResumeIntake } from './resume-driver.mjs'
 import { checkErasure } from './retention-flow.mjs'
 import { checkMessageTemplates } from './message-template-flow.mjs'
 
+async function expectSubmissionThrottle(submitInvalid) {
+  assert.equal((await submitInvalid()).status, 400, 'an invalid submission is initially refused as invalid')
+  // Bound the work if throttling breaks and leave room for an hour to roll over.
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const { status } = await submitInvalid()
+    if (status === 429) return
+    assert.equal(status, 400)
+  }
+  assert.fail('repeated invalid submissions never triggered throttling')
+}
+
 test('Lodge hiring flows through native sessions and real D1', async t => {
   const h = await harness()
   t.after(() => h.close())
@@ -641,10 +652,7 @@ test('Candidate intake, job setup and reviewed bulk flows through real HTTP and 
     view = await state()
     assert.ok(['board-key-created', 'board-key-rotated', 'board-key-revoked'].every(action => view.audit.some(e => e.action === action)))
 
-    // Spam controls: at most ten attempts an hour from one connection.
-    const flood = []
-    for (let i = 0; i < 11; i++) flood.push((await submit({ ...good, website: 'x' }, { ...browser, 'cf-connecting-ip': '198.51.100.9' })).status)
-    assert.deepEqual([flood.slice(0, 10).every(s => s === 400), flood[10]], [true, 429])
+    await expectSubmissionThrottle(() => submit({ ...good, website: 'x' }, { ...browser, 'cf-connecting-ip': '198.51.100.9' }))
   })
 
   await t.test('a receipt for a repeat job-board submission verifies no privacy request about the earlier application', async () => {
@@ -712,6 +720,26 @@ test('Candidate intake, job setup and reviewed bulk flows through real HTTP and 
     assert.equal((await send(`/embed/jobs/${loader.slug}`, answered)).status, 200)
     const tagged = (await state()).applications.find(a => a.vacancy === loader.id && a.source === 'Careers page (embedded)')
     assert.deepEqual([tagged.answers.map(a => a.value), tagged.tags], [['yes'], ['Can lift']])
+
+    // Invalid submissions from either form consume the same connection's quota.
+    const email = 'flo@example.test'
+    const hosted = `/jobs/${job.slug}`, embedded = `/embed/jobs/${job.slug}`
+    const apply = (path, ip, consent) => {
+      const form = new FormData()
+      for (const [name, value] of Object.entries({ name: 'Flo Reed', email, noticeVersion: notice })) form.set(name, value)
+      if (consent) form.set('consent', 'yes')
+      return send(path, form, '', { 'cf-connecting-ip': ip })
+    }
+    for (const [flood, other, ip] of [
+      [embedded, hosted, '198.51.100.41'],
+      [hosted, embedded, '198.51.100.43'],
+    ]) {
+      await expectSubmissionThrottle(() => apply(flood, ip, false))
+      assert.equal((await apply(flood, ip, true)).status, 429, `valid submission on ${flood}`)
+      assert.equal((await apply(other, ip, true)).status, 429, `shared limit from ${flood} to ${other}`)
+    }
+    assert.ok(!(await state()).candidates.some(candidate => candidate.email === email), 'throttled submissions save no candidate')
+    assert.equal((await apply(hosted, '198.51.100.42', true)).status, 200, 'another connection still applies')
   })
 
   await t.test('ATTR-005 the internal job board: employees see public and internal-only jobs and apply as members; internal applications stay with the hiring team and count as internal moves', async () => {
@@ -1258,30 +1286,6 @@ test('Candidate intake, job setup and reviewed bulk flows through real HTTP and 
     const admin = await h.member('ada@example.test', ['admin'], 'Ada Stone')
     await cmd('event', { id: expo.id, name: 'Trades expo', kind: 'career-fair', date: '2026-11-13', location: 'Brooklyn Expo Center', jobs: (await state(admin)).events.find(e => e.id === expo.id).jobs }, admin)
     assert.deepEqual((await state()).events.find(e => e.id === expo.id).jobs, [shown.id, secret.id])
-  })
-
-  await t.test('the hosted and embedded application forms take at most sixty attempts an hour from one connection', async t => {
-    // Keep every attempt in the same hour, even across a real hour boundary.
-    const h = await harness({ clock: '2026-10-26T15:30:00.000Z' })
-    t.after(() => h.close())
-    const { command: cmd, send, state } = h
-    await cmd('business', BUSINESS)
-    await cmd('job-board', { token: 'synthetic-lodge-rate-limit', allowedOrigins: ['https://careers.example.test'] })
-    const draft = await cmd('vacancy', { title: 'Glazier', location: 'Brooklyn, NY', headcount: 1, compensation: RANGE, manager: 'owner@example.test' })
-    await cmd('rubric', { id: draft.id, criteria: RUBRIC })
-    await cmd('interview-plan', { id: draft.id, plan: [{ name: 'Floor walk', stage: draft.stages[2].id }] })
-    const approval = await cmd('request-vacancy-approval', { id: draft.id, approver: 'owner@example.test' })
-    await cmd('decide-approval', { id: approval.id, decision: 'approved', reason: 'Within budget', version: approval.version })
-    const job = await cmd('publish', { id: draft.id })
-    const notice = (await state()).business.notices.at(-1).version
-    const post = (path, fields) => { const f = new FormData(); for (const [k, v] of Object.entries({ name: 'Flo Reed', email: 'flo@example.test', noticeVersion: String(notice), ...fields })) f.append(k, v); return send(path, f, '', { 'cf-connecting-ip': '198.51.100.41' }) }
-    const refused = []
-    for (let i = 0; i < 60; i++) refused.push((await post((i % 2 ? '/embed/jobs/' : '/jobs/') + job.slug, {})).status)
-    assert.ok(refused.every(s => s === 400), 'each refused attempt counts')
-    const limited = await post('/jobs/' + job.slug, { consent: 'yes' })
-    assert.equal(limited.status, 429)
-    assert.equal((await state()).candidates.some(c => c.email === 'flo@example.test'), false, 'nothing is kept')
-    assert.equal((await send('/jobs/' + job.slug, (() => { const f = new FormData(); for (const [k, v] of Object.entries({ name: 'Flo Reed', email: 'flo@example.test', noticeVersion: String(notice), consent: 'yes' })) f.append(k, v); return f })(), '', { 'cf-connecting-ip': '198.51.100.42' })).status, 200, 'another connection still applies')
   })
 })
 

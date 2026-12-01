@@ -131,7 +131,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "4f3bca4d0111f5b499419869c1fea71de3821738cb8995febf1d2a04bbc3f85c",
+      "sha256": "9eb3ec3d74d0f7d77d54fc7e99f97080e5be144f3238c8aa346177b03ab9a1a9",
       "executable": false
     },
     ".gitignore": {
@@ -796,6 +796,10 @@
     },
     "scripts/build-deployment-spec.mjs": {
       "sha256": "a3a8e7f6d09ade0d3ad6acddfd80caa35df861263c97aa2ce850249a574e894f",
+      "executable": false
+    },
+    "scripts/check-test-budget.mjs": {
+      "sha256": "112b5656b37fc5e0c087266463f70945348851e630fa00972eca130970da45ab",
       "executable": false
     },
     "scripts/ci-chromium.mjs": {
@@ -4758,6 +4762,10 @@
       "sha256": "4d299e45d33bc732639731bd0c3416921c3d5c8b78a44bd2bc1c178d563a0378",
       "executable": false
     },
+    "test-budget.json": {
+      "sha256": "80408093c9d604404dbb7969c56b6f6067bcb615d9d0ad5a013a28a028f91f4e",
+      "executable": false
+    },
     "tests/agency-driver.mjs": {
       "sha256": "cfa3791c3c5a64aed0e22bc9f603c97be38d1ff1f63ab92b12dd56d4245aa6e2",
       "executable": false
@@ -5091,7 +5099,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "335b4424768d750201d6308b2f1556192f2a0dff9f1a914f3d082dc5576b0c46",
+      "sha256": "748e9ec4d9672e5007114b067c719772dbd61d6cb2a4ae0bd81426309cfa484b",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {
@@ -5107,7 +5115,7 @@
       "executable": false
     },
     "tests/hiring-security.test.mjs": {
-      "sha256": "be904f3460c9aa8490e41913f1376b981d00cad35c7579800507c655f6b33d58",
+      "sha256": "682f93f3b8db3d42da4dd5ccc53557f3449df4761f05468cb4b3f755d58f4fc4",
       "executable": false
     },
     "tests/icon-tooltips.mjs": {
@@ -5231,7 +5239,7 @@
       "executable": false
     },
     "tests/README.md": {
-      "sha256": "e95ac578d2ce06abc250239f0c4869f16613b3262ca64c0b6996d97acd7ae3f1",
+      "sha256": "95b9b001645aab2c2a0b4ed18abb0fd9995dd36245e96c09304c9cae7dff6574",
       "executable": false
     },
     "tests/record-transactions.mjs": {
@@ -5323,7 +5331,7 @@
       "executable": false
     },
     "tests/security.test.mjs": {
-      "sha256": "97531038708ca41bee65d64aec6d67ed0b05bc4bdab87fa6b3fe14e30cfc8df1",
+      "sha256": "06eec85a168a8bf2eae6c9b5a1d1bc9eb377eb765ad30ce9cca974c6f4d8304f",
       "executable": false
     },
     "tests/site/site.test.mjs": {
