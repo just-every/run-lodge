@@ -23,6 +23,27 @@ like the same person (same email, phone or name), Lodge lists them under
 **Possible duplicates** with the reason. Nothing is merged until a person
 decides.
 
+## Capture a prospect from a browser tab
+
+In Chrome open `chrome://extensions`, or in Edge open `edge://extensions`.
+Turn on **Developer mode**, choose **Load unpacked**, and select
+`extensions/lodge-prospect` in your Lodge checkout. Open **Lodge Prospect
+Capture** from the toolbar, enter your Lodge workspace address and sign in to
+that workspace.
+
+Highlight the text you want to keep on a profile page and click the Lodge
+extension. Review the URL and selected text in **Candidates**, enter the
+person’s name and your basis for keeping their details, and choose an open job
+you recruit or source for. **Check for matches** shows possible duplicates
+within your access before you save. If an existing match is already on the
+job, keep its application. If you can see the person’s contact details and
+they are new to this job, you can add them using their existing record.
+
+The application shows **Sourced: extension** and credits the signed-in
+recruiter or the job’s assigned sourcer. The **Browser capture** section
+shows the reviewed URL, selection and basis. The extension captures the
+active page on demand and runs without a LinkedIn connection.
+
 ## Move an application
 
 Open **Applications** and press **Open** on a row. The application shows its

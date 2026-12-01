@@ -161,6 +161,61 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     assert.ok(full.documents.some(d => d.restricted))
   })
 
+  await t.test('CRM-007 browser prospects are reviewed before saving, deduplicated and scoped to the live member and job', async () => {
+    const email = 'sourcer@example.test'
+    const sourcer = await h.member(email, ['interviewer'], 'Alex Sourcer')
+    await cmd('hiring-team', { id: vacancy.id, sourcers: [email] }, manager)
+    const scope = '/api/lodge/prospect-capture/'
+    const prospect = {
+      vacancy: vacancy.id, pageUrl: h.origin + '/profiles/ade', selectedText: 'Reviewed work history',
+      name: 'Adé Owusu', email: 'ade@example.test', consentNote: 'Asked to be considered for this job',
+    }
+    assert.deepEqual((await state(sourcer)).prospectCaptureJobs.map(j => j.id), [vacancy.id])
+    assert.equal((await send(scope + 'preview', prospect, ivy)).status, 403)
+    assert.equal((await send(scope + 'preview', prospect, sourcer, { origin: 'https://other.example.test' })).status, 403)
+    assert.equal((await send(scope + 'preview', { ...prospect, pageUrl: 'javascript:alert(1)' }, sourcer)).status, 400)
+    assert.equal((await send(scope + 'save', prospect, sourcer)).status, 409)
+    const preview = await send(scope + 'preview', prospect, sourcer)
+    assert.equal(preview.status, 200)
+    assert.deepEqual(preview.value.matches, [])
+    const payload = { ...prospect, stamp: preview.value.stamp, source: 'Forged source', referrer: 'ivy@example.test' }
+    const attempts = await Promise.all([send(scope + 'save', payload, sourcer), send(scope + 'save', payload, sourcer)])
+    assert.deepEqual(attempts.map(res => res.status).sort(), [201, 409])
+    const view = await state()
+    const person = view.candidates.find(c => c.email === prospect.email)
+    const app = view.applications.find(a => a.candidate === person.id)
+    assert.equal(app.source, 'Sourced: extension')
+    assert.equal(app.sourceEntry.type, 'sourced')
+    assert.deepEqual([app.credit.kind, app.credit.who], ['sourcer', email])
+    assert.deepEqual(app.prospectCapture, { pageUrl: prospect.pageUrl, selectedText: prospect.selectedText, consentNote: prospect.consentNote })
+
+    const again = await send(scope + 'preview', { ...prospect, name: 'A. Owusu', email: '' }, sourcer)
+    assert.equal(again.status, 200)
+    assert.deepEqual(again.value.matches, [{ name: 'Adé Owusu', reasons: ['same page URL'], onJob: true, application: null, candidate: null }])
+    const exact = await send(scope + 'preview', prospect, sourcer)
+    assert.equal(exact.value.canCreate, false)
+    assert.equal((await send(scope + 'save', { ...prospect, stamp: exact.value.stamp }, sourcer)).status, 409)
+    await cmd('candidate-privacy', { id: person.id, private: true })
+    assert.deepEqual((await send(scope + 'preview', prospect, sourcer)).value.matches, [], 'private candidate identity is withheld')
+
+    const next = { ...prospect, pageUrl: h.origin + '/profiles/new', name: 'New Person', email: '' }
+    const pending = await send(scope + 'preview', next, sourcer)
+    await cmd('member', { email, name: 'Alex Sourcer', roles: ['interviewer'], active: false })
+    assert.equal((await send(scope + 'preview', next, sourcer)).status, 403)
+    assert.equal((await send(scope + 'save', { ...next, stamp: pending.value.stamp }, sourcer)).status, 403)
+    assert.ok(!(await state()).candidates.some(c => c.name === next.name))
+
+    const other = await cmd('candidate', { name: 'Existing Prospect', email: 'existing@example.test', source: 'Referral', consentBasis: 'referral' })
+    const link = { ...prospect, pageUrl: h.origin + '/profiles/existing', name: other.candidate.name, email: other.candidate.email }
+    const match = await send(scope + 'preview', link, manager)
+    assert.deepEqual(match.value.matches, [], 'a manager cannot discover a candidate outside their jobs')
+    const visible = await send(scope + 'preview', link, owner)
+    assert.equal(visible.value.matches[0].candidate, other.candidate.id)
+    const linked = await send(scope + 'save', { ...link, stamp: visible.value.stamp, candidate: other.candidate.id }, owner)
+    assert.equal(linked.status, 201)
+    assert.equal((await state()).applications.find(a => a.id === linked.value.application).candidate, other.candidate.id)
+  })
+
   await t.test('LDG-007 stage moves keep reason, actor and time; concurrent moves cannot both win', async () => {
     const v = (await state(manager)).vacancies.find(x => x.id === vacancy.id)
     assert.equal((await send('/api/lodge/command/move', { application: publicApp.id, to: v.stages[1].id }, manager)).status, 400)

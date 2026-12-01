@@ -20,6 +20,7 @@ import { Overview } from './overview'
 import { Vacancies } from './vacancies'
 import { Applications } from './applications'
 import { Candidates } from './candidates'
+import { prospectDraft, type ProspectDraft } from './prospect-capture'
 import { Events } from './events'
 import { Approvals } from './approvals'
 import { Proposals } from './proposals'
@@ -44,6 +45,7 @@ export function App() {
   const [nav, setNav] = useState<Nav>({ tab: '', app: null, job: null, vacancy: null })
   // An interview kit opens straight from its calendar invitation link (/app?kit=<interview>).
   const [kit, setKit] = useState<string | null>(null)
+  const [prospect, setProspect] = useState<ProspectDraft | null>(null)
   async function reload() {
     try { setW(await call('state')); setError('') }
     catch (e) { setW(undefined); setError((e as Error).message); throw e }
@@ -62,7 +64,12 @@ export function App() {
     else if (at('candidate')) setNav(n => ({ ...n, tab: 'Candidates' }))
     else if (at('task')) { setNav(n => ({ ...n, tab: 'Overview' })); setFocus('task-' + at('task')) }
   }
-  useEffect(() => { follow(location.href); reload().catch(e => setError(e.message)) }, [])
+  useEffect(() => {
+    const draft = prospectDraft(location.hash)
+    follow(location.href)
+    if (draft) { setProspect(draft); setNav(n => ({ ...n, tab: 'Candidates' })) }
+    reload().catch(e => setError(e.message))
+  }, [])
   useEffect(() => { if (w && focus) { document.getElementById(focus)?.scrollIntoView({ block: 'center' }); setFocus(null) } }, [w, focus, nav.tab])
   async function mutate(op: string, body: D) {
     const result = await call(op.startsWith('esign/') ? op : 'command/' + op, body)
@@ -82,7 +89,7 @@ export function App() {
     { name: 'Overview', icon: 'overview' },
     ...(manager ? [{ name: 'Vacancies', icon: 'vacancies', count: w.vacancies.filter((v: D) => v.status === 'open').length } as Tab] : []),
     ...(w.applications.length || manager ? [{ name: 'Applications', icon: 'applications', count: w.applications.filter((a: D) => a.status === 'active').length } as Tab] : []),
-    ...(manager ? [{ name: 'Candidates', icon: 'candidates' } as Tab] : []),
+    ...(manager || w.prospectCaptureJobs?.length ? [{ name: 'Candidates', icon: 'candidates' } as Tab] : []),
     ...(manager || w.events.length ? [{ name: 'Events', icon: 'pin', count: w.events.length } as Tab] : []),
     ...(w.approvals.length || actor.roles.includes('approver') ? [{ name: 'Approvals', icon: 'approvals', count: pending.length, urgent: pending.some((x: D) => x.waitingApprovers.includes(me)) } as Tab] : []),
     { name: 'Proposals', icon: 'proposals', count: openProposals(w).length, urgent: openProposals(w).length > 0 },
@@ -108,7 +115,7 @@ export function App() {
         {!kit && tab === 'Overview' && <Overview {...props} />}
         {!kit && tab === 'Vacancies' && <Vacancies {...props} />}
         {!kit && tab === 'Applications' && <Applications {...props} />}
-        {!kit && tab === 'Candidates' && <Candidates {...props} />}
+        {!kit && tab === 'Candidates' && <Candidates {...props} prospect={prospect} dismissProspect={() => setProspect(null)} />}
         {!kit && tab === 'Events' && <Events {...props} />}
         {!kit && tab === 'Approvals' && <Approvals {...props} />}
         {!kit && tab === 'Proposals' && <Proposals {...props} />}

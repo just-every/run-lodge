@@ -50,6 +50,7 @@ import { auditQuery, auditTrail } from '../views/audit'
 import { deleteCandidate } from '../records/retention'
 import { erasureTransfers } from '../records/erasure-transfers'
 import { retentionUntil } from '../records/candidates'
+import { previewProspect, saveProspect } from '../records/prospect-capture'
 import { importJobs, imports } from '../move-in/imports'
 import { deploymentHealth } from '../../base/deployment-health'
 import { requireIntake } from '../resumes/intake'
@@ -109,6 +110,19 @@ async function body(c: C, limit = 1_600_000): Promise<Data> {
 
 const attachment = (content: BodyInit, type: string, name: string) => new Response(content, { headers: { 'content-type': type, 'content-disposition': `attachment; filename="${name.replace(/[^\w.-]+/g, '_')}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } })
 const json = (value: unknown, name: string) => attachment(JSON.stringify(value, null, 2), 'application/json; charset=utf-8', name)
+
+api.post('/api/lodge/prospect-capture/preview', async c => {
+  const { state, actor } = await context(c)
+  person(actor)
+  return c.json(await previewProspect(state, actor, await body(c, 50000)))
+})
+api.post('/api/lodge/prospect-capture/save', async c => {
+  const { state, actor } = await context(c)
+  person(actor)
+  const result = await saveProspect(state, actor, await body(c, 50000))
+  await save(c.env.DB, state, actor)
+  return c.json(result, 201)
+})
 
 api.post('/api/lodge/capture/address', async c => {
   const { state, actor } = await context(c)

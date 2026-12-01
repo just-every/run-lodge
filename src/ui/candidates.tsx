@@ -1,5 +1,6 @@
 import { ResumeIntake } from './resumes/intake'
 import type { PageProps } from './app'
+import { ProspectCapture, type ProspectDraft } from './prospect-capture'
 import { since, slot } from './format'
 import { count, person } from './names'
 import { Check, Field, fileFrom, Form, readFile, Status, Table, type D } from './shared'
@@ -19,12 +20,17 @@ function nextStep(w: D, app: D) {
   return app.panel?.length && app.panel.every((p: D) => p.submitted) ? 'Decide: advance or reject' : 'Screen and score'
 }
 
-export function Candidates({ w, mutate, go }: PageProps) {
+export function Candidates({ w, mutate, go, reload, prospect, dismissProspect }: PageProps & { prospect: ProspectDraft | null; dismissProspect: () => void }) {
   const admin = w.actor.owner || w.actor.roles.includes('admin')
   const openVacancies = w.vacancies.filter((v: D) => (v.manages || v.sources) && v.status === 'open')
   const name = (id: string) => w.candidates.find((c: D) => c.id === id)?.name ?? id
   return <div className="page">
     <h1>Candidates</h1>
+    {prospect && <ProspectCapture draft={prospect} dismiss={dismissProspect} w={w} go={go} reload={reload} />}
+    {!w.actor.agent && (admin || w.actor.roles.includes('manager') || w.prospectCaptureJobs.length > 0) && <details><summary>Capture a prospect from Chrome or Edge</summary>
+      <p>In your Lodge checkout, load <code>extensions/lodge-prospect</code> as an unpacked extension from the browser’s Extensions page. In its options, save this workspace address.</p>
+      <p>With Lodge signed in, highlight text on a profile page and click the Lodge extension in the toolbar.</p>
+    </details>}
     <ResumeIntake w={w} mutate={mutate} />
     <details><summary>Add a candidate</summary>
       <Form label="Add candidate" reset onSubmit={async (x, form) => {

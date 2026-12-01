@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lodge Prospect Capture</title>
+</head>
+<body>
+  <main>
+    <h1>Lodge Prospect Capture</h1>
+    <p id="unavailable" role="alert" hidden>Capture is unavailable on that tab. Open an ordinary web page and try again.</p>
+    <p>Enter the address of your Lodge workspace and sign in there first. On a profile page, highlight the text you want, then click the Lodge extension in the toolbar to review it.</p>
+    <form>
+      <label for="origin">Lodge workspace URL</label>
+      <input id="origin" type="url" placeholder="https://lodge.example.com" required>
+      <button>Save workspace</button>
+    </form>
+    <p id="status" role="status"></p>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>
