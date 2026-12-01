@@ -40,6 +40,11 @@ removes access)** stops their access at once and keeps everything they did.
    candidate contact details or right-to-work documents, export vacancy history,
    or change business settings.
 
+If you are rehearsing both roles on one computer and already have a working
+owner dev link, open it yourself in a second browser profile. In that profile,
+visit `/signin` and choose **Sign in as** followed by the teammate's name.
+The original profile keeps the owner session.
+
 A restored installation retains native identities and memberships. Use a fresh
 sign-in after restore. With a configured mail provider, regular teammates use
 their own invitation or sign-in link instead of local dev sign-in.
