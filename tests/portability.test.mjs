@@ -131,6 +131,12 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   }
   const removeAgency = (items, kind, id) => items.splice(items.findIndex(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === kind && i.row.id === id), 1)
   const mutations = [
+   ['active archived webhook', (_d,_b,items) => changeAgency(items, 'stage-webhook', webhookId, { revokedAt: null })],
+   ['detached webhook delivery', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { event: 'missing-stage-event' })],
+   ['altered webhook payload', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { to: 'another-stage' })],
+   ['empty webhook history', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { attempts: [] })],
+   ['malformed webhook history', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { attempts: { status: 'accepted' } })],
+   ['live archived attempt', (_d,_b,items) => changeAgency(items, 'stage-webhook-delivery', delivered.id, { attempts: [{ ...delivered.attempts[0], status: 'sending' }, ...delivered.attempts] })],
    ['missing listing post', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { post: 'missing-post' })],
    ['missing listing reviewer', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { reviewedBy: 'missing-reviewer' })],
    ['active restored listing review', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { enabled: true })],
@@ -240,7 +246,8 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.deepEqual((await dst.send('/api/lodge/integrations', undefined, owner)).value.credentials, [])
   const restoredWebhook = (await dst.send('/api/lodge/integrations', undefined, owner)).value.webhooks.find(x => x.id === webhookId)
   assert.ok(restoredWebhook.revokedAt, 'restoring a subscription does not restore delivery authority')
-  assert.deepEqual(restoredWebhook.deliveries.map(x => [x.event, x.status]), [[delivered.event, 'accepted']])
+  assert.equal(restoredWebhook.active, false)
+  assert.deepEqual(restoredWebhook.deliveries, [delivered])
   assert.equal((await dst.send('/api/lodge/integrations/webhooks/' + webhookId + '/events/' + delivered.event + '/replay', {}, owner)).status, 409)
   assert.deepEqual((await dst.send('/api/lodge/audit', undefined, owner)).value.events, audit.events)
   const download = await dst.send('/api/lodge/download/document/' + doc.id, undefined, owner)

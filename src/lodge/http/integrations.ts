@@ -15,7 +15,7 @@ integrationManagement.get('/', async c => {
   requireManagement(actor)
   const jobs = state.all('vacancy').filter(v => cleared(actor, v, 'confidential') && can(state, actor, v, 'settings'))
     .map(v => ({ id: v.id, title: v.title, imported: !!v.imported, stages: (v.stages ?? []).map((stage: Data) => ({ id: stage.id, name: stage.name })) }))
-  return c.json({ credentials: await credentialList(c.env.DB, actor), jobs, webhooks: stageWebhookView(state, actor) })
+  return c.json({ credentials: await credentialList(c.env.DB, actor), jobs, webhooks: await stageWebhookView(state, c.env, actor) })
 })
 const readInput = async (c: C) => {
   requireThat(Number(c.req.header('content-length') ?? 0) <= 16000, 'Request too large', 413)
@@ -47,8 +47,8 @@ integrationManagement.post('/webhooks/:id/revoke', async c => {
 })
 integrationManagement.post('/webhooks/:id/events/:event/replay', async c => {
   const session = await signedIn(c.req.raw, c.env), state = await load(c.env.DB), actor = actorFor(session, state)
-  const result = replayStageWebhook(state, actor, c.req.param('id'), c.req.param('event'))
-  await save(c.env.DB, state, actor)
+  const { result, guard } = await replayStageWebhook(state, c.env, actor, c.req.param('id'), c.req.param('event'))
+  await save(c.env.DB, state, actor, [guard])
   return c.json(result, 202)
 })
 

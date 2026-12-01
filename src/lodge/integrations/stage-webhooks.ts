@@ -1,10 +1,10 @@
 import type { Bindings } from '../../auth.server'
 import { can, canSeeApplication, cleared, isAdmin, managesVacancy } from '../core/access'
 import type { State } from '../core/state'
-import { currentHuman } from '../core/store'
+import { actorFor, currentHuman } from '../core/store'
 import { Fault, list, now, requireThat, sha256, text, uid, type Actor } from '../core/types'
 import { newStageChanges } from '../records/pipeline'
-import { requireJobs } from './credentials'
+import { authorizingSession, requireJobs } from './credentials'
 
 export const SUBSCRIPTION = 'stage-webhook'
 export const DELIVERY = 'stage-webhook-delivery'
@@ -106,6 +106,20 @@ export function subscription(state: State, id: string) {
   return state.find(SUBSCRIPTION, id) as Subscription | undefined
 }
 
+export async function activeWebhookAuthor(state: State, env: Bindings, webhook: Subscription) {
+  if (webhook.revokedAt || env.RER_DEMO === '1') return
+  const authorization = await authorizingSession(env.DB, webhook.authorSession, webhook.authorId)
+  if (!authorization) return
+  const { session, guard } = authorization
+  if (session.kind === 'dev' && (env.AUTH_LOCAL !== 'true' || !env.RER_DEV_KEY || env.RER_DEV_IDENTITY === 'off')) return
+  try {
+    const actor = actorFor(session, state)
+    if (!actor.agent && isAdmin(actor) && actor.email === webhook.author) return { actor, guard }
+  } catch (error) {
+    if (!(error instanceof Fault)) throw error
+  }
+}
+
 function ownWebhook(state: State, actor: Actor, id: string) {
   requireManager(actor)
   const webhook = subscription(state, id)
@@ -170,7 +184,7 @@ export function latestAttempt(delivery: Delivery): Attempt {
   return attempt
 }
 
-export function stageWebhookView(state: State, actor: Actor) {
+export async function stageWebhookView(state: State, env: Bindings, actor: Actor) {
   requireManager(actor)
   const webhooks = (state.all(SUBSCRIPTION) as Subscription[]).filter(webhook => webhook.authorId === actor.id)
   const owned = new Set(webhooks.map(webhook => webhook.id))
@@ -178,18 +192,24 @@ export function stageWebhookView(state: State, actor: Actor) {
     mayShareStage(state, actor, delivery.application, delivery.job))
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || b.id.localeCompare(a.id))
     .map(delivery => { const attempt = latestAttempt(delivery); return { ...delivery, status: attempt.status, attempts: [...delivery.attempts.slice(0, -1), attempt] } })
-  return webhooks.map(webhook => ({ ...webhookMetadata(webhook), deliveries: deliveries.filter(delivery => delivery.subscription === webhook.id) }))
+  return Promise.all(webhooks.map(async webhook => {
+    const active = !!await activeWebhookAuthor(state, env, webhook) && !!await signingSecret(env, webhook)
+    return { ...webhookMetadata(webhook), active, deliveries: deliveries.filter(delivery => delivery.subscription === webhook.id) }
+  }))
 }
 
-export function replayStageWebhook(state: State, actor: Actor, id: string, eventId: string) {
+export async function replayStageWebhook(state: State, env: Bindings, actor: Actor, id: string, eventId: string) {
   const webhook = ownWebhook(state, actor, id)
   const delivery = state.find(DELIVERY, id + ':' + eventId) as Delivery | undefined
   requireThat(delivery && webhook.jobs.includes(delivery.job) && mayShareStage(state, actor, delivery.application, delivery.job), 'Webhook event not found', 404)
   requireThat(!webhook.revokedAt, 'This webhook is revoked', 409)
+  const authorization = await activeWebhookAuthor(state, env, webhook)
+  requireThat(authorization, 'The authorizing sign-in is no longer active. Approve a new webhook to resume delivery.', 409)
+  requireThat(await signingSecret(env, webhook), 'The signing key is unavailable. Approve a new webhook to resume delivery.', 409)
   const last = latestAttempt(delivery)
   requireThat(last.status !== 'queued' && last.status !== 'sending', 'A delivery attempt is already in progress', 409)
   const attempt = queuedAttempt()
   state.put(DELIVERY, delivery.id, { ...delivery, status: attempt.status, attempts: [...delivery.attempts.slice(0, -1), last, attempt] })
   state.audit(actor, 'stage-webhook-replay-queued', 'application:' + delivery.application, { subscription: id, eventId, attemptId: attempt.id })
-  return { eventId, attemptId: attempt.id }
+  return { result: { eventId, attemptId: attempt.id }, guard: authorization.guard }
 }

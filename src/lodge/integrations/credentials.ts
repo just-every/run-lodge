@@ -1,6 +1,6 @@
 import { devAdmitted } from '../../modules/operator-auth/dev-admission.mjs'
 import { AuthStore } from '../../modules/operator-auth/accounts/store.mjs'
-import { actorFor, load, save, type Session } from '../core/store'
+import { actorFor, load, save } from '../core/store'
 import { can, canReview, cleared, isAdmin, managesVacancy } from '../core/access'
 import type { State } from '../core/state'
 import { requireThat, text, list, oneOf, now, sha256, uid, type Actor, type Data } from '../core/types'
@@ -59,7 +59,13 @@ export async function manageCredential(db: D1Database, state: State, actor: Acto
 /** Reuse Base's live session validation, including provider pins and deprovisioning. */
 export async function authorizingSession(db: D1Database, sessionId: string, authorId: string) {
   const native = await db.prepare('SELECT token_hash FROM oa_sessions WHERE id=? AND operator_id=?').bind(sessionId, authorId).first<{ token_hash: string }>()
-  return native ? await new AuthStore(db).session(native.token_hash, Date.now()) as Session | null : null
+  if (!native) return null
+  const store = new AuthStore(db)
+  const session = await store.session(native.token_hash, Date.now())
+  if (!session) return null
+  const { sql, args } = store.actorFence({ ...session, hash: native.token_hash }, Date.now())
+  const guard = db.prepare(`INSERT INTO l_guard SELECT CASE WHEN (${sql}) THEN 1 ELSE 0 END`).bind(...args)
+  return { session, guard }
 }
 
 export async function integrationContext(db: D1Database, request: Request) {
@@ -67,7 +73,7 @@ export async function integrationContext(db: D1Database, request: Request) {
   requireThat(authorization && /^Bearer lodge-app\.[a-f0-9]{64}$/.test(authorization), 'App credential required', 401)
   const row = await db.prepare('SELECT * FROM l_app_credentials WHERE token_hash=? AND revoked_at IS NULL').bind(await sha256(authorization.slice(7))).first<Credential>()
   requireThat(row, 'App credential is no longer active', 401)
-  const session = await authorizingSession(db, row.author_session, row.author_id)
+  const session = (await authorizingSession(db, row.author_session, row.author_id))?.session
   requireThat(session && (session.kind !== 'dev' || await devAdmitted(request)), 'Authorizing session is no longer active', 401)
   const state = await load(db), actor = actorFor(session, state)
   requireThat(!actor.agent && canReview(actor), 'Recruiting membership required', 403)

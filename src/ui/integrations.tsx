@@ -57,7 +57,7 @@ export function Integrations() {
         {!view.webhooks.length && <p>No stage-change webhooks subscribed.</p>}
         {view.webhooks.map((webhook: D) => <section key={webhook.id} aria-label={'Webhook ' + webhook.name}>
           <h4>{webhook.name}</h4>
-          <p>{webhook.revokedAt ? 'Revoked' : webhook.host} · Jobs {webhook.jobs.map((id: string) => view.jobs.find((job: D) => job.id === id)?.title ?? 'Unavailable job').join(', ')}</p>
+          <p>{webhook.revokedAt ? 'Revoked' : webhook.active ? webhook.host : 'Inactive · Approve a new webhook to resume delivery'} · Jobs {webhook.jobs.map((id: string) => view.jobs.find((job: D) => job.id === id)?.title ?? 'Unavailable job').join(', ')}</p>
           {!webhook.revokedAt && <Form label={'Revoke webhook ' + webhook.name} onSubmit={() => manage('/webhooks/' + webhook.id + '/revoke', {})} />}
           {webhook.deliveries.length ? webhook.deliveries.map((delivery: D) => {
             const job = view.jobs.find((job: D) => job.id === delivery.job)
@@ -72,7 +72,7 @@ export function Integrations() {
                   <td>{attemptStatus[attempt.status]}{attempt.httpStatus ? ' · HTTP ' + attempt.httpStatus : ''}{attempt.message ? ' · ' + attempt.message : ''}</td>
                 </tr>)}
               </Table>
-              {!webhook.revokedAt && !['queued', 'sending'].includes(delivery.status) && <Form label="Replay event"
+              {webhook.active && !['queued', 'sending'].includes(delivery.status) && <Form label="Replay event"
                 onSubmit={() => manage('/webhooks/' + webhook.id + '/events/' + delivery.event + '/replay', {})} />}
             </details>
           }) : <p>No delivery attempts yet.</p>}

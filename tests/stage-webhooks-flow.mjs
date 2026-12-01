@@ -23,7 +23,8 @@ export async function checkStageWebhooks(t) {
       const persisted = await h.db.prepare("SELECT value FROM l_records WHERE kind='stage-event' AND id=?").bind(event.id).first()
       received.push({ body, event, verified, timestamp, eventId: request.headers['x-lodge-event-id'], committedTo: persisted && JSON.parse(persisted.value).to })
       if (verified) downstream.add(event.id)
-      response.writeHead(verified ? (received.length === 1 ? 503 : 204) : 401).end()
+      if (verified && received.length === 1) response.writeHead(307, { location: 'https://receiver.example.com/redirected' }).end()
+      else response.writeHead(verified ? 204 : 401).end()
     } catch (error) { receiverErrors.push(error.name); response.writeHead(500).end() }
   })
   server.listen(0, '127.0.0.1')
@@ -38,7 +39,7 @@ export async function checkStageWebhooks(t) {
     assert.equal(request.headers.has('authorization'), false)
     const headers = Object.fromEntries(['content-type', 'x-lodge-event-id', 'x-lodge-timestamp', 'x-lodge-signature']
       .map(name => [name, request.headers.get(name)]))
-    return fetch(localReceiver, { method: request.method, headers, body: await request.text() })
+    return fetch(localReceiver, { method: request.method, headers, body: await request.text(), redirect: 'manual' })
   } })
   t.after(() => h.close())
 
@@ -69,8 +70,8 @@ export async function checkStageWebhooks(t) {
   assert.equal(issued.headers.get('cache-control'), 'no-store')
   assert.deepEqual(issued.value.webhook.jobs, [job.id, secondJob.id])
   const sub = issued.value.webhook.id
-  const get = async () => {
-    const response = await h.send(integrationsPath, undefined, admin)
+  const get = async (cookie = admin) => {
+    const response = await h.send(integrationsPath, undefined, cookie)
     assert.equal(response.status, 200)
     assert.ok(!response.text.includes(secret), 'management never reads back the signing secret')
     return response.value.webhooks.find(webhook => webhook.id === sub)
@@ -111,7 +112,7 @@ export async function checkStageWebhooks(t) {
     application: candidate.application.id, job: job.id, from: candidate.application.stage, to: job.stages[1].id })
   const failed = (await get()).deliveries[0]
   assert.equal(failed.event, first.event.id)
-  assert.deepEqual(failed.attempts.map(a => [a.status, a.httpStatus]), [['failed', 503]])
+  assert.deepEqual(failed.attempts.map(a => [a.status, a.httpStatus]), [['failed', 307]], 'Lodge does not follow a receiver redirect')
   const replay = path + '/' + sub + '/events/' + first.event.id + '/replay'
   assert.equal((await h.send(replay, {}, h.owner)).status, 404, 'another admin cannot assume endpoint approval')
 
@@ -123,7 +124,8 @@ export async function checkStageWebhooks(t) {
   assert.equal(received.length, 1)
   await h.command('candidate-privacy', { id: candidate.candidate.id, private: false, namedPeople: [] })
 
-  const retried = await h.send(replay, {}, admin)
+  const secondSignIn = await h.signIn(adminEmail)
+  const retried = await h.send(replay, {}, secondSignIn)
   assert.equal(retried.status, 202)
   assert.equal(retried.value.eventId, first.event.id)
   assert.equal(received.length, 2)
@@ -132,7 +134,7 @@ export async function checkStageWebhooks(t) {
   assert.equal(received[1].eventId, first.event.id)
   assert.equal(downstream.size, 1, 'a receiver can deduplicate retries by stable event ID')
   const replayed = (await get()).deliveries[0]
-  assert.deepEqual(replayed.attempts.map(a => [a.status, a.httpStatus]), [['failed', 503], ['accepted', 204]])
+  assert.deepEqual(replayed.attempts.map(a => [a.status, a.httpStatus]), [['failed', 307], ['accepted', 204]])
   assert.equal(replayed.attempts[1].id, retried.value.attemptId)
   assert.notEqual(replayed.attempts[0].id, replayed.attempts[1].id)
 
@@ -141,15 +143,21 @@ export async function checkStageWebhooks(t) {
   assert.deepEqual(race.map(result => result.status).sort(), [200, 409])
   assert.equal(received.length, 3)
   assert.equal(received[2].event.job, secondJob.id)
-  assert.equal((await h.send(path + '/' + sub + '/revoke', {}, admin)).status, 200)
-  assert.equal((await h.send(replay, {}, admin)).status, 409)
+  assert.equal((await h.send('/auth/signout', {}, admin)).status, 204)
+  assert.equal((await get(secondSignIn)).active, false)
+  assert.equal((await h.send(replay, {}, secondSignIn)).status, 409, 'a new sign-in does not revive the original approval')
+  assert.deepEqual((await get(secondSignIn)).deliveries.find(item => item.event === first.event.id).attempts, replayed.attempts)
   await move(second, secondJob.stages[2].id)
   assert.equal(received.length, 3)
+  const stopped = (await get(secondSignIn)).deliveries.find(item => item.status === 'withheld')
+  assert.equal(stopped.application, second.application.id)
+  assert.equal((await h.send(path + '/' + sub + '/revoke', {}, secondSignIn)).status, 200)
+  assert.equal((await h.send(replay, {}, secondSignIn)).status, 409)
 
   await h.command('move', { application: candidate.application.id, to: 'withdrawn', closeReason: 'other-offer', reason: 'Candidate withdrew' })
   const erased = await h.send('/api/lodge/delete-candidate', { candidate: candidate.candidate.id, confirm: candidate.candidate.name, reason: 'Candidate request' }, h.owner)
   assert.equal(erased.status, 200)
-  const history = await get()
+  const history = await get(secondSignIn)
   assert.ok(history.revokedAt)
-  assert.deepEqual(history.deliveries.map(item => item.application), [second.application.id])
+  assert.deepEqual(history.deliveries.map(item => item.application), [second.application.id, second.application.id])
 }

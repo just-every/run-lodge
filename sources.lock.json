@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "101f4da2880385ab7327dfc9f3a6aad0c017ba51901fb3f4997020d5831229ac",
+      "sha256": "af12c5d4c9c280155fb91e7e45208552683aa4a3d38f8cd1c9b511144b58dbc7",
       "executable": false
     },
     "agent-surface.json": {
@@ -159,7 +159,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "848af71d0be58dba819697f48b8fb3bf8d5f8f573860c66dfa9fbbb728d640bd",
+      "sha256": "ffdae9985a5893444c2a0c6324c9aa5aa6d4a978bcab0e561f152ea787458ff2",
       "executable": false
     },
     "base-copies.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "6cb661aad4f3afca62dbe8b1afa9d3a5959964000daf4e1ca02e541be6277337",
+      "sha256": "45405a993eed82bee3aa4a8f06122e6d145b6730fdc4fc0b483bbe57c77e65fa",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e471d293b53970746853cf6b7d0132073ea3961110acd82e40a7a837a4e5bfbc",
+      "sha256": "82328c9a434d7501ac11e1dfbc67ef64301dd050fb5f373f4449362bd7375478",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "25400103e41cb86648fe0ea36aacdbe1867aeae049acb0487f74a92beceaa5aa",
+      "sha256": "09245f67e3a54b8047f57351ff249f2f7579a86d4fd43c2f775da94341b549fa",
       "executable": false
     },
     "scripts/installer/referral-policy.mjs": {
@@ -1607,7 +1607,7 @@
       "executable": false
     },
     "src/lodge/http/integrations.ts": {
-      "sha256": "feb29d89f004cc7727eec2f4cf2a7ea298054656cbcc749e1cdfeee237b6ff83",
+      "sha256": "fdd73866d60bccab22670a1295e50561ab7b6d9f0193393cdc78dd8de1a9d5b4",
       "executable": false
     },
     "src/lodge/http/privacy-pages.ts": {
@@ -1623,19 +1623,19 @@
       "executable": false
     },
     "src/lodge/integrations/auth-store.d.ts": {
-      "sha256": "4c41b160344c27af151939c56f0000bc5efdef80304a2c50bff263e23ef608ab",
+      "sha256": "5da4927327cabf7d7cd8252742ad4db9def8575d2b72497df498fbfb08386ba2",
       "executable": false
     },
     "src/lodge/integrations/credentials.ts": {
-      "sha256": "888250467041acafba5832487ec38088f69ae09acc2bb0f043610b9845c403a9",
+      "sha256": "dd5bcee65ef9007cdf86ce15bab3913c0dc8d6763c433967acbc191bd92e6d2e",
       "executable": false
     },
     "src/lodge/integrations/deliver-stage-webhooks.ts": {
-      "sha256": "7f1537c42d4be615827ec8eed86ec13d41af79887b4b0ea243b02ba45cc5db60",
+      "sha256": "a154712a06396b3ebea9c38b88af63f7962df8429f7c201e063f057df35f0bd7",
       "executable": false
     },
     "src/lodge/integrations/stage-webhooks.ts": {
-      "sha256": "dde228235ef4236d236ebbd074392f4090a26beda58ae65123aa13ca496d4490",
+      "sha256": "5d21876c4085d1ec80d9c795f4ec254e751d01c13bec2755948f0a92cbe4f6ea",
       "executable": false
     },
     "src/lodge/languages/copy.ts": {
@@ -4523,7 +4523,7 @@
       "executable": false
     },
     "src/ui/integrations.tsx": {
-      "sha256": "5aee70d666a4a7def6e88ef626c91313512f9b69b618ef586a6143244ff51f73",
+      "sha256": "be80b36b59a84b3ebdc7acad762d87eef61d61657e43d672c58ceb142c48edde",
       "executable": false
     },
     "src/ui/internal.tsx": {
@@ -5139,7 +5139,7 @@
       "executable": false
     },
     "tests/integrations-browser.mjs": {
-      "sha256": "a019b42cd1bf1cdfe763aed003e14945ea0d62e853a0d317b2f4995a85375a74",
+      "sha256": "ba42ca24563e089a7cbf4a5f94831b7ae5fa412d66306b6e5298c84c354233e2",
       "executable": false
     },
     "tests/interview-day-browser.mjs": {
@@ -5231,7 +5231,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "f7e118660a208de73e9b11ed6d755ac304e36a6cb1fa2d4c603dce5c01a05c2f",
+      "sha256": "6642a13a0ae78ad155dc6c5bb711fe76f92cb6bd6e265672ea70aa4401f260f9",
       "executable": false
     },
     "tests/posts-page.mjs": {
@@ -5347,7 +5347,7 @@
       "executable": false
     },
     "tests/stage-webhooks-flow.mjs": {
-      "sha256": "1177e61b845f672e63b1e83e12d72f965d925a8ccc7cb0c22a1691530d4393e0",
+      "sha256": "30eb96d6f1d03bfc4066045328a6a283db2afac034dab6add1a291e9233588f1",
       "executable": false
     },
     "tests/surveys-driver.mjs": {

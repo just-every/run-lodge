@@ -1,9 +1,8 @@
 import { runtimeBindings, type Bindings } from '../../auth.server'
 import type { State } from '../core/state'
-import { actorFor, load, save } from '../core/store'
+import { load, save } from '../core/store'
 import { Fault, now } from '../core/types'
-import { authorizingSession } from './credentials'
-import { DELIVERY, mayShareStage, signingSecret, subscription, webhookEndpoint, webhookHmac, type Attempt, type Delivery } from './stage-webhooks'
+import { activeWebhookAuthor, DELIVERY, mayShareStage, signingSecret, subscription, webhookEndpoint, webhookHmac, type Attempt, type Delivery } from './stage-webhooks'
 
 function updateAttempt(state: State, delivery: Delivery, attempt: Attempt) {
   state.put(DELIVERY, delivery.id, { ...delivery, status: attempt.status, attempts: [...delivery.attempts.slice(0, -1), attempt] })
@@ -12,24 +11,16 @@ function updateAttempt(state: State, delivery: Delivery, attempt: Attempt) {
   })
 }
 
-async function authorFor(state: State, env: Bindings, sessionId: string, authorId: string) {
-  const session = await authorizingSession(env.DB, sessionId, authorId)
-  if (!session || (session.kind === 'dev' && (env.AUTH_LOCAL !== 'true' || !env.RER_DEV_KEY || env.RER_DEV_IDENTITY === 'off'))) return
-  try { return actorFor(session, state) } catch (error) {
-    if (!(error instanceof Fault)) throw error
-  }
-}
-
 async function deliver(env: Bindings, id: string) {
   const state = await load(env.DB), delivery = state.find(DELIVERY, id) as Delivery | undefined
   if (!delivery || delivery.status !== 'queued') return
   const attempt = delivery.attempts.at(-1)!
   const webhook = subscription(state, delivery.subscription)
-  const actor = webhook && !webhook.revokedAt && await authorFor(state, env, webhook.authorSession, webhook.authorId)
-  const eligible = webhook && actor && actor.email === webhook.author && webhook.jobs.includes(delivery.job) &&
-    mayShareStage(state, actor, delivery.application, delivery.job)
+  const authorization = webhook && await activeWebhookAuthor(state, env, webhook)
+  const eligible = webhook && authorization && webhook.jobs.includes(delivery.job) &&
+    mayShareStage(state, authorization.actor, delivery.application, delivery.job)
   const secret = eligible ? await signingSecret(env, webhook) : undefined
-  if (!eligible || !secret) {
+  if (!authorization || !eligible || !secret) {
     updateAttempt(state, delivery, { ...attempt, status: 'withheld', finishedAt: now(), message: eligible ? 'Signing key is unavailable' : 'The endpoint approval or job access is no longer active' })
     await save(env.DB, state, null)
     return
@@ -42,7 +33,7 @@ async function deliver(env: Bindings, id: string) {
   const started = { ...attempt, status: 'sending' as const, startedAt: now() }
   updateAttempt(state, delivery, started)
   // Fences the approving actor, records and this delivery. Only the winning claim may POST.
-  await save(env.DB, state, actor)
+  await save(env.DB, state, authorization.actor, [authorization.guard])
 
   let outcome: Pick<Attempt, 'status' | 'message' | 'httpStatus'>
   try {

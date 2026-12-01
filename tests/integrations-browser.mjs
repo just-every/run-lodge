@@ -41,7 +41,7 @@ export async function integrationsPage(browser, { root, origin, run, evidence, o
     await entry.getByRole('button', { name: 'Rotate Synthetic browser reader', exact: true }).click()
     await tokenControl.waitFor()
     const rotated = await tokenControl.inputValue()
-    assert.notEqual(rotated, firstToken)
+    assert.ok(rotated !== firstToken, 'rotation issued a different credential')
     const read = token => owner.context.request.get(origin + '/api/integrations/v1/applications', { headers: { authorization: 'Bearer ' + token } })
     assert.equal((await read(firstToken)).status(), 401)
     assert.equal((await read(rotated)).status(), 200)

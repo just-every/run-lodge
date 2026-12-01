@@ -877,11 +877,13 @@ Lodge cannot retract records already downloaded into another system.
 In Settings under Application integrations, a human owner or hiring admin
 approves an exact public HTTPS endpoint and specifies its jobs. Copy the signing
 secret when Lodge displays it. Endpoint approval uses the approver's current
-permissions and native sign-in. A revoked or expired sign-in stops delivery.
-Changing the endpoint or job selection requires a new subscription.
+permissions and the native session that authorized the subscription. When that
+session ends, Settings shows the subscription as inactive and replay returns
+409. Approve a new subscription to resume delivery or change its scope.
 
 - `GET /api/lodge/integrations` includes the signed-in admin's own subscriptions
-  and currently visible delivery history. Each attempt records its time, outcome
+and currently visible delivery history. `active` reports whether the approval
+and signing key are still available. Each attempt records its time, outcome
   and HTTP status when available. Lodge reports 2xx as accepted by the endpoint.
 - `POST /api/lodge/integrations/webhooks` accepts `name`, `endpoint`, a nonempty
   `jobs` array of job IDs and `approved: true`. It returns the subscription and
@@ -898,7 +900,11 @@ The application and job values are IDs. The transition values are stage IDs
 or lifecycle statuses such as `withdrawn`. Intake and imported history are
 inert. The endpoint receives no candidate identity, contact details, decision
 reasons or notes. Lodge checks job and candidate access again before delivery
-and replay. An archived subscription requires fresh approval on restore.
+and replay. Lodge does not follow receiver redirects. Installation archives
+keep delivery history and subscription names and job selections. They omit
+endpoint URLs, signing material and authorizing session IDs. On export, queued
+attempts become withheld and sending attempts become uncertain. Restored
+subscriptions are inactive, and a new subscription only receives future events.
 
 To verify the POST, read the Unix-seconds `X-Lodge-Timestamp` header and reject
 timestamps outside your tolerance window. With the UTF-8 signing secret as the
