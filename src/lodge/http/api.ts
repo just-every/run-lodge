@@ -50,7 +50,7 @@ import { auditQuery, auditTrail } from '../views/audit'
 import { deleteCandidate } from '../records/retention'
 import { erasureTransfers } from '../records/erasure-transfers'
 import { retentionUntil } from '../records/candidates'
-import { importJobs, imports } from '../move-in/imports'
+import { importJobs, importOriginal, imports } from '../move-in/imports'
 import { deploymentHealth } from '../../base/deployment-health'
 import { requireIntake } from '../resumes/intake'
 import { boardApi } from './board'
@@ -499,6 +499,14 @@ api.get('/api/lodge/download/take-home/:id', async c => {
 api.get('/api/lodge/download/references/:id', async c => {
   const { state, actor } = await context(c)
   return recorded(c, state, actor, json(referenceExport(state, actor, c.req.param('id')), 'manual-references.json'))
+})
+
+api.get('/api/lodge/download/import/:id/:digest', async c => {
+  const { state, actor } = await context(c)
+  const { id, digest } = c.req.param()
+  const file = await importOriginal(c.env.DB, actor, id, digest)
+  state.audit(actor, 'import-original-downloaded', 'import:' + id)
+  return recorded(c, state, actor, attachment(file.bytes as Uint8Array<ArrayBuffer>, 'text/csv', file.name))
 })
 
 api.get('/api/lodge/download/vacancy/:id', async c => {

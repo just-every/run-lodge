@@ -10,6 +10,13 @@ export interface Report {
   orphanedAttachments: string[]
   missingAttachments: { candidate: string; name: string; file: string }[]
   notes: string[]
+  csvCoverage?: {
+    file: string
+    rows: number
+    unreadable: number
+    originalRetained: boolean
+    unmapped: { column: string; populated: number }[]
+  }[]
 }
 
 export interface Built { source: SourceBundle; mapping: ImportMapping; report: Report }

@@ -12,6 +12,14 @@ const REQUIRED = {
   opportunities: ['Opportunity ID', 'Contact ID', 'Contact Name', 'Created At (UTC)', 'Posting ID', 'Posting Title', 'Current Stage Name'],
   postings: ['Posting ID', 'Posting Title', 'Date Created (UTC)', 'Status'],
 }
+const MAPPED = {
+  opportunities: new Set([...REQUIRED.opportunities, 'Emails', 'Phones', 'Location', 'Origin', 'Sources',
+    'Application Sources', 'Tags', 'Applied At (UTC)', 'Posting Location', 'Posting Department',
+    'Posting Team', 'Posting Work Type', 'Is Opportunity Archived', 'Archive Reason', 'Archived At (UTC)',
+    'Hired At (UTC)', 'Current Stage ID', 'Stage Entered At (UTC)', 'Stage Name', 'Entered Stage Event At (UTC)']),
+  postings: new Set([...REQUIRED.postings, 'Posting Team', 'Posting Commitment', 'Posting Location',
+    'Description', 'Additional', 'Visibility', 'Posting Department', 'State']),
+}
 const FILENAMES = { opportunities: 'Opportunities.csv', postings: 'Job Postings.csv' }
 type Table = { artifact: SourceArtifact; rows: CsvRow[]; malformed: { line: number; reason: string }[] }
 
@@ -47,13 +55,16 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
   const zipped = /\.zip$/i.test(filename)
   requireThat(zipped || /\.csv$/i.test(filename), 'Choose the Lever Opportunities CSV or a ZIP of the two reports')
   const files = zipped ? await readZip(bytes) : [{ name: filename, bytes }]
-  const report: Report = {
+  const report: Report & { csvCoverage: NonNullable<Report['csvCoverage']> } = {
     package: { name: filename, files: files.length, bytes: bytes.length },
     areas: {}, quarantined: [], omitted: [
       { file: 'Files and other Lever reports', reason: 'This import carries postings, contacts and opportunity history. Resumes, notes, feedback, interviews, offers and communications need a separate migration.' },
     ],
-    orphanedAttachments: [], missingAttachments: [],
-    notes: ['Visual Insights does not identify private contacts or confidential postings in these CSV columns. Lodge imports the history with private access.'],
+    orphanedAttachments: [], missingAttachments: [], csvCoverage: [],
+    notes: [
+      'Lodge imports all Lever history with private access because these reports cannot establish confidentiality or access grants.',
+      'Lodge uses the first usable email and phone per contact and prefers Application Sources over Sources. Alternate values, general opportunity details and unmapped columns remain in the original CSVs.',
+    ],
   }
   const tables: Partial<Record<keyof typeof REQUIRED, Table>> = {}
   for (const file of files) {
@@ -73,6 +84,10 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
     }
     requireThat(!tables[kind], `Include one ${FILENAMES[kind]} report from one Lever environment`)
     requireThat(new Set(parsed.headers).size === parsed.headers.length, `${file.name} has repeated CSV headers`)
+    const unmapped = parsed.headers.filter(header => !MAPPED[kind].has(header))
+      .map(column => ({ column, populated: parsed.rows.filter(row => field(row, column) !== '').length }))
+      .filter(column => column.populated > 0)
+    report.csvCoverage.push({ file: file.name, rows: parsed.rows.length, unreadable: parsed.malformed.length, originalRetained: true, unmapped })
     tables[kind] = {
       ...parsed,
       artifact: { name: file.name, sha256: sha256(file.bytes), size: file.bytes.length, original: { status: 'available', base64: bytesToBase64(file.bytes) } },
@@ -114,7 +129,7 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
       continue
     }
     const value = {
-      title, createdAt, sourceState: field(row, 'State') || field(row, 'Status'),
+      title, createdAt, sourceState: field(row, 'State') || field(row, 'Status'), sourceStatus: field(row, 'Status'),
       sourceVisibility: field(row, 'Visibility'), department: field(row, 'Posting Department'),
       location: field(row, 'Posting Location'), sourceTeam: field(row, 'Posting Team'),
       sourceCommitment: field(row, 'Posting Commitment'),
@@ -133,7 +148,8 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
     const phone = field(row, 'Phones').split(/[,;]/)[0].trim()
     const createdAt = utc(field(row, 'Created At (UTC)')), appliedAt = utc(field(row, 'Applied At (UTC)'))
     const archivedAt = utc(field(row, 'Archived At (UTC)')), hiredAt = utc(field(row, 'Hired At (UTC)'))
-    const stage = field(row, 'Current Stage Name'), eventStage = field(row, 'Stage Name')
+    const stage = field(row, 'Current Stage Name'), stageSourceId = field(row, 'Current Stage ID'), eventStage = field(row, 'Stage Name')
+    const stageEnteredAt = utc(field(row, 'Stage Entered At (UTC)'))
     const eventAt = utc(field(row, 'Entered Stage Event At (UTC)'))
     const archived = field(row, 'Is Opportunity Archived').toLowerCase(), archiveReason = field(row, 'Archive Reason')
     const why = !ID.test(opportunity) || !ID.test(contact) || !name ? 'Opportunity needs an Opportunity ID, Contact ID and Contact Name'
@@ -142,7 +158,7 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
       : !['', 'yes', 'no', 'true', 'false', '1', '0'].includes(archived) ? 'Is Opportunity Archived is not a readable yes/no value'
       : eventAt !== null && !!eventStage !== !!eventAt ? 'Stage event needs both a Stage Name and an Entered Stage Event At (UTC) value'
       : null
-    if (why || createdAt === null || appliedAt === null || archivedAt === null || hiredAt === null || eventAt === null) {
+    if (why || createdAt === null || appliedAt === null || archivedAt === null || hiredAt === null || stageEnteredAt === null || eventAt === null) {
       reject(opportunities, row.line, why ?? 'Opportunity contains an invalid UTC date')
       return []
     }
@@ -150,7 +166,7 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
       : archivedAt || archiveReason || ['true', 'yes', '1'].includes(archived) ? 'archived'
       : ['false', 'no', '0'].includes(archived) ? 'open-in-source' : 'unknown'
     const source = field(row, 'Application Sources') || field(row, 'Sources')
-    return [{ row, opportunity, contact, posting, name, title, email, phone, createdAt, appliedAt, archivedAt, hiredAt, stage, eventStage, eventAt, archiveReason, outcome, source }]
+    return [{ row, opportunity, contact, posting, name, title, email, phone, createdAt, appliedAt, archivedAt, hiredAt, stage, stageSourceId, stageEnteredAt, eventStage, eventAt, archiveReason, outcome, source }]
   })
 
   const accepted = [...group(rows, row => row.opportunity).values()].flatMap(list => {
@@ -169,6 +185,9 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
     applicationRows.set(id, matching)
   }
   const linked = [...applicationRows.values()].flat()
+  if (applicationRows.size) report.notes.push(postings
+    ? 'For jobs present in both reports, job fields come from Job Postings. Opportunity rows can repeat contact, posting and stage details.'
+    : 'For each inferred job, Lodge uses the first accepted opportunity row for posting details.')
   const byPosting = group(linked, row => row.posting)
   const stageId = (stage: string) => 'lever-' + sha256(stage).slice(0, 16)
   for (const id of new Set([...foundPostings.keys(), ...byPosting.keys()])) {
@@ -194,7 +213,7 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
     let createdAt = '', latest = ''
     for (const row of list) {
       if (row.createdAt && (!createdAt || row.createdAt < createdAt)) createdAt = row.createdAt
-      for (const date of [row.createdAt, row.appliedAt, row.archivedAt, row.hiredAt, row.eventAt]) if (date > latest) latest = date
+      for (const date of [row.createdAt, row.appliedAt, row.archivedAt, row.hiredAt, row.stageEnteredAt, row.eventAt]) if (date > latest) latest = date
     }
     if (!latest) missingRetentionDate++
     effect('candidate', id, opportunities, first.row.line, {
@@ -214,7 +233,8 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
     const first = list[0], { contact, posting, stage, outcome, archiveReason, archivedAt, hiredAt, appliedAt, createdAt, source } = first
     effect('application', id, opportunities, first.row.line, {
       candidate: ref('candidate', contact), vacancy: ref('vacancy', posting), stage: stage ? stageId(stage) : '',
-      sourceStage: stage, status: 'imported', outcome, disqualificationReason: archiveReason, disqualifiedAt: archivedAt,
+      sourceStage: stage, sourceStageId: first.stageSourceId, sourceStageEnteredAt: first.stageEnteredAt,
+      sourceCreatedAt: createdAt, sourceAppliedAt: appliedAt, status: 'imported', outcome, disqualificationReason: archiveReason, disqualifiedAt: archivedAt,
       sourceHiredAt: hiredAt, submittedAt: appliedAt || createdAt, source: source || 'Lever',
       sourceOrigin: field(first.row, 'Origin'), tags: field(first.row, 'Tags'), rubricVersion: null, reviewers: [], feedbackReleased: false,
     })

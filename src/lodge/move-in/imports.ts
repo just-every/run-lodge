@@ -57,9 +57,15 @@ async function planFor(db: D1Database, a: Actor, b: Data, retainUntil: string, s
     : await lever.buildLever(filename, bytes, business?.retentionDays ?? 365)
   const ctx = context(db, a, importer, fence)
   const plan = await planD1Import(built.source, built.mapping, ctx)
+  if (importer === workable) return { report: built.report, plan, ctx, fingerprint: plan.fingerprint, operationKey: plan.fingerprint }
   // Bind the preview to the whole upload, including omitted files.
-  const fingerprint = importer === workable ? plan.fingerprint : sha256(plan.fingerprint + ':' + sha256(bytes))
-  return { report: built.report, plan, ctx, fingerprint }
+  const digest = sha256(bytes)
+  const fingerprint = sha256(plan.fingerprint + ':' + digest)
+  const operationKey = lever.NAMESPACE + ':' + digest
+  const prior = await db.prepare("SELECT id,fingerprint FROM ik_jobs WHERE destination='main' AND namespace=? AND principal_id=? AND operation_key=?")
+    .bind(lever.NAMESPACE, a.id, operationKey).first<{ id: string; fingerprint: string }>()
+  if (prior) built.report.notes.push('This upload already has a batch. Committing it again uses the original batch and mapping.')
+  return { report: built.report, plan, ctx, fingerprint, operationKey, prior }
 }
 
 const kitError = (error: unknown) => {
@@ -67,6 +73,24 @@ const kitError = (error: unknown) => {
   const message = String((error as Error)?.message ?? error)
   // Kit refusals are named conditions (changed authority, edits, busy targets), never retried here.
   return new Fault(409, 'The import could not continue: ' + message.split('\n')[0].slice(0, 300))
+}
+
+async function batchContext(db: D1Database, a: Actor, id: string) {
+  const batch = await db.prepare("SELECT namespace FROM ik_jobs WHERE id=? AND destination='main' AND principal_id=?").bind(id, a.id).first<{ namespace: string }>()
+  requireThat(batch && Object.hasOwn(IMPORTERS, batch.namespace), 'Import batch not found', 409)
+  return context(db, a, importerFor(batch.namespace))
+}
+
+export async function importOriginal(db: D1Database, a: Actor, id: string, digest: string) {
+  requireThat(a.owner, 'Only the owner moves data in', 403)
+  try {
+    const ctx = await batchContext(db, a, id)
+    requireThat(ctx.namespace === lever.NAMESPACE, 'Import file not found', 404)
+    const originals = await readD1ImportOriginals(id, ctx)
+    const file = originals.find(o => o.kind === 'artifact' && o.sha256 === digest)
+    requireThat(file?.original.status === 'retained', 'Import file not found', 404)
+    return { name: file.name, bytes: base64ToBytes(file.original.base64) }
+  } catch (error) { throw kitError(error) }
 }
 
 export async function imports(db: D1Database, a: Actor, op: string, b: Data, retainUntil: string, state: State) {
@@ -77,15 +101,14 @@ export async function imports(db: D1Database, a: Actor, op: string, b: Data, ret
       return { plan: summary(plan, fingerprint), report }
     }
     if (op === 'commit') {
-      const { plan, report, ctx, fingerprint } = await planFor(db, a, b, retainUntil, state)
+      const { plan, report, ctx, fingerprint, operationKey, prior } = await planFor(db, a, b, retainUntil, state)
       requireThat(b.fingerprint === fingerprint, 'The package or mapping changed since your preview; preview it again', 409)
-      const job = await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: plan.fingerprint, operationKey: plan.fingerprint })
-      return { job: await applyD1ImportBatches(job.id, ctx), report }
+      if (prior && prior.fingerprint !== plan.fingerprint) return { job: await readD1ImportJob(prior.id, ctx), report }
+      const job = await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: plan.fingerprint, operationKey })
+      return { job: ['queued', 'applying', 'failed', 'completed'].includes(job.state) ? await applyD1ImportBatches(job.id, ctx) : job, report }
     }
     requireThat(typeof b.id === 'string', 'Choose an import batch')
-    const batch = await db.prepare("SELECT namespace FROM ik_jobs WHERE id=? AND destination='main' AND principal_id=?").bind(b.id, a.id).first<{ namespace: string }>()
-    requireThat(batch && Object.hasOwn(IMPORTERS, batch.namespace), 'Import batch not found', 409)
-    const ctx = context(db, a, importerFor(batch.namespace))
+    const ctx = await batchContext(db, a, b.id)
     if (op === 'resume') return { job: await resumeD1Import(b.id, ctx) }
     if (op === 'undo') return { job: await undoD1Import(b.id, ctx) }
     if (op === 'status') {

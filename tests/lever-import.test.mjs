@@ -58,6 +58,10 @@ test('MIG-002 Lever Visual Insights CSVs import private, reviewed history into o
   }
   assert.ok(report.notes.some(note => /repeated opportunity/i.test(note)))
   assert.ok(report.notes.some(note => /general opportunities/.test(note)))
+  assert.deepEqual(report.csvCoverage.find(table => table.file === 'Opportunities.csv'), {
+    file: 'Opportunities.csv', rows: 17, unreadable: 1, originalRetained: true,
+    unmapped: [{ column: 'Schools', populated: 3 }],
+  })
   assert.deepEqual(await snapshot(lodge), before, 'preview leaves both native records and custody untouched')
 
   const commit = { ...pkg, fingerprint: plan.fingerprint, destination: 'second-company' }
@@ -118,9 +122,38 @@ test('MIG-002 Lever Visual Insights CSVs import private, reviewed history into o
   assert.equal(status.status, 200, status.text)
   assert.deepEqual(status.value.originals.map(({ name, sha256, size }) => ({ name, sha256, size })).sort((a, b) => a.name.localeCompare(b.name)),
     [...plan.artifacts].sort((a, b) => a.name.localeCompare(b.name)))
+  const opportunities = status.value.originals.find(file => file.name === 'Opportunities.csv')
+  const originalPath = `/api/lodge/download/import/${job.id}/${opportunities.sha256}`
+  assert.equal((await lodge.send(originalPath, undefined, admin)).status, 403)
+  assert.equal((await lodge.send(originalPath, undefined, other.owner)).status, 401)
+  assert.equal((await lodge.send(originalPath, undefined, lodge.owner, { 'sec-fetch-site': 'cross-site' })).status, 403)
+  assert.equal((await other.send(originalPath, undefined, other.owner)).status, 409)
+  const original = await lodge.mf.dispatchFetch(lodge.origin + originalPath, { headers: { origin: lodge.origin, cookie: lodge.owner } })
+  assert.equal(original.status, 200)
+  assert.equal(original.headers.get('content-disposition'), 'attachment; filename="Opportunities.csv"')
+  assert.deepEqual(Buffer.from(await original.arrayBuffer()), await readFile(fixture + '/Opportunities.csv'))
+
+  // A changed local retention policy cannot give an identical upload a new batch.
+  await lodge.command('business', { ...BUSINESS, retentionDays: 730 })
+  assert.equal((await lodge.send(route('commit'), commit, lodge.owner)).status, 409)
+  const rechecked = await lodge.send(route('preview'), pkg, lodge.owner)
+  assert.match(rechecked.value.report.notes.join(' '), /already has a batch/)
+  const sameBatch = await lodge.send(route('commit'), { ...pkg, fingerprint: rechecked.value.plan.fingerprint }, lodge.owner)
+  assert.equal(sameBatch.status, 200, sameBatch.text)
+  assert.equal(sameBatch.value.job.id, job.id)
+  assert.equal((await lodge.state()).candidates.find(c => c.id === mia.id).retainUntil, mia.retainUntil)
+
+  await lodge.command('extend-retention', { candidate: mia.id, until: '2030-01-01', reason: 'Retention reviewed' })
   const undo = await lodge.send(route('undo'), { id: job.id }, lodge.owner)
   assert.equal(undo.status, 200, undo.text)
   const afterUndo = await lodge.state()
-  assert.equal(afterUndo.applications.length + afterUndo.candidates.length + afterUndo.vacancies.length, 0)
+  assert.equal(afterUndo.applications.length + afterUndo.vacancies.length, 0)
+  assert.deepEqual(afterUndo.candidates.map(c => [c.id, c.retainUntil]), [[mia.id, '2030-01-01']])
+  const undone = await lodge.send(route('status'), { id: job.id }, lodge.owner)
+  assert.ok(undone.value.undo.dispositions.some(row => row.targetId === mia.id && /retain|preserv/.test(row.disposition)))
+  const afterUndoReplay = await lodge.send(route('commit'), { ...pkg, fingerprint: rechecked.value.plan.fingerprint }, lodge.owner)
+  assert.equal(afterUndoReplay.status, 200, afterUndoReplay.text)
+  assert.equal(afterUndoReplay.value.job.id, job.id)
+  assert.deepEqual((await lodge.state()).candidates.map(c => c.id), [mia.id])
   assert.deepEqual(await snapshot(other), otherBefore)
 })
