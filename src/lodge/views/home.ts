@@ -48,7 +48,7 @@ export function home(w: Data, now = Date.now()) {
     if (!(a.reviewers ?? []).includes(me) && !held) return []
     if (w.scorecards.some((c: Data) => c.application === a.id && c.author === me && c.status === 'submitted')) return []
     const due = held ? new Date(Date.parse(held.start) + held.durationMinutes * 60000 + dueHours * 3600000).toISOString() : null
-    return [{ kind: 'scorecard', id: a.id, interview: held?.id ?? null, title: held ? held.title : 'Application review', due, overdue: !!due && Date.parse(due) < now, ...about(a), link: link({ application: a.id }) }]
+    return [{ kind: 'scorecard', id: a.id, interview: held?.id ?? null, title: held ? held.title : 'Application review', due, overdue: !!due && Date.parse(due) < now, ...about(a), link: link({ application: a.id, panel: 'scorecards' }) }]
   }).sort((x: Data, y: Data) => (x.due ?? '9').localeCompare(y.due ?? '9'))
 
   const approvals = w.approvals.filter((x: Data) => x.status === 'pending' && x.approver === me && x.currentVersion === x.version)
@@ -58,7 +58,7 @@ export function home(w: Data, now = Date.now()) {
     .map((q: Data) => ({ kind: 'review', id: q.vacancy, vacancy: q.vacancy, job: q.title, remaining: q.remaining, link: link({ job: q.vacancy }) }))
 
   const tasks = w.tasks.filter((t: Data) => t.owner === me && t.status === 'open')
-    .map((t: Data) => ({ kind: 'task', id: t.id, title: t.note, taskKind: t.kind, due: t.due, overdue: t.due < today, ...about(t.application ? app(t.application) : undefined), link: t.application ? link({ application: t.application }) : link({ task: t.id }) }))
+    .map((t: Data) => ({ kind: 'task', id: t.id, title: t.note, taskKind: t.kind, due: t.due, overdue: t.due < today, ...about(t.application ? app(t.application) : undefined), link: link({ task: t.id }) }))
 
   // A draft waits on the people who run the job unless its current terms are with an approver.
   const offers = w.offers.filter((o: Data) => o.status === 'draft' && (o.approvedNow || !(o.approval?.status === 'pending' && o.approval.version === o.version)))

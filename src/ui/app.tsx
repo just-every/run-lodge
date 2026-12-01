@@ -35,7 +35,7 @@ import { businessZone } from '../lodge/core/time'
 import { AgencyPortal } from './agency-portal'
 
 /** Where the workspace is: the screen, and on it the open application, the job on the board and the open vacancy. */
-export interface Nav { tab: string; app: string | null; job: string | null; vacancy: string | null }
+export interface Nav { tab: string; app: string | null; job: string | null; vacancy: string | null; panel?: 'Scorecards' }
 export type Target = Partial<Omit<Nav, 'tab'>>
 
 export function App() {
@@ -56,8 +56,8 @@ export function App() {
     history.replaceState(null, '', at('kit') ? '/app?kit=' + encodeURIComponent(at('kit')!) : at('report') === 'cohort' ? '/app?report=cohort' : '/app')
     if (at('report') === 'cohort') setNav(n => ({ ...n, tab: 'Cohort report' }))
     if (at('settings')) setNav(n => ({ ...n, tab: 'Settings', app: at('application'), job: null }))
-    else if (at('application')) setNav(n => ({ ...n, tab: 'Applications', app: at('application'), job: null }))
-    else if (at('job')) setNav(n => ({ ...n, tab: 'Applications', job: at('job'), app: '' }))
+    else if (at('application')) setNav(n => ({ ...n, tab: 'Applications', app: at('application'), job: null, panel: at('panel') === 'scorecards' ? 'Scorecards' : undefined }))
+    else if (at('job')) setNav(n => ({ ...n, tab: 'Applications', job: at('job'), app: '', panel: undefined }))
     else if (at('approval')) { setNav(n => ({ ...n, tab: 'Approvals' })); setFocus('approval-' + at('approval')) }
     else if (at('candidate')) setNav(n => ({ ...n, tab: 'Candidates' }))
     else if (at('task')) { setNav(n => ({ ...n, tab: 'Overview' })); setFocus('task-' + at('task')) }
@@ -92,7 +92,7 @@ export function App() {
     ...((!actor.agent && (admin || w.vacancies.some((v: D) => v.jobPostingSettings?.length || v.manages && v.permissions.includes('contact') && v.permissions.includes('settings')))) || w.references?.editable.length || w.scheduling?.jobs.length ? [{ name: 'Settings', icon: 'people' } as Tab] : []),
     ...(admin ? [{ name: 'People', icon: 'people' } as Tab, { name: 'Audit', icon: 'audit' } as Tab] : []),
   ]
-  const go = (tab: string, target: Target = {}) => { setKit(null); setNav(n => ({ ...n, ...target, tab })); setNotice(''); scrollTo({ top: 0 }) }
+  const go = (tab: string, target: Target = {}) => { setKit(null); setNav(n => ({ ...n, panel: undefined, ...target, tab })); setNotice(''); scrollTo({ top: 0 }) }
   const closeKit = () => { history.replaceState(null, '', '/app'); setKit(null) }
   const props = { w, mutate, reload, go, setNotice, nav, follow }
   const home = w.business && manager && w.applications.some((a: D) => a.manages) ? 'Applications' : 'Overview'

@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1519b168de6031a9ab480b15c8ee28c625ce9efffc7b961a872c71fd31afabe5",
+      "sha256": "1e77ef3902cb1e030c70ba20b5c3209576439a63cfb8e5d5da66b0a390e31901",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a5cbbe31cc3b9e3d67d1689cf0d33d805cfcb851f8b997b3484111f4c7e034f0",
+      "sha256": "58cfa4a6957bd4492a1d90783b5417c9cc9290bff32da4674b20605ad6489bcf",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "12bbd4c94fb8f123531e4a255c2ad0dba013f2008015befaa0a4f42d9782657a",
+      "sha256": "61ab1f9319786a5bfab491a87e55d79ba915e39e1345f0bbdc5350bc9df1d7af",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -451,7 +451,7 @@
       "executable": false
     },
     "native/android/app/src/androidTest/java/com/runeditrun/lodge/OfflineJourney.java": {
-      "sha256": "cb1ba6efc9546e46047b1336c38da27b73a83ac2555c7743c97419d26d154cf6",
+      "sha256": "4ef88145ea2a5c78cb614d409eff45222581c2c17d04a00821696f5b076cd23a",
       "executable": false
     },
     "native/android/app/src/debug/AndroidManifest.xml": {
@@ -467,11 +467,11 @@
       "executable": false
     },
     "native/android/app/src/main/java/com/runeditrun/lodge/LodgeApi.java": {
-      "sha256": "8d5299f559a53f87fa13ed701219de7f9370663d57dbd8fcf0205b35d0b462dc",
+      "sha256": "11cd32411cf9e4055b38074d37da1570a38e6b526953893914bb24b6bccd55a1",
       "executable": false
     },
     "native/android/app/src/main/java/com/runeditrun/lodge/MainActivity.java": {
-      "sha256": "f243b2d8d445d625fe1b787e07344dd56320674249d16e0c49ab123b479cb3f8",
+      "sha256": "9802a571a770db6241b54aa26b2a35e641dc202c92775f648f0495d21d38c5ae",
       "executable": false
     },
     "native/android/build.gradle": {
@@ -499,7 +499,7 @@
       "executable": false
     },
     "native/android/README.md": {
-      "sha256": "012680ab65f16f309bd760d8023d2088290dafba7fa40d9b590621ef97573124",
+      "sha256": "e5953a0f15a70f792fd50badeb0caa58c15214091244d2923e108e3a931fce75",
       "executable": false
     },
     "native/android/settings.gradle": {
@@ -2039,7 +2039,7 @@
       "executable": false
     },
     "src/lodge/views/home.ts": {
-      "sha256": "b2d6e3aa871d8ad9c29a94ef2ff14dda3cbe64315826fcd05cecb769ac971aa0",
+      "sha256": "bc3e6f05baa2e2610866e2e0a3948b0bc39a565c8a4a84e5ec254b83b703a7d7",
       "executable": false
     },
     "src/lodge/views/kits.ts": {
@@ -4395,11 +4395,11 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "b8bc375185c6923150f4258d0e631426ca7e13b555d2bb31396dd7e961463cf6",
+      "sha256": "4ebd09bcb877a77303d94af61555f60fd5a504f8b16e76b82ff9846e30a4ccf4",
       "executable": false
     },
     "src/ui/applications.tsx": {
-      "sha256": "61a33a5a697ae965e930c71ece7328a9956baad9c45a7409801147a6dd3d4447",
+      "sha256": "7ca3ac38a860bc1e18c7f5855f9150d854c71192638ca1460381e861b0a6775b",
       "executable": false
     },
     "src/ui/approvals.tsx": {
@@ -4627,7 +4627,7 @@
       "executable": false
     },
     "src/ui/pipeline/panel.tsx": {
-      "sha256": "7f8477d52979a9792515a994fd3844403c165cf77598b7c0303338ad0ef30c4e",
+      "sha256": "a15e9b20a58793e0aac8bdf2628badf6df93bb346812adc41d96a97a4ad61821",
       "executable": false
     },
     "src/ui/pipeline/record.tsx": {
@@ -4875,7 +4875,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "4707cfb9120697b898f3ee0dd5e1e670f4ac65d36b962f95f8492dcee4e4cd4e",
+      "sha256": "c2a5ae94375b0288f627d44fd992975356f0256a388a6ee40427a66efa1da73c",
       "executable": false
     },
     "tests/browser-runtime.mjs": {
@@ -5103,7 +5103,7 @@
       "executable": false
     },
     "tests/hiring-reports.test.mjs": {
-      "sha256": "d84640faee042f02e8be65b45613ea95d8144522e77d8220d38c469b73ebc6b2",
+      "sha256": "7cb241ce59bdcc664212c88d18d6855409bdc533e4d331c58ed50e702b40d866",
       "executable": false
     },
     "tests/hiring-security.test.mjs": {
@@ -5179,7 +5179,7 @@
       "executable": false
     },
     "tests/mobile-native-journey.mjs": {
-      "sha256": "9d12e7b1a01d0c61c8cfe093f81ebc4a43abc02a1e99f0b3894686c863c8f516",
+      "sha256": "f588b3f1c43c26c541a5f5f49f71598b8dff8bd954e5fea1246465a2a52ad36e",
       "executable": false
     },
     "tests/mobile-offline-flow.mjs": {

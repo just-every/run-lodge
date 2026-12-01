@@ -33,18 +33,39 @@ const f = await hiringScenario({ after: fn => cleanups.push(fn) })
 const address = name => name + String.fromCharCode(64) + 'example.test'
 let online = true, lose = false, sequence = 30, current
 const job = await f.openJob('synthetic-lodge-native')
-async function assignment() {
-  const { application } = await f.cmd('candidate', { name: 'synthetic-lodge-native candidate', email: address('synthetic-lodge-' + sequence++), source: 'Referral', consentBasis: 'referral', vacancy: job.id }, f.manager)
-  const iv = await f.cmd('interview', { application: application.id, planItem: job.plan[0].id, participants: [address('ivy')], slots: ['2027-01-04T15:00:00.000Z'] }, f.manager)
+const inDays = days => new Date(Date.now() + days * 86400000).toISOString()
+async function candidate(vacancy, name) {
+  return (await f.cmd('candidate', { name, email: address('synthetic-lodge-' + sequence++), source: 'Referral', consentBasis: 'referral', vacancy: vacancy.id }, f.manager)).application
+}
+async function book(vacancy, application, participant, days) {
+  const iv = await f.cmd('interview', { application: application.id, planItem: vacancy.plan[0].id, participants: [address(participant)], slots: [inDays(days)] }, f.manager)
   await f.cmd('schedule', { interview: iv.id, slot: 0 }, f.manager)
+  return iv
+}
+async function assignment() {
+  const application = await candidate(job, 'synthetic-lodge-native candidate')
+  const iv = await book(job, application, 'ivy', 7)
   current = { application, iv }
 }
 await assignment()
+const hana = await f.h.member(address('hana'), ['manager', 'approver'], 'Hana Ito')
+const otherJob = await f.openJob('Roofing supervisor')
+await f.cmd('hiring-team', { id: otherJob.id, hiringManagers: [address('hana')] })
+const alternate = await candidate(job, 'Marin Vale')
+const target = await candidate(job, 'Tess Grout')
+const other = await candidate(otherJob, 'Jo Lane')
+const alternateInterview = await book(job, alternate, 'hana', 3)
+const targetInterview = await book(job, target, 'hana', 5)
+await f.cmd('assign-reviewers', { application: target.id, reviewers: [address('hana')] }, f.manager)
+await f.cmd('task', { application: other.id, note: 'Chase the roofing portfolio', due: inDays(4).slice(0, 10), owner: address('hana') }, f.manager)
+const offer = await f.cmd('offer', { application: target.id, title: 'Tiling lead', startDate: inDays(60).slice(0, 10), salary: { currency: 'USD', amount: 9500000, period: 'year' } }, f.manager)
+await f.cmd('request-offer-approval', { id: offer.id, approver: address('hana') }, f.manager)
+let dashboard = true
 const server = createServer(async (req, res) => {
   try {
     const path = req.url
     let value
-    if (path === '/fixture') value = { origin, cookie: f.ivy }
+    if (path === '/fixture') value = dashboard ? { origin, cookie: hana, interview: targetInterview.id } : { origin, cookie: f.ivy }
     else if (/^\/proof-(offline|conflict|uncertain|confirmed|revoked)$/.test(path)) {
       if (evidence) {
         await mkdir(evidence, { recursive: true })
@@ -59,6 +80,11 @@ const server = createServer(async (req, res) => {
     }
     else if (path === '/offline') { online = false; value = {} }
     else if (path === '/online') { online = true; value = {} }
+    else if (path === '/remove-home-work') {
+      await f.cmd('hiring-team', { id: otherJob.id })
+      await f.cmd('cancel-interview', { interview: alternateInterview.id, reason: 'Panel assignment ended' }, f.manager)
+      value = {}
+    }
     else if (path === '/rubric') {
       await f.cmd('unpublish', { id: job.id, reason: 'Review native rubric' }, f.manager)
       await f.cmd('rubric', { id: job.id, criteria: RUBRIC }, f.manager)
@@ -102,13 +128,17 @@ try {
   await command(adb, ['shell', 'wm', 'density', '160'])
   await command(adb, ['shell', 'wm', 'size', '390x844'])
   const receipt = []
-  for (const test of ['testDraftOffline', 'testRestartAndReconnect', 'testReconcileAndRevocation']) {
+  for (const test of ['testWorkDashboard', 'testDraftOffline', 'testRestartAndReconnect', 'testReconcileAndRevocation']) {
     const output = await command(adb, ['shell', 'am', 'instrument', '-w', '-r', '-e', 'fixture', origin, '-e', 'class', 'com.runeditrun.lodge.OfflineJourney#' + test, 'com.runeditrun.lodge.test/com.runeditrun.lodge.JourneyRunner'], true)
     console.log(output)
     assert.match(output, /OK \(1 test\)/, test + ' must pass on the installed native app')
     receipt.push({ test, passed: true })
     // This terminates the actual app process; the next phase must reopen durable storage.
     await command(adb, ['shell', 'am', 'force-stop', 'com.runeditrun.lodge'])
+    if (dashboard) {
+      dashboard = false
+      await command(adb, ['shell', 'pm', 'clear', 'com.runeditrun.lodge'])
+    }
     await f.h.restart()
   }
   if (evidence) await writeFile(join(evidence, 'native-result.json'), JSON.stringify({ head: (await command('git', ['rev-parse', 'HEAD'], true)).trim(), receipt }, null, 2))

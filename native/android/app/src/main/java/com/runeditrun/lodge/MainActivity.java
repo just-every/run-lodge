@@ -2,22 +2,29 @@ package com.runeditrun.lodge;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.*;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** An initial native interview client. Pending edits never submit as a side effect of reconnecting. */
+/** Lodge work and private interview feedback. Reconnecting never submits pending edits. */
 public final class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private DraftVault vault;
@@ -25,9 +32,13 @@ public final class MainActivity extends Activity {
     private JSONObject saved;
     private LinearLayout page;
     private TextView status;
+    private WebView web;
+    private boolean viewingWorkLink;
     private boolean busy, rendering;
-    private String message = "Sign in to your installation to open an assigned interview kit.";
+    private String message = "Sign in to your installation to see your work.";
     private static final long CACHE_MILLIS = 8 * 60 * 60 * 1000L;
+    private static final DateTimeFormatter WORK_TIME = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        .withZone(ZoneId.systemDefault());
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -39,19 +50,34 @@ public final class MainActivity extends Activity {
             if (saved != null && (api == null || !saved.optString("session").equals(api.identity()) || System.currentTimeMillis() > saved.optLong("expires"))) clear();
             if (saved != null) message = saved.optBoolean("submitted") ? "Submission previously confirmed by Lodge. Cached kit." : "Offline cached kit. Access has not been checked. Feedback remains unsubmitted.";
         } catch (Exception error) { clear(); message = "The private cache could not be opened. Sign in and open a fresh kit."; }
-        if (saved == null) settings();
-        else { start("Checking current access"); checkAccess(); }
+        if (saved != null) { start("Checking current access"); checkAccess(); }
+        else if (api != null) loadHome();
+        else settings();
     }
-    @Override protected void onDestroy() { io.shutdown(); super.onDestroy(); }
+    @Override protected void onDestroy() { closeWebView(); io.shutdown(); super.onDestroy(); }
+    @Override public void onBackPressed() {
+        if (viewingWorkLink) loadHome();
+        else super.onBackPressed();
+    }
+    private void closeWebView() {
+        if (web == null) return;
+        page.removeView(web);
+        web.destroy();
+        web = null;
+        viewingWorkLink = false;
+    }
     private void clear() { saved = null; if (vault != null) vault.clear(); }
-    private LinearLayout start(String heading) {
+    private void start(String heading) { start(heading, true); }
+    private void start(String heading, boolean scrollable) {
+        closeWebView();
         rendering = true;
-        ScrollView scroll = new ScrollView(this);
         page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL); page.setPadding(24, 24, 24, 32);
-        scroll.setFillViewport(true); scroll.addView(page); setContentView(scroll);
+        if (scrollable) {
+            ScrollView scroll = new ScrollView(this);
+            scroll.setFillViewport(true); scroll.addView(page); setContentView(scroll);
+        } else setContentView(page);
         TextView title = label(heading); title.setTextSize(26);
         status = label(message); status.setTextSize(16); status.setPadding(0, 12, 0, 20);
-        return page;
     }
     private TextView label(String text) {
         TextView view = new TextView(this); view.setText(text); view.setTextSize(16); view.setPadding(0, 8, 0, 8); page.addView(view);
@@ -80,8 +106,11 @@ public final class MainActivity extends Activity {
                 signIn(address.getText().toString().trim());
             } catch (Exception error) { status.setText("Use a valid HTTPS installation address or its sign-in link."); }
         });
-        if (api != null) button("Open assigned kits", this::loadKits);
-        if (saved != null) button("Return to private draft", this::editor);
+        if (api != null) {
+            button("Your work", this::loadHome);
+            button("Open assigned kits", this::loadKits);
+        }
+        if (saved != null) button("Return to private draft", this::checkAccess);
         button("Sign out and erase local drafts", () -> new AlertDialog.Builder(this).setMessage("Erase this device's cached kit and private draft?")
             .setPositiveButton("Erase and sign out", (d, w) -> work(() -> {
                 boolean revoked = false;
@@ -94,33 +123,45 @@ public final class MainActivity extends Activity {
                 });
             }))
             .setNegativeButton("Keep draft", null).show());
-        label("This debug client supports interview kits and private offline feedback. Other mobile work and push reminders are not available.");
         rendering = false;
     }
     private void signIn(String url) {
         start("Sign in to Lodge");
         label("Request a sign-in email here. Paste its confirmation link under Settings to complete sign-in in this app.");
-        WebView web = new WebView(this);
-        web.getSettings().setJavaScriptEnabled(false);
+        addWebView(url, false, new LinearLayout.LayoutParams(-1, 550));
+        button("Continue to Your work", () -> { CookieManager.getInstance().flush(); loadHome(); });
+        button("Settings", this::settings);
+        rendering = false;
+    }
+    private void addWebView(String url, boolean interactive, LinearLayout.LayoutParams size) {
+        String origin = api.origin;
+        web = new WebView(this);
+        web.getSettings().setJavaScriptEnabled(interactive);
+        web.getSettings().setDomStorageEnabled(interactive);
+        web.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
         web.getSettings().setAllowFileAccess(false); web.getSettings().setAllowContentAccess(false);
         web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, String next) {
-                try { return !new LodgeApi(next).origin.equals(api.origin); } catch (Exception e) { return true; }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                try { return !new LodgeApi(request.getUrl().toString()).origin.equals(origin); }
+                catch (Exception error) { return true; }
             }
         });
-        page.addView(web, new LinearLayout.LayoutParams(-1, 550));
+        page.addView(web, size);
         web.loadUrl(url);
-        button("Continue to assigned kits", () -> { CookieManager.getInstance().flush(); web.destroy(); loadKits(); });
-        button("Settings", () -> { web.destroy(); settings(); });
-        rendering = false;
     }
     private interface Work { void run() throws Exception; }
     private void work(Work action) {
+        work(action, () -> {
+            message = saved == null ? "Unable to connect. No kit was cached." : "Offline or confirmation unavailable. Cached kit only; feedback remains unsubmitted. Retry explicitly to reconcile.";
+            editorOrSettings();
+        });
+    }
+    private void work(Work action, Runnable unavailable) {
         if (busy) return;
         busy = true; status.setText("Checking installation…");
         io.execute(() -> {
             try { action.run(); }
-            catch (Exception error) { runOnUiThread(() -> { message = saved == null ? "Unable to connect. No kit was cached." : "Offline or confirmation unavailable. Cached kit only; feedback remains unsubmitted. Retry explicitly to reconcile."; editorOrSettings(); }); }
+            catch (Exception error) { runOnUiThread(unavailable); }
             finally { runOnUiThread(() -> busy = false); }
         });
     }
@@ -131,6 +172,106 @@ public final class MainActivity extends Activity {
             return true;
         }
         return false;
+    }
+    private void loadHome() {
+        if (api == null) { settings(); return; }
+        showHome(null, "Loading your work…");
+        work(() -> {
+            LodgeApi.Reply reply = api.request("/api/lodge/home", null);
+            if (denied(reply)) return;
+            if (reply.code != 200) throw new IllegalStateException();
+            runOnUiThread(() -> showHome(reply.body, ""));
+        }, () -> showHome(null, "Unable to load your work. Check your connection and refresh."));
+    }
+    private void showHome(JSONObject home, String notice) {
+        start("Your work");
+        status.setText(notice);
+        status.setVisibility(notice.isEmpty() ? View.GONE : View.VISIBLE);
+        button("Refresh your work", this::loadHome);
+        if (saved != null) button("Return to private draft", this::checkAccess);
+        button("Assigned kits", this::loadKits);
+        button("Settings", this::settings);
+        if (home != null) {
+            String[][] groups = {
+                {"interviews", "Interviews"}, {"scorecards", "Scorecards"}, {"approvals", "Approvals"},
+                {"reviews", "Reviews"}, {"tasks", "Tasks"}, {"mentions", "Mentions"},
+                {"offers", "Offers"}, {"attention", "Jobs needing attention"}
+            };
+            boolean empty = true;
+            for (String[] group : groups) {
+                JSONArray items = home.optJSONArray(group[0]);
+                if (items == null || items.length() == 0) continue;
+                empty = false;
+                TextView heading = label(group[1]);
+                heading.setTextSize(20);
+                if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject item = items.optJSONObject(i);
+                    if (item != null) showWorkItem(item);
+                }
+            }
+            if (empty) label("Nothing is waiting on you.");
+        }
+        rendering = false;
+    }
+    private void showWorkItem(JSONObject item) {
+        String title = item.optString("title");
+        String candidate = item.optString("candidateName");
+        String job = item.optString("job");
+        String detail = "";
+        switch (item.optString("kind")) {
+            case "interview":
+                title += " with " + candidate;
+                detail = WORK_TIME.format(Instant.parse(item.optString("start")));
+                break;
+            case "scorecard":
+                title = "Scorecard for " + candidate;
+                detail = job;
+                if (!item.isNull("due")) detail += " · " + (item.optBoolean("overdue") ? "Overdue since " : "Due ") + WORK_TIME.format(Instant.parse(item.optString("due")));
+                break;
+            case "approval":
+                title = "Approve " + item.optString("subjectKind") + ": " + title;
+                detail = "Requested by " + item.optString("requestedBy");
+                break;
+            case "review":
+                title = "Review applications: " + job;
+                detail = item.optInt("remaining") + " remaining";
+                break;
+            case "task":
+                detail = (candidate.isEmpty() ? "" : candidate + " · ") + (item.optBoolean("overdue") ? "Overdue since " : "Due ") + item.optString("due");
+                break;
+            case "mention":
+                detail = item.optString("text");
+                break;
+            case "offer":
+                title = ("record-outcome".equals(item.optString("action")) ? "Record offer outcome: " : "Send offer for approval: ") + candidate;
+                detail = job;
+                break;
+            case "attention":
+                title = job;
+                detail = item.optInt("stalled") + " stalled · " + item.optInt("unscheduled") + " unscheduled";
+                break;
+        }
+        String link = item.optString("link", "");
+        Uri target = Uri.parse(link);
+        if (target.isRelative() && target.getAuthority() == null && "/app".equals(target.getEncodedPath())) {
+            String kit = target.getQueryParameter("kit");
+            String heading = title;
+            button(title, () -> {
+                if (kit != null && kit.equals(cachedInterviewId())) checkAccess();
+                else if (kit != null && !kit.isEmpty()) selectKit(kit);
+                else openWorkLink(heading, link);
+            });
+        } else label(title);
+        if (!detail.isEmpty()) label(detail);
+    }
+    private void openWorkLink(String title, String link) {
+        start(title, false);
+        status.setVisibility(View.GONE);
+        button("Your work", this::loadHome);
+        addWebView(api.origin + link, true, new LinearLayout.LayoutParams(-1, 0, 1));
+        viewingWorkLink = true;
+        rendering = false;
     }
     private void loadKits() {
         if (api == null) { settings(); return; }
@@ -148,17 +289,11 @@ public final class MainActivity extends Activity {
                     JSONObject iv = interviews.optJSONObject(i);
                     if (iv == null || "cancelled".equals(iv.optString("status")) || !contains(iv.optJSONArray("participants"), me)) continue;
                     count++;
-                    button(iv.optString("title", "Interview kit"), () -> {
-                        if (saved != null) {
-                            start("Replace private draft?");
-                            label("Discard the cached kit and its private draft before opening this kit? Your original feedback has not been submitted by opening another kit.");
-                            button("Discard and open", () -> { clear(); openKit(iv.optString("id")); });
-                            button("Keep draft", this::editor); rendering = false;
-                        } else openKit(iv.optString("id"));
-                    });
+                    button(iv.optString("title", "Interview kit"), () -> selectKit(iv.optString("id")));
                 }
                 if (count == 0) label("No assigned interview kits.");
-                if (saved != null) button("Return to private draft", this::editor);
+                if (saved != null) button("Return to private draft", this::checkAccess);
+                button("Your work", this::loadHome);
                 button("Settings", this::settings); rendering = false;
             });
         });
@@ -168,9 +303,21 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < array.length(); i++) if (text.equals(array.optString(i))) return true;
         return false;
     }
+    private void selectKit(String id) {
+        if (saved == null) { openKit(id); return; }
+        start("Replace private draft?");
+        label("Discard the cached kit and its private draft before opening this kit?");
+        button("Discard and open", () -> { clear(); openKit(id); });
+        button("Keep draft", this::checkAccess);
+        button("Your work", this::loadHome);
+        rendering = false;
+    }
+    private String cachedInterviewId() {
+        return saved == null ? null : saved.optJSONObject("kit").optJSONObject("interview").optString("id");
+    }
     private void openKit(String id) {
         work(() -> {
-            LodgeApi.Reply reply = api.request("/api/lodge/kit/" + id, null);
+            LodgeApi.Reply reply = api.request("/api/lodge/kit/" + Uri.encode(id), null);
             if (denied(reply)) return;
             if (reply.code != 200 || !reply.body.has("offlineContext")) throw new IllegalStateException();
             JSONObject kit = reply.body;
@@ -206,6 +353,7 @@ public final class MainActivity extends Activity {
             }
             JSONObject kit = saved.getJSONObject("kit");
             start("Private interview feedback");
+            label(kit.getJSONObject("interview").getString("title"));
             label(kit.getJSONObject("candidate").getString("name") + " · " + kit.getJSONObject("vacancy").getString("title"));
             label(kit.optString("purpose"));
             JSONArray questions = kit.optJSONArray("questions");
@@ -241,13 +389,14 @@ public final class MainActivity extends Activity {
                 button("Submit feedback explicitly", this::submit);
                 button("Check current access", this::checkAccess);
             }
+            button("Your work", this::loadHome);
             button("Assigned kits", this::loadKits); button("Settings", this::settings);
             rendering = false;
         } catch (Exception error) { clear(); message = "Unreadable draft. Open a fresh kit."; settings(); }
     }
     private void checkAccess() {
         work(() -> {
-            LodgeApi.Reply reply = api.request("/api/lodge/kit/" + saved.getJSONObject("kit").getJSONObject("interview").getString("id"), null);
+            LodgeApi.Reply reply = api.request("/api/lodge/kit/" + Uri.encode(cachedInterviewId()), null);
             if (denied(reply)) return;
             if (reply.code != 200) throw new IllegalStateException();
             boolean same = saved.getJSONObject("kit").getString("offlineContext").equals(reply.body.optString("offlineContext"));

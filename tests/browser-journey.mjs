@@ -125,12 +125,23 @@ export async function journey(browser, root, origin, width, evidence) {
     await manager.page.getByRole('button', { name: 'Schedule', exact: true }).click()
     await manager.page.getByRole('link', { name: 'Download calendar invitation (.ics)' }).waitFor()
 
-    // HOME-001: the interviewer's home lists the interview (its kit) and the scorecard due, each linking to its exact item.
+    // HOME-001: follow the exact task and scorecard from the interviewer's work.
+    const application = (await current(manager.context, origin)).applications.find(a => a.candidateName === person)
+    const followUp = await api(manager.context, origin, 'task', { application: application.id, note: 'Bring the site notes', due: futureDate(7), owner: 'interviewer@dev.localhost' })
+    const work = await (await interviewer.context.request.get(origin + '/api/lodge/home')).json()
+    await interviewer.page.goto(origin + work.tasks.find(t => t.id === followUp.id).link)
+    const task = interviewer.page.locator('#task-' + followUp.id)
+    await task.getByText('Bring the site notes').waitFor()
+    await task.getByRole('button', { name: 'Done', exact: true }).click()
+    await task.waitFor({ state: 'detached' })
+
     await interviewer.page.reload(); await tab(interviewer.page, 'Overview')
     await interviewer.page.getByRole('link', { name: `Site walk with ${person}`, exact: false }).waitFor()
     await shot(interviewer.page, evidence, 'home', width)
     await interviewer.page.getByRole('link', { name: 'Scorecard for ' + person, exact: false }).click()
     await interviewer.page.getByRole('button', { name: 'Open ' + person, pressed: true }).waitFor()
+    await interviewer.page.getByRole('tab', { name: 'Scorecards', selected: true }).waitFor()
+    await interviewer.page.getByRole('heading', { name: 'Your scorecard', exact: false }).waitFor()
 
     // Interviewer: sees only this application and submits an independent scorecard.
     await interviewer.page.reload(); await tab(interviewer.page, 'Applications')

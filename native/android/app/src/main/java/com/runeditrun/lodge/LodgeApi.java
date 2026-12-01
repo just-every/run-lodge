@@ -41,6 +41,7 @@ final class LodgeApi {
         HttpURLConnection connection = (HttpURLConnection) new URL(origin + path).openConnection();
         connection.setConnectTimeout(15000); connection.setReadTimeout(15000);
         connection.setInstanceFollowRedirects(false);
+        connection.setUseCaches(false);
         connection.setRequestProperty("Origin", origin);
         connection.setRequestProperty("Accept", String.join("/", "application", "json"));
         String cookie = CookieManager.getInstance().getCookie(origin);

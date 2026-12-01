@@ -105,8 +105,8 @@ test('Lodge reports through native sessions and real D1', async t => {
     const links = x => Object.fromEntries(['interviews', 'scorecards', 'approvals', 'reviews', 'mentions', 'tasks', 'offers', 'attention'].map(k => [k, x[k].map(i => i.link).sort()]))
     let home = await homeOf()
     assert.deepEqual(links(home), {
-      interviews: ['/app?kit=' + upcoming.id], scorecards: ['/app?application=' + a1.id, '/app?application=' + a2.id].sort(), approvals: ['/app?approval=' + approval.id],
-      reviews: ['/app?job=' + jobA.id, '/app?job=' + jobB.id].sort(), mentions: [], tasks: ['/app?application=' + b1.id], offers: ['/app?application=' + b2.id], attention: ['/app?job=' + jobB.id],
+      interviews: ['/app?kit=' + upcoming.id], scorecards: [a1, a2].map(a => '/app?application=' + a.id + '&panel=scorecards').sort(), approvals: ['/app?approval=' + approval.id],
+      reviews: ['/app?job=' + jobA.id, '/app?job=' + jobB.id].sort(), mentions: [], tasks: ['/app?task=' + followUp.id], offers: ['/app?application=' + b2.id], attention: ['/app?job=' + jobB.id],
     })
     assert.deepEqual(home.counts, { interviews: 1, scorecards: 2, approvals: 1, reviews: 2, mentions: 0, tasks: 1, offers: 1, attention: 1 })
     const late = home.scorecards.find(x => x.application === a2.id), review = home.scorecards.find(x => x.application === a1.id)
@@ -116,6 +116,7 @@ test('Lodge reports through native sessions and real D1', async t => {
     assert.equal((await send('/api/lodge/kit/' + upcoming.id, undefined, hana)).status, 200)
     const seen = await state(hana)
     assert.ok([a1, a2, b1, b2].every(x => seen.applications.some(a => a.id === x.id)) && seen.approvals.some(x => x.id === approval.id && x.status === 'pending'))
+    assert.ok(seen.tasks.some(x => x.id === followUp.id))
     assert.ok([jobA, jobB].every(j => seen.vacancies.some(v => v.id === j.id)))
     assert.equal((await homeOf(ian)).counts.scorecards, 0, 'nobody else gets her items')
 

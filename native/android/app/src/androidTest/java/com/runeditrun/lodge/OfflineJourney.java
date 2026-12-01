@@ -110,12 +110,55 @@ public final class OfflineJourney extends InstrumentationTestCase {
         control("proof-" + state);
         getInstrumentation().runOnMainSync(() -> activity.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE));
     }
-    public void testDraftOffline() throws Exception {
+    private void signIn() throws Exception {
         edit("Installation or sign-in link", data.getString("origin"));
         click("Sign in");
         getInstrumentation().runOnMainSync(() -> CookieManager.getInstance().setCookie(data.optString("origin"), data.optString("cookie")));
         getInstrumentation().waitForIdleSync();
-        click("Continue to assigned kits");
+        click("Continue to Your work");
+    }
+    public void testWorkDashboard() throws Exception {
+        signIn();
+        String target = "Floor walk: synthetic-lodge-native with Tess Grout";
+        String alternate = "Floor walk: synthetic-lodge-native with Marin Vale";
+        String task = "Chase the roofing portfolio";
+        until(() -> has(task));
+        assertTrue(has(target));
+        assertTrue(has(alternate));
+        assertTrue(has("Scorecard for Tess Grout"));
+        assertTrue(has("Approve offer: Tiling lead"));
+        assertTrue(has("Review applications: Roofing supervisor"));
+        assertFalse(has("synthetic-lodge-native candidate"));
+
+        click(target);
+        until(() -> has("Key take-aways"));
+        assertTrue(has("Tess Grout · synthetic-lodge-native"));
+        assertFalse(has("Marin Vale"));
+        JSONObject kit = new DraftVault(getInstrumentation().getTargetContext()).read().getJSONObject("kit");
+        assertEquals(data.getString("interview"), kit.getJSONObject("interview").getString("id"));
+
+        click("Your work");
+        until(() -> has(task));
+        control("remove-home-work");
+        click("Refresh your work");
+        until(() -> has(target) && !has(task));
+        assertFalse(has(alternate));
+        assertFalse(has("Roofing supervisor"));
+        assertTrue(has("Scorecard for Tess Grout"));
+        assertTrue(has("Approve offer: Tiling lead"));
+
+        control("offline");
+        click("Refresh your work");
+        until(() -> has("Unable to load your work"));
+        assertFalse(has(target));
+        control("online");
+        click("Refresh your work");
+        until(() -> has(target));
+        assertFalse(has(task));
+    }
+    public void testDraftOffline() throws Exception {
+        signIn();
+        click("Assigned kits");
         until(() -> has("synthetic-lodge-native"));
         click("Floor walk: synthetic-lodge-native");
         until(() -> has("Key take-aways"));
