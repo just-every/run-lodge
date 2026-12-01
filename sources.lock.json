@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5bc557c610e7ea22fd04d5e95e402b55e789bb81bd390b0675bfc74e8a0a5bfb",
+      "sha256": "3e158ce25031302c871042bb8a614ffc594a34e5f0bd952921109a02f0bab920",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c81d1f18292b49cea64e852fd3f92c21406fd9f788873f488322b2ea8e33494e",
+      "sha256": "956bc966852e1493805b8b21c7340644a605ededce94f43f0801114863f2823d",
       "executable": false
     },
     "DEMO.md": {
@@ -215,7 +215,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "c4fde62f191bb3b125fc42aef1dc119d86b4b17b0a8d7ffc8a50597463704d91",
+      "sha256": "84d3f1880591c0b5c94938994e77a74fc9e9af530e07623243a68f6fba7d21d6",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -1431,7 +1431,7 @@
       "executable": false
     },
     "src/lodge/candidate/itinerary.ts": {
-      "sha256": "69b61c9315484200cc30b46219628fb297e89c4bcecbeacf55aa690774bc25b6",
+      "sha256": "35137ed85092194aaca2a5ee7ac1045c7c5614b505b177294acfc1d0ea48da95",
       "executable": false
     },
     "src/lodge/careers/brand.ts": {
@@ -1707,7 +1707,7 @@
       "executable": false
     },
     "src/lodge/http/candidate-pages.ts": {
-      "sha256": "6263b2c6d6af9b9de3dfffd50d5007872a535b3629c394e100bb38360b8a89b2",
+      "sha256": "b7d862ab2fe8b858c8555056f6f26fc6a5d3aeb246243f546719bd71c2751994",
       "executable": false
     },
     "src/lodge/http/capture-pages.ts": {
@@ -4603,7 +4603,7 @@
       "executable": false
     },
     "src/ui/candidate-itinerary.tsx": {
-      "sha256": "4ddf2e7a556353cafdb8facc6858866e3b934da520d09e3f2b56461466ca3434",
+      "sha256": "ccdad903f08cd24c3dce258bd2e9473f46e1ccd619061b50eaa5ff6fc24a031b",
       "executable": false
     },
     "src/ui/candidate-updates.tsx": {
@@ -5123,11 +5123,11 @@
       "executable": false
     },
     "tests/candidate-itinerary-browser.mjs": {
-      "sha256": "a57e16739c024d7658d8873bc0f54fb4b30a78b9361957a9381ede2b8cac3281",
+      "sha256": "b58ca832aeedc1ca4245a8f814c18de1120fcc19be1dedc439fffe3afaff6898",
       "executable": false
     },
     "tests/candidate-itinerary-flow.mjs": {
-      "sha256": "ae22c59e347c198b6484f133e7bb47c0aaf60fa61e2b2bf124877267e97b3304",
+      "sha256": "435e912090114474e25604746fe7dec1570ec85eef4293235024c7764b8f1586",
       "executable": false
     },
     "tests/candidate-update-browser.mjs": {
