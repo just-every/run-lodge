@@ -24,9 +24,17 @@ export async function checkCareers(h) {
   await h.command('careers-brand', { ...brandInput, primaryColor: '#eeeeee' }, h.owner, 400)
   await h.command('careers-brand', { ...brandInput, textColor: '#dddddd' }, h.owner, 400)
   await h.command('careers-brand', { ...brandInput, logo: { name: 'unsafe.svg', mediaType: 'image/svg+xml', base64: Buffer.from('<svg onload="alert(1)"/>').toString('base64') } }, h.owner, 400)
+  const onsite = await careersJob(h.command, 'Residential site supervisor')
+  await h.command('job-board', { token: 'synthetic-lodge-1', allowedOrigins: ['https://employer.example.com'] })
+  const employerPages = ['/jobs/' + onsite.slug, '/embed/jobs/' + onsite.slug, '/jobs/receipt', '/embed/receipt']
+  for (const path of employerPages) {
+    const page = await h.send(path)
+    assert.equal(page.status, 200)
+    assert.ok(page.text.includes(`<strong>${BUSINESS.name}</strong>`), 'business setup alone identifies the employer')
+    assert.doesNotMatch(page.text, /\/careers\/brand\.css/)
+  }
   const logo = await employerLogo()
   await h.command('careers-brand', { ...brandInput, logo })
-  const onsite = await careersJob(h.command, 'Residential site supervisor')
   const remote = await careersJob(h.command, 'Remote project coordinator', 'remote', 'Austin, TX')
   const jobs = await h.send('/jobs')
   assert.match(jobs.text, /\/careers\/logo/); assert.ok(jobs.text.includes(brandInput.intro))
@@ -34,7 +42,6 @@ export async function checkCareers(h) {
   assert.ok(filtered.text.includes(remote.slug)); assert.ok(!filtered.text.includes('/jobs/' + onsite.slug))
   assert.equal(Buffer.from((await h.send('/careers/logo')).text).length > 0, true)
   assert.ok((await h.send('/careers/brand.css')).text.includes(brandInput.primaryColor))
-  await h.command('job-board', { token: 'synthetic-lodge-1', allowedOrigins: ['https://employer.example.com'] })
   const form = await h.send('/jobs/' + onsite.slug)
   assert.match(form.text, /data-careers-draft/)
   const data = new FormData()
@@ -63,10 +70,23 @@ export async function checkCareers(h) {
   const app = (await h.state()).applications.find(a => a.id === saved.application)
   const exported = await h.send('/api/lodge/download/candidate/' + app.candidate, undefined, h.owner)
   assert.ok(!JSON.stringify(exported.value).includes('recoveryHash'))
+  await h.command('careers-brand', { ...brandInput, logo: null })
+  for (const path of ['/jobs/receipt', '/embed/receipt']) {
+    const restored = await h.send(path, recovery)
+    assert.equal(restored.status, 200)
+    assert.ok(restored.text.includes(id))
+    assert.ok(restored.text.includes(`<strong>${BUSINESS.name}</strong>`), 'the recovered receipt identifies the employer without a logo')
+    assert.doesNotMatch(restored.text, /src="\/careers\/logo"/)
+  }
   await h.command('move', { application: app.id, to: 'withdrawn', closeReason: 'other-offer', reason: 'Applicant withdrew' })
   const candidate = (await h.state()).candidates.find(c => c.id === app.candidate)
   assert.equal((await h.send('/api/lodge/delete-candidate', { candidate: candidate.id, confirm: candidate.name, reason: 'Applicant asked' }, h.owner)).status, 200)
   assert.equal((await h.send('/jobs/receipt', recovery)).status, 404)
+  for (const path of employerPages) {
+    const branded = await h.send(path)
+    assert.equal(branded.status, 200)
+    assert.ok(branded.text.includes(`<strong>${BUSINESS.name}</strong>`), 'branded pages identify the employer without a logo')
+  }
 }
 
 async function brandedButton(button) {

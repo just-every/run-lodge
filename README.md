@@ -5,25 +5,38 @@
 Lodge is a hiring workspace for one business: from an approved vacancy to a
 recorded offer decision. Its website is at https://run-lodge.com.
 
-Install rer with `curl -fsSL https://runeditrun.com/install.sh | sh`. If the
-installer gives you a line to put rer on your PATH, run that first.
+Start it from nothing in two lines, as https://run-lodge.com/run shows. Install rer:
 
 ```sh
-rer install just-every/run-lodge
-cd run-lodge
+curl -fsSL https://runeditrun.com/install.sh | sh
+```
+
+It installs rer for you alone, with its own Node if you have no Node 22 or later. If its last line puts rer on
+your PATH, run that line first. Then start Lodge:
+
+```sh
+rer dev just-every/run-lodge
+```
+
+Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-lodge` does both steps in one line.
+To start it again later, run `cd run-lodge && rer dev`. If you already cloned
+Lodge, stay in your checkout and run the following commands. The owner mailbox
+can be a placeholder for local development.
+
+```sh
+rer install
 rer setup --owner-email you@example.com
 rer dev
 ```
 
 During setup, provide the applicant privacy notice, accommodation contact and
-applicant data retention period. Start Lodge again later with `rer dev` from
-the same checkout.
+applicant data retention period.
 
-Commands select the exact Node version the project declares (22.20.0), using a
-matching installed runtime or a checksum-verified copy under `~/.rer/node`; set
-`RER_NODE_AUTO=0` to turn that off. pnpm 10.12.4 runs through Corepack.
+Lodge pins Node 22.20.0 and pnpm 10.12.4. rer can provision the pinned tools.
+See [Run Lodge locally](RUN-LOCALLY.md) for the npm fallback if the automatic
+downloads fail.
 
-After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. Open
+When ready, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. Open
 that URL on this computer: Lodge opens signed in as the owner (finish first-run
 setup at `/setup`, then `/app`; the Lobby at `/` links to sign-in). Treat the line as a credential. Local mail is silently suppressed.
 
@@ -51,9 +64,19 @@ rer describe
 
 Full flags, local state and deployment inputs: [RUN-LOCALLY.md](RUN-LOCALLY.md).
 
-The owner guides are in [docs/](docs/getting-started.md); `rer dev` also prints
-`RER_SITE`, the run site with the landing, `/run` and those guides, and
-`rer build --site` writes it to `dist/site`.
+The owner guides are in [docs/](docs/getting-started.md). `rer build --site`
+writes the run site, including the landing, `/run` and the guides, to
+`dist/site`. When a dev launch serves that site, it prints its separate URL as
+`RER_SITE`.
+
+## Adapt Lodge for your business
+
+Use the adaptation guide to brand your careers pages, add a typed field
+through intake, listing, search and export, and configure your hiring
+workflow. [Adapt Lodge for your business](docs/adapting-lodge.md)
+
+Run the Fernleaf Field Services example with sample settings and an
+end-to-end check. [Fernleaf Field Services](examples/fernleaf-field-services/README.md)
 
 ## What Lodge does in this release
 

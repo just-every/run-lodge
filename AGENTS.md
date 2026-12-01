@@ -9,14 +9,20 @@ rer dev
 Open the `RER_OPEN` URL that `dev` prints (it signs you in as the owner; treat
 it as a credential). `rer verify` is the full local wall;
 `pnpm test:lodge` runs the flow tests and `pnpm typecheck` the typecheck.
-[RUN-LOCALLY.md](RUN-LOCALLY.md) has every flag; [SEED-COMMAND-CONTRACT.md](SEED-COMMAND-CONTRACT.md)
-the shared command contract.
+[RUN-LOCALLY.md](RUN-LOCALLY.md) has the pinned-tool fallback and setup recovery.
+[SEED-COMMAND-CONTRACT.md](SEED-COMMAND-CONTRACT.md) describes the shared
+command contract.
 
 # Working on Lodge
 
 Lodge is a hiring and applicant-tracking edition: one business, occasional
 hiring, structured human decisions. Read [CONTRACT.md](CONTRACT.md) for what
 must keep working and [ACCEPTANCE.md](ACCEPTANCE.md) for what is proven.
+
+Start a company adaptation with [the adaptation guide](docs/adapting-lodge.md)
+and the [Fernleaf example](examples/fernleaf-field-services/README.md).
+Keep business-specific sample values under `examples/`. Use saved workspace
+configuration for employer branding, hiring fields and workflow settings.
 
 ## Where things live
 
@@ -35,8 +41,8 @@ must keep working and [ACCEPTANCE.md](ACCEPTANCE.md) for what is proven.
   writes to `dist/site`: the landing (`src/site/landing`, its exact copy in
   `copy.ts`), the getting-started guide at `/run`, and the guides rendered from
   `docs/*.md` in the order `docs/site.json` gives. A broken link between guides
-  fails the build. `rer dev` serves it as `RER_SITE`. The installed `/` stays the
-  Lobby.
+  fails the build. When served during `rer dev`, its separate URL is
+  `RER_SITE`. The installed `/` stays the Lobby.
 - `public/rer-theme.css`: the `--rer-*` theme tokens and the faces, the only things
   Base's theme grammar allows there (the installer reads it); `public/fonts/fonts.css`:
   every other colour, radius and shadow, and the rules that dress Base's pages. Each is

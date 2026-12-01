@@ -18,12 +18,22 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   outboundService: request => new Response(null, { status: request.url === webhookEndpoint ? 204 : 502 }) })
  let dst, sourceClosed = false
  try {
-  await src.command('business', BUSINESS)
+  await src.command('business', { ...BUSINESS, scorecardDueHours: 12 })
+  const brand = { intro: 'Local archive careers example.', primaryColor: '#26583c', backgroundColor: '#fbfcf7', textColor: '#202b24' }
+  await src.command('careers-brand', brand)
   const { candidate } = await src.command('candidate', { name: 'Archive candidate', email: 'archive@example.test', source: 'Direct', consentBasis: 'manual' })
   const listingOffice = await src.command('office', { name: 'New York, NY' })
   let vacancy = await src.command('vacancy', { title: 'Archive role', officeId: listingOffice.id, location: 'New York', headcount: 1, compensation: { currency: 'USD', min: 100, max: 200, period: 'year' } })
   vacancy = await src.command('rubric', { id: vacancy.id, criteria: [{ name: 'Experience', description: 'Previous work example' }] })
   vacancy = await src.command('interview-plan', { id: vacancy.id, plan: [{ name: 'Review', stageName: 'Interview' }] })
+  vacancy = await src.command('field-schema', { id: vacancy.id, fields: [
+   { id: 'region', name: 'Preferred region', record: 'candidate', type: 'text' },
+   { id: 'available', name: 'Weekend availability', record: 'application', type: 'boolean' },
+   { id: 'cost-center', name: 'Cost center', record: 'vacancy', type: 'text' },
+  ] })
+  const [region, available, costCenter] = vacancy.customSchema.map(field => field.id)
+  await src.command('hiring-view', { id: vacancy.id, views: [{ id: 'weekday', name: 'Weekday applicants', filters: [{ field: available, equals: false }] }] })
+  await src.command('field-values', { vacancy: vacancy.id, values: { [costCenter]: 'OPS-41' } })
   const approval = await src.command('request-vacancy-approval', { id: vacancy.id, approver: 'owner@example.test' })
   await src.command('decide-approval', { id: approval.id, decision: 'approved', version: approval.version, reason: 'Approved' })
   await src.command('publish', { id: vacancy.id })
@@ -51,7 +61,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   })) questionnaire.set(key, value)
   assert.equal((await src.send('/enterprise/applicant-flow', questionnaire, src.owner)).status, 303)
   const form = new FormData()
-  for (const [key,value] of Object.entries({ name: 'Public archive applicant', email: 'public@example.test', consent: 'yes', noticeVersion: '1', accommodation: 'Accessible room', selfIdentificationVersion: '1', selfIdentificationConsent: 'yes', 'self-id-1': '1', 'self-id-2': 'declined' })) form.append(key,value)
+  for (const [key,value] of Object.entries({ name: 'Public archive applicant', email: 'public@example.test', consent: 'yes', noticeVersion: '1', accommodation: 'Accessible room', selfIdentificationVersion: '1', selfIdentificationConsent: 'yes', 'self-id-1': '1', 'self-id-2': 'declined', ['cf-' + region]: 'North', ['cf-' + available]: 'false' })) form.append(key,value)
   assert.equal((await src.send('/jobs/' + publicVacancy.slug, form)).status, 200)
   const applicantFlow = '/api/lodge/download/applicant-flow?detail=1&job=' + vacancy.id
   const sourceIdentification = (await src.state()).restricted.find(row => row.type === 'self-identification')
@@ -146,10 +156,17 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await src.command('move', { application: application.id, to: vacancy.stages[1].id, reason: 'Archive stage change' })
   const delivered = (await src.send('/api/lodge/integrations', undefined, src.owner)).value.webhooks.find(x => x.id === webhookId).deliveries[0]
   assert.equal(delivered.attempts[0].httpStatus, 204)
-  await src.command('business', { ...BUSINESS, retentionDays: 180, privacyNotice: 'https://archive-employer.example.test/applicant-privacy' })
+  await src.command('business', { ...BUSINESS, scorecardDueHours: 12, retentionDays: 180, privacyNotice: 'https://archive-employer.example.test/applicant-privacy' })
   const sourceBusiness = (await src.state()).business
   const sourceFlow = await src.send(applicantFlow, undefined, src.owner)
   assert.equal(sourceFlow.status, 200, sourceFlow.text)
+  const vacancyDownload = '/api/lodge/download/vacancy/' + vacancy.id
+  const originalHistory = (await src.send(vacancyDownload, undefined, src.owner)).value
+  const originalPublic = originalHistory.candidates.find(c => c.email === 'public@example.test')
+  const originalApplication = originalHistory.applications.find(a => a.candidate === originalPublic.id)
+  assert.equal(originalPublic.customValues[region], 'North')
+  assert.equal(originalApplication.customValues[available], false)
+  assert.equal(originalHistory.vacancy.customValues[costCenter], 'OPS-41')
   // OPS-001: the complete audit round-trips through the archive unchanged, with no erased person's text in it.
   const audit = (await src.send('/api/lodge/audit', undefined, src.owner)).value
   assert.ok(audit.total > 20 && audit.events.some(e => e.action === 'candidate-deleted' && e.record === 'candidate:' + deleted.id) && !JSON.stringify(audit).includes('Deleted person'))
@@ -327,6 +344,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal((await target.imports.status(id)).phase, 'complete')
   // The restored owner is the same person and signs in with an ordinary emailed link.
   const owner = await dst.signIn('owner@example.test')
+  assert.deepEqual((await dst.send('/api/lodge/audit', undefined, owner)).value.events, audit.events)
   const restoredState = await dst.state(owner)
   const restoredProspect = restoredState.applications.find(app => app.id === prospectApplication)
   assert.deepEqual(restoredProspect.prospectCapture, capture)
@@ -354,10 +372,21 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   ])
   assert.equal((await dst.send(pendingLink.path)).status, 404)
   assert.equal((await dst.send(pendingLink.path, formFields({ [questionId]: answer, consent: 'yes' }))).status, 404)
+  const restoredHistory = (await dst.send(vacancyDownload, undefined, owner)).value
+  assert.deepEqual(restoredHistory.vacancy.customSchema, originalHistory.vacancy.customSchema)
+  assert.deepEqual(restoredHistory.vacancy.customValues, originalHistory.vacancy.customValues)
+  assert.deepEqual(restoredHistory.candidates.find(c => c.id === originalPublic.id).customValues, originalPublic.customValues)
+  assert.deepEqual(restoredHistory.applications.find(a => a.id === originalApplication.id).customValues, originalApplication.customValues)
+  const savedView = await dst.send('/api/lodge/views/' + vacancy.id + '/weekday', undefined, owner)
+  assert.equal(savedView.status, 200)
+  assert.deepEqual(savedView.value.applications.map(a => a.id), [originalApplication.id])
+  assert.equal((await dst.send('/api/lodge/reports/interviewers', undefined, owner)).value.dueHours, 12)
+  assert.ok((await dst.send('/careers/brand.css')).text.includes(brand.primaryColor))
   assert.equal(restoredListing.review.enabled, false, 'restored metadata is historical until fresh human review')
   assert.equal(restoredListing.review.metadata.addresses[0].streetAddress, '100 Synthetic Street')
   const restoredListingPage = await dst.send('/jobs/' + listingPost.slug)
   assert.equal(restoredListingPage.status, 200)
+  assert.ok(restoredListingPage.text.includes(brand.intro))
   assert.deepEqual(structuredListings(restoredListingPage.text), [])
   for (const [board, urlTag, source] of [['linkedin', 'applyUrl', 'LinkedIn'], ['indeed', 'url', 'Indeed']]) {
     const response = await dst.send(`/jobs/feeds/${board}.xml`)
@@ -377,7 +406,6 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal(restoredWebhook.active, false)
   assert.deepEqual(restoredWebhook.deliveries, [delivered])
   assert.equal((await dst.send('/api/lodge/integrations/webhooks/' + webhookId + '/events/' + delivered.event + '/replay', {}, owner)).status, 409)
-  assert.deepEqual((await dst.send('/api/lodge/audit', undefined, owner)).value.events, audit.events)
   for (const path of [signing.original.path, signing.original.copyPath, signing.revised.path, signing.revised.copyPath, signing.pending.path]) {
    assert.equal((await dst.send(path)).status, 404, 'signing and copy links are local to the source installation')
   }

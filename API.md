@@ -474,6 +474,24 @@ original size, type and digest, and candidate/application/document references.
 
 Hosted and embedded forms post `cf-<fieldId>` controls. Board JSON, staff, internal, event and reviewed-resume intake accept `customValues`. Workable preview/commit optionally accept `fieldTemplate: vacancyId`; explicit `importColumn` headers map typed values and the reviewed fingerprint includes the template schema. Imported records stay inert and field IDs belong to the imported job. OPS-003 clones schema/views, reports required-field gaps and visible scope/view impacts on isolated selected data, fences revisions at deployment and restores the previous configuration on rollback.
 
+Use the returned `customSchema[].id` in filters, form names and values. The
+server adds the vacancy prefix during schema creation. A
+`GET /api/lodge/download/vacancy/:id` response uses those same IDs in
+`vacancy.customSchema` and the corresponding record's `customValues`.
+This JSON is a scoped history report. Use `rer export` and `rer import`
+for an installation restore.
+
+## Employer settings
+
+An owner can save `business` with `name`, `accommodationContact`,
+`timeZone` (an IANA time zone), `retentionDays` (30–3650), optional
+`jurisdiction`, `privacyNotice` and optional `scorecardDueHours` (1–336).
+To update the deadline, send the existing business inputs with the new
+number. The workspace's latest `business.notices[].text` is the current
+privacy notice. The due time is calculated from interview end using the
+current setting. Omission keeps the existing interval or defaults to 24
+hours on first setup.
+
 ## Agency collaboration (CRM-005)
 
 The owner or a hiring admin creates an exclusive agency membership with `agency`
