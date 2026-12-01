@@ -5223,7 +5223,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "22e8754a9c0ba78144b8cb392a9ee72ed4ce60f082dc17b734e3da5a1bfe1b86",
+      "sha256": "9a25889809127fdf93844656a5e1a994ecf96c2c15827bdbe655aa4cac3391a9",
       "executable": false
     },
     "tests/posts-page.mjs": {
