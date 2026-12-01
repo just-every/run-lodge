@@ -33,6 +33,7 @@ export function Interviews({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate:
       <p>{iv.durationMinutes} min · {people(w, iv.participants)}{iv.location ? ' · ' + iv.location : ''}</p>
       {status(iv) === 'scheduled' && <p>{when(iv.start)} · <a href={`/api/lodge/download/calendar/${iv.id}`}>Download calendar invitation (.ics)</a> · <a href={`/app?kit=${iv.id}`}>Open interview kit</a></p>}
       {iv.status === 'scheduled' && status(iv) !== 'scheduled' && <p>{when(iv.start)}</p>}
+      {iv.status === 'scheduled' && iv.meetingUrl && <p><a href={iv.meetingUrl} rel="noreferrer">Join video interview</a></p>}
       {iv.replies?.length > 0 && <ul className="replies">{iv.replies.map((r: D, i: number) => <li key={i} className={r.answer}><strong>{person(w, r.by)} {r.answer === 'cannot-attend' ? 'cannot attend' : `can cover${r.freeAt ? ', free ' + slot(r.freeAt) : ''}`}</strong>{r.note && <span>“{r.note}”</span>}<small>{when(r.at)}</small></li>)}</ul>}
       {iv.status === 'proposed' && <>
         <ul>{iv.slots.map((s: string, i: number) => <li key={s}>{when(s)} · available: {Object.entries(iv.availability).filter(([, picks]) => (picks as number[]).includes(i)).map(([who]) => who === 'candidate' ? 'the candidate' : people(w, [who])).join(', ') || 'no answers yet'}</li>)}</ul>
@@ -44,17 +45,25 @@ export function Interviews({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate:
           <Field label="Confirmed time" name="slot" options={iv.slots.map((s: string, i: number) => ({ value: String(i), label: when(s) }))} />
         </Form>}
       </>}
-      {app.manages && app.status === 'active' && iv.status !== 'cancelled' && <Form label="Save candidate booking" compact onSubmit={x => mutate('interview-self-scheduling', { interview: iv.id, enabled: !!x.enabled })}><label className="check"><input type="checkbox" name="enabled" defaultChecked={iv.selfScheduling?.enabled} /> Share this interview’s title, location and panel-approved times for candidate booking and rescheduling</label><p>The candidate signs in at /candidate. Proposed times need every panel member’s availability. Lodge refuses conflicting local bookings; connected calendars remain separate.</p></Form>}
+      {app.manages && app.status === 'active' && iv.status !== 'cancelled' && <>
+        <details><summary>{iv.meetingUrl ? 'Edit video meeting link' : 'Add video meeting link'}</summary>
+          <Form label="Save video meeting link" compact onSubmit={x => mutate('interview-meeting-link', { interview: iv.id, meetingUrl: x.meetingUrl })}>
+            <Field key={iv.meetingUrl ?? ''} label="Video meeting link" name="meetingUrl" type="url" required={false} defaultValue={iv.meetingUrl} hint="Paste an HTTPS join link or leave it blank to remove it. Review the candidate itinerary to share a new link." />
+          </Form>
+        </details>
+        <Form label="Save candidate booking" compact onSubmit={x => mutate('interview-self-scheduling', { interview: iv.id, enabled: !!x.enabled })}><label className="check"><input type="checkbox" name="enabled" defaultChecked={iv.selfScheduling?.enabled} /> Share this interview’s title, location and panel-approved times for candidate booking and rescheduling</label><p>The candidate signs in at /candidate. Proposed times need every panel member’s availability. Lodge refuses conflicting local bookings; connected calendars remain separate.</p></Form>
+      </>}
       {iv.status !== 'cancelled' && <Reply iv={iv} w={w} mutate={mutate} />}
     </article>)}
     {app.manages && app.status === 'active' && v?.plan?.length > 0 && <details><summary>Plan an interview</summary>
-      <Form label="Propose interview" reset onSubmit={x => mutate('interview', { application: app.id, planItem: x.planItem, participants: x.participants.split(',').map((p: string) => p.trim()).filter(Boolean), slots: [x.slot1, x.slot2, x.slot3].filter(Boolean).map(instant), location: x.location, timezone: w.business?.timeZone })}>
+      <Form label="Propose interview" reset onSubmit={x => mutate('interview', { application: app.id, planItem: x.planItem, participants: x.participants.split(',').map((p: string) => p.trim()).filter(Boolean), slots: [x.slot1, x.slot2, x.slot3].filter(Boolean).map(instant), location: x.location, meetingUrl: x.meetingUrl, timezone: w.business?.timeZone })}>
         <Field label="Interview" name="planItem" options={v!.plan.map((p: D) => ({ value: p.id, label: `${p.name} (${p.durationMinutes} min)` }))} />
         <Field label="Interviewers (emails, comma separated)" name="participants" />
         <Field label={`Proposed time 1 (${zoneName()})`} name="slot1" type="datetime-local" />
         <Field label={`Proposed time 2 (${zoneName()})`} name="slot2" type="datetime-local" required={false} />
         <Field label={`Proposed time 3 (${zoneName()})`} name="slot3" type="datetime-local" required={false} />
-        <Field label="Location or video link" name="location" required={false} />
+        <Field label="Location" name="location" required={false} />
+        <Field label="Video meeting link" name="meetingUrl" type="url" required={false} />
       </Form></details>}
   </section>
 }

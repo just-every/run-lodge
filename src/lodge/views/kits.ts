@@ -16,7 +16,7 @@ export function kitView(w: Workspace, id: string) {
   const item = vacancy.plan.find((p: Data) => p.id === iv.planItem) ?? { criteria: [], questions: [] }
   const rubric = vacancy.rubrics.find((r: Data) => r.version === app.rubricVersion)
   return {
-    interview: { id: iv.id, title: iv.title, status: iv.status, start: iv.start ?? null, durationMinutes: iv.durationMinutes, location: iv.location, participants: iv.participants },
+    interview: { id: iv.id, title: iv.title, status: iv.status, start: iv.start ?? null, durationMinutes: iv.durationMinutes, location: iv.location, meetingUrl: iv.status === 'scheduled' ? iv.meetingUrl : undefined, participants: iv.participants },
     application: app.id, candidate: { id: app.candidate, name: app.candidateName }, vacancy: { id: vacancy.id, title: vacancy.title },
     purpose: item.purpose ?? '', questions: item.questions ?? [], rubricVersion: rubric?.version ?? null,
     focus: (rubric?.criteria ?? []).filter((c: Data) => !item.criteria.length || item.criteria.includes(c.id)),

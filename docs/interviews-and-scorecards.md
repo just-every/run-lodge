@@ -7,7 +7,7 @@ score on their own.
 
 On an open application, choose **Plan an interview**. Pick the **Interview**
 from the vacancy's plan, list the **Interviewers (emails, comma separated)**,
-offer up to three proposed times and a location or video link, then press
+offer up to three proposed times and add a location or an HTTPS video meeting link, then press
 **Propose interview**.
 
 Each interviewer ticks the **Times I can attend** and presses **Save my
@@ -17,6 +17,19 @@ the **Confirmed time** and press **Schedule**.
 
 **Download calendar invitation (.ics)** gives a standard calendar file to add to
 any calendar. Lodge sends no invitations itself.
+
+## Share a video meeting link
+
+Use **Add video meeting link** or **Edit video meeting link** on the interview
+to save an HTTPS join link from your video service. When the interview is
+scheduled, the assigned panel can open the link from its kit or calendar
+download.
+
+For the candidate, open **Candidate itinerary settings**, select the session and
+**Share the video meeting link**, then **Review and share itinerary**. Replacing
+the link requires a new review before it appears on the candidate's itinerary
+and calendar download. Cancellation removes it from Lodge's current views and
+downloads. Manage the meeting itself in your video service.
 
 ## Let the candidate book
 

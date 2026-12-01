@@ -62,6 +62,6 @@ export function withdraw(s: State, a: Actor, app: Data, confirmed: unknown) {
   cancelTasks(s, app.id, 'Candidate withdrew')
   cancelRejectionEmails(s, app.id, 'Candidate withdrew')
   for (const m of s.scan('message').filter(m => m.application === app.id && !m.cancelled)) s.put('message', m.id, { ...m, cancelled: true, cancelledAt: now(), cancelledReason: 'Candidate withdrew' })
-  for (const iv of s.scan('interview').filter(iv => iv.application === app.id && iv.status !== 'cancelled')) s.put('interview', iv.id, { ...iv, status: 'cancelled', cancelReason: 'Candidate withdrew' })
+  for (const iv of s.scan('interview').filter(iv => iv.application === app.id && iv.status !== 'cancelled')) s.put('interview', iv.id, { ...iv, status: 'cancelled', meetingUrl: undefined, cancelReason: 'Candidate withdrew' })
   s.audit(a, 'candidate-withdrew', 'application:' + app.id)
 }

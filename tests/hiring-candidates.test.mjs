@@ -1356,6 +1356,7 @@ test('ATTR-015 current office authority controls reviewed native structured publ
 test('ATTR-004 approved location pay, reviewed rules and salary-history refusals reach public doors', async t => (await import('./pay-transparency-flow.mjs')).checkPayTransparency(t))
 
 test('CAL-002 native interview-day drafts explain constraints and fence human substitute review', async t => (await import('./interview-day-flow.mjs')).checkInterviewDay(t))
+test('CAL-003 replaceable HTTPS meeting links stay scoped to the panel and the reviewed candidate itinerary', async () => (await import('./interview-meeting-link-flow.mjs')).checkInterviewMeetingLink())
 
 test('Native take-home custody, candidate identity, deadlines and independent grading survive replay and erasure', async () => {
   await (await import('./take-home-flow.mjs')).checkTakeHome()

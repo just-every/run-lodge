@@ -18,6 +18,7 @@ export function Kit({ id, w, mutate, close }: { id: string; w: D; mutate: PagePr
     <p><button className="link" onClick={close}>Back to the workspace</button></p>
     <h1>Interview kit: {kit.interview.title.split(':')[0]}</h1>
     <p className="lead">{kit.candidate.name} · {kit.vacancy.title}{kit.interview.start ? ` · ${when(kit.interview.start)}` : ''} · {kit.interview.durationMinutes} min{kit.interview.location ? ` · ${kit.interview.location}` : ''}</p>
+    {kit.interview.meetingUrl && <p><a href={kit.interview.meetingUrl} rel="noreferrer">Join video interview</a></p>}
     {kit.purpose && <section className="card"><h2>Purpose</h2><p className="pre">{kit.purpose}</p></section>}
     <section className="card"><h2>What this interview assesses</h2><ul>{kit.focus.map((c: D) => <li key={c.id}><strong>{c.name}</strong>: {c.description}</li>)}</ul></section>
     <section className="card"><h2>Questions</h2>{kit.questions.length ? <ol>{kit.questions.map((q: D, i: number) => <li key={i}><strong>{q.text}</strong>{q.guidance && <p className="hint">{q.guidance}</p>}</li>)}</ol> : <p className="empty">No questions written for this interview.</p>}</section>

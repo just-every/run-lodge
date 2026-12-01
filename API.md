@@ -644,6 +644,15 @@ exact Origin and current record revisions; possession-only receipt/availability
 links never authorize account updates or bookings. Generic `/auth/email` changes
 are refused to non-owner identities; the candidate flow verifies the new inbox.
 
+The interview proposal accepts an optional `meetingUrl`. The people who manage
+the job can set or replace it with `interview-meeting-link { interview, meetingUrl }`
+on an active interview. Supply an absolute HTTPS URL without embedded credentials,
+or an empty string to clear it. The scheduled interview's kit and calendar
+download carry the current link for its panel and job managers. Each session in
+`candidate-itinerary-review` can set `shareMeeting: true` to publish the
+stored link to the signed-in candidate. Replacing or clearing a link invalidates
+the current review. Canceled sessions carry no meeting link.
+
 
 ### Candidate experience surveys
 

@@ -53,7 +53,7 @@ import { applyInternal, internalPolicy, reportsTo, vacancyInternal } from './rec
 import { reviewAuthorization } from './background-checks/authorization'
 import { fairChancePlaces, fairChanceStep } from './records/fair-chance'
 import { assignReviewers, clearSpamFlag, markSpam, move, reopen, unmarkSpam } from './records/pipeline'
-import { availability, cancel, interview, reply, schedule } from './records/interviews'
+import { availability, cancel, interview, reply, schedule, setMeetingLink } from './records/interviews'
 import { correct, note, releaseFeedback, scorecard } from './records/scorecards'
 import { message, requestMessageApproval } from './records/messages'
 import { messageTemplate } from './records/message-templates'
@@ -126,7 +126,7 @@ export const commands: Record<string, Command> = {
   'assign-reviewers': assignReviewers, 'board-view': boardView, source, 'source-settings': sourceSettings, 'job-board': jobBoard, 'board-key': boardKey, 'revoke-board-key': revokeBoardKey, 'rotate-board-key': rotateBoardKey, 'vacancy-internal': vacancyInternal, 'internal-policy': internalPolicy, 'reports-to': reportsTo, 'apply-internal': applyInternal, 'source-credit': sourceCredit, 'fair-chance-places': fairChancePlaces, 'fair-chance-step': fairChanceStep, move, reopen, transfer, 'mark-spam': markSpam, 'unmark-spam': unmarkSpam, 'clear-spam-flag': clearSpamFlag,
   'interview-self-scheduling': selfScheduling, 'candidate-itinerary-review': reviewItinerary,
   'interviewer-pool': savePool, 'interview-day': planDay, 'interview-day-review': reviewDay,
-  interview, availability, schedule, 'cancel-interview': cancel, 'interview-reply': reply,
+  interview, availability, schedule, 'cancel-interview': cancel, 'interview-reply': reply, 'interview-meeting-link': setMeetingLink,
   scorecard, 'correct-scorecard': correct, 'release-feedback': releaseFeedback, note, 'team-note': teamNote, task, 'complete-task': completeTask,
   message, 'request-message-approval': requestMessageApproval, 'message-template': messageTemplate,
   'offer-template': offerTemplate, 'job-offer-template': jobOfferTemplate, offer, 'request-offer-approval': requestOfferApproval, 'offer-outcome': outcome, 'offer-signed-outside': signedOutside,
