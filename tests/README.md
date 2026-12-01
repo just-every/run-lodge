@@ -1,8 +1,8 @@
 # Lodge verification
 
-`pnpm test:lodge` runs all eight HTTP/D1 suites. The four `hiring-*.test.mjs`
+`pnpm test:lodge` runs all HTTP/D1 suites. The four `hiring-*.test.mjs`
 entrypoints cover candidates, offers, security and reports; the agents,
-move-in, security and portability suites retain their own entrypoints.
+move-in, Lever import, security and portability suites retain their own entrypoints.
 `tests/run-lodge.mjs` maps these files to CI's four `LODGE_TEST_AREA` values.
 An unknown value fails; no value runs the complete set.
 
