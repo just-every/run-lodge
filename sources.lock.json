@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9feae241db8aa0cd0fac2cfb1941a9183abd635923f19e085e97506975213d95",
+      "sha256": "fb194f6eed5b453e27c2ceb23b82bf3297d65f3f7b32d6840bf939656d64539e",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8352fffa7cbf7ab75a2938097f97d218606da4b2cb19dd588e35346bd3ede49b",
+      "sha256": "09627947a8da0af43f314b8956177fe70a9e966470d1f1d5dba958a187dab6e1",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "697eb82777b83aa65e54e75c3d91e631c3879b203ac5a9b3feac97c2671184dd",
+      "sha256": "ab944794de85aa31709bd28af5a3b0f2c3d7a17bba88e013cb931e85ecf8e9d5",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -235,7 +235,7 @@
       "executable": false
     },
     "docs/interviews-and-scorecards.md": {
-      "sha256": "69c95c72fdbacd05021d4ff28030c4c4c2d61fdd0d4153911482ae091a18a601",
+      "sha256": "55237cc2b97642da55720327a7fef5d5cdf30414d393e54dd98411039786f22e",
       "executable": false
     },
     "docs/move-in.md": {
@@ -1983,7 +1983,7 @@
       "executable": false
     },
     "src/lodge/scheduling/planner.ts": {
-      "sha256": "e4276c4685081ea0336574dfc93cc45ffa6bba09fd45a801068c2a216eade910",
+      "sha256": "b09f10ac82f08797f9c8db1e912ec57490f17d30703c704aa9c5195b17df64e9",
       "executable": false
     },
     "src/lodge/scheduling/pools.ts": {
@@ -4523,7 +4523,7 @@
       "executable": false
     },
     "src/ui/interview-day.tsx": {
-      "sha256": "caf85472116a9a2b8c4051d6c42ab851d2f366bf015fc7165cb2c70c2d8610a0",
+      "sha256": "7413e84139ab377374751a23d6b29d063ca0a4b52755f03efdcbbc6e77f22d73",
       "executable": false
     },
     "src/ui/interviews.tsx": {
@@ -5135,11 +5135,11 @@
       "executable": false
     },
     "tests/interview-day-browser.mjs": {
-      "sha256": "c7e888fdfa62126fb5056f19d900c1e49986d62bd01b261b1281344c5593543b",
+      "sha256": "50712eacb404e3f9e7fbe23eb9dc2841772aff9df264e43439857ccaf3973338",
       "executable": false
     },
     "tests/interview-day-flow.mjs": {
-      "sha256": "42b4ad55451872a0136262e8dcbaa96ab2db427f722a536614f32b74182d1dcd",
+      "sha256": "6ff788f50d68fbf81094b241ccf1f078a79b0e093c5be74d819d9c0a65aecabf",
       "executable": false
     },
     "tests/language-fixtures.mjs": {

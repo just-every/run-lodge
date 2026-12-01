@@ -88,6 +88,11 @@ chooses the interview under **Interviews**. Lodge rechecks local conflicts when
 the candidate picks a time. The panel can download the new calendar invitation
 after booking, and prior scorecards follow the existing feedback release rules.
 
+If the offered times no longer work, open **Revise rebooking times** on the
+pending interview. Keep the current panel or select another panellist to
+replace, then enter different times. Review the new offer before publishing
+it. The candidate opens the same interview to pick from the current offer.
+
 Lodge uses recorded availability and local bookings. Share the candidate sign-in
 link with the candidate. Connected calendar checks, provider event updates and
 notice delivery require separate integrations.
