@@ -3,7 +3,7 @@ import { nextReviewStage } from '../../lodge/core/blind'
 import { useState, type FormEvent } from 'react'
 import type { PageProps } from '../app'
 import { since, when } from '../format'
-import { person, sentence } from '../names'
+import { importSourceName, person, sentence } from '../names'
 import { Field, Form, memberOptions, Status, type D } from '../shared'
 import { Exception } from './exception'
 import { Answers } from '../questions'
@@ -13,7 +13,7 @@ import { SourceCredit } from '../sources'
 import { FairChanceSteps } from '../fair-chance'
 import { ApplicationFields } from '../fields'
 
-const OUTCOMES: D = { disqualified: 'disqualified', 'open-in-source': 'still open in Workable' }
+const OUTCOMES: D = { disqualified: 'disqualified', 'open-in-source': 'still open in the source', unknown: 'source status unknown' }
 
 /** Advance to the next stage with the reason the history keeps, or close with a DISP-001 reason; any other move sits behind it. */
 function Decide({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate: PageProps['mutate'] }) {
@@ -64,7 +64,7 @@ export function RecordOverview({ app, v, c, w, mutate }: { app: D; v?: D; c: D; 
     {app.manages && (w.actor.owner || w.actor.roles.includes('admin')) && <p><a href={`/candidate/employer/${app.id}`}>Publish candidate progress and request information</a></p>}
     <ApplicationFields app={app} v={v} c={c} mutate={mutate} />
     {app.coverNote && <details><summary>Cover note</summary><p className="pre">{app.coverNote}</p></details>}
-    {app.imported && <p className="hint">Imported from Workable: source stage “{app.sourceStage}”, {OUTCOMES[app.outcome] ?? app.outcome}{app.disqualificationReason ? ` (${app.disqualificationReason})` : ''}.</p>}
+    {app.imported && <p className="hint">Imported from {importSourceName(app.imported.source)}. {app.sourceStage && `Source stage “${app.sourceStage}”. `}{sentence(OUTCOMES[app.outcome] ?? app.outcome)}{app.disqualificationReason ? ` (${app.disqualificationReason})` : ''}.</p>}
     {app.manages && active && <Decide app={app} v={v} w={w} mutate={mutate} />}
     {app.manages && ['rejected', 'withdrawn'].includes(app.status) && <Form label="Reopen" compact reset onSubmit={x => mutate('reopen', { application: app.id, to: x.to, reason: x.reason })}>
       <Field label="Reopen into" name="to" options={(v?.stages ?? []).map((s: D) => ({ value: s.id, label: s.name }))} />

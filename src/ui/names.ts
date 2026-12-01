@@ -16,6 +16,7 @@ export function firstNames(w: D, emails: string[]) {
 const PHRASES: D = { 'approval-approved': 'Approved', 'approval-rejected': 'Rejected', 'import-commit': 'Import committed', 'import-undo': 'Import undone', 'import-resume': 'Import resumed', 'interview-plan': 'Interview plan saved', 'rubric-version': 'Rubric version saved', 'data-request': 'Candidate request recorded', 'data-request-complete': 'Candidate request completed', 'interview-note': 'Interview note saved', 'candidate-availability': 'Candidate availability recorded' }
 export const phrase = (key: string) => PHRASES[key] ?? sentence(key.replace(/-/g, ' '))
 export const sentence = (text: string) => text ? text[0].toUpperCase() + text.slice(1) : text
+export const importSourceName = (source = 'workable') => sentence(source)
 /** "1 record", "3 records": a count with its noun in the right number. */
 export const count = (n: number, word: string, plural = word + 's') => `${n} ${n === 1 ? word : plural}`
 
@@ -41,7 +42,7 @@ export function recordName(w: D, ref: string) {
   else if (kind === 'hold') { const h = find(w.holds); name = h && 'Legal hold · ' + (h.candidate ? candidate(h.candidate) : vacancy(h.vacancy)) }
   else if (kind === 'data-request') { const r = find(w.dataRequests); name = r && 'Candidate request · ' + (r.candidateName ?? 'deleted candidate') }
   else if (kind === 'proposal') name = find(w.proposals)?.summary
-  else if (kind === 'import') { const j = w.importJobs?.find((x: D) => x.id === id); name = 'Workable import' + (j?.package ? ' · ' + j.package : '') }
+  else if (kind === 'import') { const j = w.importJobs?.find((x: D) => x.id === id); name = (j ? importSourceName(j.source) + ' import' : 'Import') + (j?.package ? ' · ' + j.package : '') }
   return name || `${sentence(kind.replace(/-/g, ' '))} (no longer in the workspace)`
 }
 

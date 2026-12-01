@@ -57,4 +57,5 @@ the operator who ran it and sign-in identities are not archived, so the restored
 owner can read a batch but not resume or undo it. Undo before moving if you may
 need to. A reviewed custody hand-over is phase 2.
 
-Greenhouse (Harvest V3 JSON), Lever and Ashby kits are later, in that order.
+Lever Visual Insights CSVs have their own [move-in instructions](docs/move-in.md#move-in-from-lever).
+Greenhouse (Harvest V3 JSON) and Ashby kits are planned.

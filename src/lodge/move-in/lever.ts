@@ -1,7 +1,7 @@
 import { canonicalJson, sha256, type ImportMapping, type SourceArtifact, type SourceRecord, type TargetEffect } from '../../modules/import-kit/src/d1/index'
 import { bytesToBase64, requireThat, type Data } from '../core/types'
 import { parseCsv, type CsvRow } from './csv'
-import type { Report } from './workable'
+import type { Built, Report } from './types'
 import { readZip } from './zip'
 
 export const NAMESPACE = 'lever'
@@ -42,7 +42,7 @@ function group<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
   return groups
 }
 
-export async function buildLever(filename: string, bytes: Uint8Array, retentionDays: number) {
+export async function buildLever(filename: string, bytes: Uint8Array, retentionDays: number): Promise<Built> {
   requireThat(bytes.length <= 20_000_000, 'Lever uploads may be at most 20 MB', 413)
   const zipped = /\.zip$/i.test(filename)
   requireThat(zipped || /\.csv$/i.test(filename), 'Choose the Lever Opportunities CSV or a ZIP of the two reports')
@@ -140,6 +140,7 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
       : (posting ? !ID.test(posting) || (!title && !foundPostings.has(posting)) : !!title) ? 'Opportunity has an incomplete posting reference'
       : emailField && !email ? 'Opportunity has no readable email address in Emails'
       : !['', 'yes', 'no', 'true', 'false', '1', '0'].includes(archived) ? 'Is Opportunity Archived is not a readable yes/no value'
+      : eventAt !== null && !!eventStage !== !!eventAt ? 'Stage event needs both a Stage Name and an Entered Stage Event At (UTC) value'
       : null
     if (why || createdAt === null || appliedAt === null || archivedAt === null || hiredAt === null || eventAt === null) {
       reject(opportunities, row.line, why ?? 'Opportunity contains an invalid UTC date')
@@ -157,7 +158,18 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
     for (const { row } of list) reject(opportunities, row.line, 'One Opportunity ID refers to multiple Contact IDs')
     return []
   })
-  const byPosting = group(accepted.filter(row => row.posting), row => row.posting)
+  const applicationRows = group(accepted.filter(row => row.posting), row => `${row.opportunity}:${row.posting}`)
+  for (const [id, list] of applicationRows) {
+    const first = list[0]
+    const matching = list.filter(row => {
+      if (row.stage === first.stage && row.outcome === first.outcome && row.archiveReason === first.archiveReason && row.archivedAt === first.archivedAt && row.hiredAt === first.hiredAt) return true
+      reject(opportunities, row.row.line, 'Conflicting current stage or archive details for a repeated opportunity and posting; kept the first valid row')
+      return false
+    })
+    applicationRows.set(id, matching)
+  }
+  const linked = [...applicationRows.values()].flat()
+  const byPosting = group(linked, row => row.posting)
   const stageId = (stage: string) => 'lever-' + sha256(stage).slice(0, 16)
   for (const id of new Set([...foundPostings.keys(), ...byPosting.keys()])) {
     const details = foundPostings.get(id), list = byPosting.get(id) ?? []
@@ -175,7 +187,8 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
   }
 
   let missingRetentionDate = 0
-  for (const [id, list] of group(accepted, row => row.contact)) {
+  const generalRows = accepted.filter(row => !row.posting)
+  for (const [id, list] of group([...linked, ...generalRows].sort((a, b) => a.row.line - b.row.line), row => row.contact)) {
     const first = list[0]
     const firstValue = (key: 'email' | 'phone') => list.find(row => row[key])?.[key] ?? ''
     let createdAt = '', latest = ''
@@ -192,12 +205,12 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
       retainUntil: latest ? new Date(Date.parse(latest) + retentionDays * DAY).toISOString().slice(0, 10) : '1970-01-01',
     })
   }
-  if (missingRetentionDate) report.notes.push(`${missingRetentionDate} candidate records lack source dates and are due for retention review.`)
+  if (missingRetentionDate) report.notes.push(`Candidates due for retention review because the report gave no source dates: ${missingRetentionDate}.`)
 
-  const general = new Set(accepted.filter(row => !row.posting).map(row => row.opportunity)).size
-  if (general) report.notes.push(`${general} general opportunities have no posting. Their contacts come across without a job application.`)
+  const general = new Set(generalRows.map(row => row.opportunity)).size
+  if (general) report.notes.push(`Contacts from general opportunities are imported without a job application (${general} opportunities).`)
   let repeats = 0
-  for (const [id, list] of group(accepted.filter(row => row.posting), row => `${row.opportunity}:${row.posting}`)) {
+  for (const [id, list] of applicationRows) {
     const first = list[0], { contact, posting, stage, outcome, archiveReason, archivedAt, hiredAt, appliedAt, createdAt, source } = first
     effect('application', id, opportunities, first.row.line, {
       candidate: ref('candidate', contact), vacancy: ref('vacancy', posting), stage: stage ? stageId(stage) : '',
@@ -207,16 +220,10 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
     })
     const events = new Map<string, typeof first>()
     for (const row of list) {
-      if (row.stage !== stage || row.outcome !== outcome || row.archiveReason !== archiveReason || row.archivedAt !== archivedAt || row.hiredAt !== hiredAt) {
-        reject(opportunities, row.row.line, 'Conflicting current stage or archive details for a repeated opportunity and posting; kept the first valid row')
-        continue
-      }
       if (row.eventStage && row.eventAt) {
         const key = `${row.eventAt}:${row.eventStage}`
         if (events.has(key)) repeats++
         else events.set(key, row)
-      } else if (row.eventStage || row.eventAt) {
-        reject(opportunities, row.row.line, 'Stage event needs both a Stage Name and an Entered Stage Event At (UTC) value')
       } else if (row !== first) repeats++
     }
     let from: string | null = null
@@ -228,7 +235,7 @@ export async function buildLever(filename: string, bytes: Uint8Array, retentionD
       from = to
     }
   }
-  if (repeats) report.notes.push(`${repeats} repeated opportunity rows did not add records.`)
+  if (repeats) report.notes.push(`Repeated opportunity rows skipped: ${repeats}.`)
   const mapping: ImportMapping = { version: MAPPING_VERSION, map: record => results.get(`${record.kind}:${record.sourceId}`)! }
   return { mapping, report, source: { records, artifacts: [opportunities.artifact, ...(postings ? [postings.artifact] : [])], diagnostics: [] } }
 }
