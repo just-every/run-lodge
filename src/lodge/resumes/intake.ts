@@ -2,7 +2,7 @@ import type { State } from '../core/state'
 import { canSeeContact } from '../core/access'
 import { base64ToBytes, now, optionalText, requireThat, type Actor, type Data } from '../core/types'
 import { storeOriginal } from '../records/documents'
-import { extractResume } from './extraction'
+import { extractResume, hasReadableResumeText, MAX_RESUME_TEXT_LENGTH } from './extraction'
 import { requireIntakeScope } from './scope'
 import { intakeDeadline, intakeExpired, newIntakeDeadline } from './lifecycle'
 
@@ -42,9 +42,9 @@ export async function uploadResume(s: State, a: Actor, b: Data) {
 export function parsedResume(s: State, a: Actor, b: Data, originalText = false) {
  const row = requireIntake(s, a, b.id)
  requireThat(row.status !== 'committed', 'This resume has already been committed', 409)
- const sourceText = optionalText(b.text, 'Decoded resume text', 100000)
+ const sourceText = optionalText(b.text, 'Decoded resume text', MAX_RESUME_TEXT_LENGTH)
  const suppliedFailure = optionalText(b.failure, 'Parse failure', 1000)
- const failure = suppliedFailure || (!sourceText || !/[\p{L}]/u.test(sourceText) || /\u0000/.test(sourceText) ? 'No readable text was extracted; download the original and enter details manually' : '')
+ const failure = suppliedFailure || (!hasReadableResumeText(sourceText) ? 'No readable text was extracted; download the original and enter details manually' : '')
  const record = s.put('resume-intake', row.id, { ...row, sourceText: failure ? '' : sourceText, extraction: failure ? null : extractResume(sourceText), decodedBy: originalText ? 'original-utf8' : 'recruiter-local', status: failure ? 'failed' : 'review', parseError: failure, review: null, parsedAt: now() })
  s.audit(a, failure ? 'resume-parse-failed' : 'resume-parsed', 'resume-intake:' + row.id, { vacancy: row.vacancy })
  return record

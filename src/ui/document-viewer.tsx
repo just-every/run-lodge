@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { D } from './shared'
-import { markHtml, readDocument, type Reading } from './document-rendering'
+import { markHtml } from './document-rendering'
+import { useDocumentReading } from './document-reading'
 
 export const applicationDocuments = (app: D, w: D): D[] => w.documents.filter((d: D) => d.application === app.id || app.earlier?.some((e: D) => e.application === d.application) || (d.candidate === app.candidate && !d.application))
 
@@ -12,38 +13,8 @@ function Highlight({ text, term }: { text: string; term: string }) {
 }
 
 function Reader({ doc }: { doc: D }) {
-  const [reading, setReading] = useState<Reading | null>(null), [error, setError] = useState(''), [query, setQuery] = useState('')
-  useEffect(() => {
-    let ended = false, current: Reading | null = null, checking = false
-    const controller = new AbortController(), base = `/api/lodge/view/document/${doc.id}`
-    const clear = (message: string) => { current?.dispose(); current = null; setReading(null); setError(message) }
-    async function check() {
-      if (ended || checking) return
-      checking = true
-      try {
-        const r = await fetch(base + '?access=1', { cache: 'no-store', signal: controller.signal })
-        if (!r.ok) throw new Error('Access to this document has ended. Close the viewer and refresh the workspace.')
-      } catch (e) { if (!ended) clear((e as Error).message); throw e } finally { checking = false }
-    }
-    async function load() {
-      try {
-        const r = await fetch(base, { cache: 'no-store', signal: controller.signal })
-        if (!r.ok) throw new Error('This document is no longer available to you.')
-        const parsed = await readDocument(await r.arrayBuffer(), doc.name, doc.mediaType)
-        if (ended) { parsed.dispose(); return }
-        current = parsed
-        await check()
-        if (!ended && current) setReading(parsed)
-      } catch (e) { if (!ended) clear((e as Error).message) }
-    }
-    void load()
-    const refresh = () => { void check().catch(() => undefined) }
-    const visibility = () => { if (document.visibilityState !== 'visible') { current?.dispose(); current = null; setReading(null) } else { setError(''); void load() } }
-    const offline = () => clear('The connection was lost. Close the viewer and reconnect before reading again.')
-    const timer = window.setInterval(refresh, 2000)
-    window.addEventListener('focus', refresh); window.addEventListener('offline', offline); document.addEventListener('visibilitychange', visibility)
-    return () => { ended = true; controller.abort(); clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('offline', offline); document.removeEventListener('visibilitychange', visibility); current?.dispose() }
-  }, [doc.id, doc.name, doc.mediaType])
+  const { reading, error } = useDocumentReading(doc)
+  const [query, setQuery] = useState('')
   const term = query.trim(), matches = reading?.pages.reduce((n, p) => n + (term ? p.text.toLocaleLowerCase().split(term.toLocaleLowerCase()).length - 1 : 0), 0) ?? 0
   return <div className="document-reader" aria-label={`Reading ${doc.name}`}>
     {error ? <p role="alert">{error}</p> : !reading ? <p role="status">Opening document…</p> : <>

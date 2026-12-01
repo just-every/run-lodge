@@ -56,6 +56,7 @@ import { agencyPage } from './agency-driver.mjs'
 import { postsPage } from './posts-page.mjs'
 import { eventsPage } from './events-page.mjs'
 import { resumeIntakePage } from './resume-driver.mjs'
+import { applicationResumePage } from './application-resume-page.mjs'
 import { fieldsImportPage } from './fields-import-page.mjs'
 import { fieldsPage } from './fields-driver.mjs'
 import { blindPage } from './blind-driver.mjs'
@@ -167,6 +168,7 @@ try {
     // DATA-003: one applicant on each of two jobs selected from their board views, a previewed bulk tag applied to both.
     await bulkPage(browser, { root, origin: server.origin, run, jobs: [lead, hand], evidence })
     await resumeIntakePage(browser, { root, origin: server.origin, job: lead, evidence })
+    await applicationResumePage(browser, { root, origin: server.origin, run, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
     // TEAM-002/003: @mentions from the note box, the home list and the notification settings.
     await notifyPage(browser, { root, origin: server.origin, run, job: lead, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
     await documentsPage(browser, { root, origin: server.origin, run, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
