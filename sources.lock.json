@@ -471,7 +471,7 @@
       "executable": false
     },
     "native/android/app/src/main/java/com/runeditrun/lodge/MainActivity.java": {
-      "sha256": "874107264c828eedee4faa07324c8185933cba835562e135aec6b812038de23b",
+      "sha256": "1ac50ef9086dbac758bf8557c53008b86e241344a117aae3294e3543ab65e4de",
       "executable": false
     },
     "native/android/build.gradle": {

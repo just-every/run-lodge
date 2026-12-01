@@ -187,7 +187,7 @@ public final class MainActivity extends Activity {
     }
     private void loadHome() {
         if (api == null) { settings(); return; }
-        showHome(null, "Loading your work…");
+        start("Your work");
         work(this::readHome, this::homeUnavailable);
     }
     private void readHome() throws Exception {
@@ -289,7 +289,7 @@ public final class MainActivity extends Activity {
         if (!detail.isEmpty()) label(detail);
     }
     private void openMention(String id, String title, String link) {
-        showHome(null, "Marking the mention as read…");
+        start("Your work");
         work(() -> {
             LodgeApi.Reply reply = api.request("/api/lodge/command/alert-read", new JSONObject().put("id", id));
             if (reply.code == 401) { denied(reply); return; }
@@ -308,6 +308,7 @@ public final class MainActivity extends Activity {
     }
     private void loadKits() {
         if (api == null) { settings(); return; }
+        start("Assigned interview kits");
         work(() -> {
             LodgeApi.Reply reply = api.request("/api/lodge/state", null);
             if (denied(reply)) return;
