@@ -3,7 +3,8 @@ import { runtimeBindings, type Bindings } from '../../auth.server'
 import { load, save } from '../core/store'
 import { Fault, bytesToBase64, type Data } from '../core/types'
 import { MAX_DOCUMENT_BYTES } from '../records/documents'
-import { REGISTRATIONS_PER_HOUR, eventByToken, eventCaptureBusiness, selfRegister } from '../records/events'
+import { REGISTRATIONS_PER_HOUR, eventByToken, selfRegister } from '../records/events'
+import { requireApplicantSettings } from '../records/people'
 import { countAttempt } from '../records/job-board'
 import { cpraNotice, inCalifornia } from '../records/privacy'
 import { cpraSection, formBody, page, sameOrigin } from './public'
@@ -48,8 +49,9 @@ eventPages.get('/events/:token', async c => {
   const s = await load(c.env.DB)
   let e: Data
   try { e = eventByToken(s, c.req.param('token')) } catch { return notFound() }
-  const business = eventCaptureBusiness(s)
-  if (e.status !== 'open' || !business) return closed()
+  if (e.status !== 'open') return closed()
+  requireApplicantSettings(s, 'capturing attendees')
+  const business = s.get('business', 'main')
   return page(e.name, form(e, business, '', {}, inCalifornia(s, e) ? cpraNotice(s) : null))
 })
 
@@ -64,8 +66,9 @@ eventPages.post('/events/:token', async c => {
   const s = await load(c.env.DB)
   let e: Data
   try { e = eventByToken(s, c.req.param('token')) } catch { return notFound() }
-  const business = eventCaptureBusiness(s)
-  if (e.status !== 'open' || !business) return closed()
+  if (e.status !== 'open') return closed()
+  requireApplicantSettings(s, 'capturing attendees')
+  const business = s.get('business', 'main')
   const data = await formBody(c)
   const values: Data = Object.fromEntries([...data.entries()].filter(([, x]) => typeof x === 'string'))
   if (typeof values.website === 'string' && values.website.trim()) return page('Not accepted', '<h1>That did not go through</h1><p role="alert">This field must stay empty.</p>', 400)

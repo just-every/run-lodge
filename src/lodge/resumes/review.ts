@@ -2,8 +2,9 @@ import { schemaOf } from '../fields/schema'
 import { validateValues, valuesFor } from '../fields/values'
 import { requireAdmin } from '../core/access'
 import type { State } from '../core/state'
-import { requireThat, canonical, date, list, now, oneOf, optionalText, sha256, text, uid, type Actor, type Data } from '../core/types'
+import { requireThat, canonical, list, now, oneOf, optionalText, sha256, text, uid, type Actor, type Data } from '../core/types'
 import { apply, candidate, candidateFields, CONSENT_BASES, retentionUntil, reviewDuplicate } from '../records/candidates'
+import { requireRetentionDays } from '../records/people'
 import { requireIntake, resumeDuplicates } from './intake'
 
 function corrected(s: State, a: Actor, b: Data, vacancy?: string) {
@@ -11,7 +12,7 @@ function corrected(s: State, a: Actor, b: Data, vacancy?: string) {
  for (const id of Object.keys(b.customValues ?? {})) if (schema.some(f => f.id === id && f.restricted)) requireAdmin(a)
  const customValues = validateValues(schema, b.customValues ?? {})
  const fields = candidateFields(b)
- return { ...fields, customValues, employment: optionalText(b.employment, 'Employment', 12000), education: optionalText(b.education, 'Education', 12000), source: text(b.source, 'Source', 200), consentBasis: oneOf(b.consentBasis, CONSENT_BASES, 'Consent basis'), consentNote: optionalText(b.consentNote, 'Consent note', 1000), talentPool: b.talentPool === true, retainUntil: b.retainUntil ? date(b.retainUntil, 'Keep until') : retentionUntil(s) }
+ return { ...fields, customValues, employment: optionalText(b.employment, 'Employment', 12000), education: optionalText(b.education, 'Education', 12000), source: text(b.source, 'Source', 200), consentBasis: oneOf(b.consentBasis, CONSENT_BASES, 'Consent basis'), consentNote: optionalText(b.consentNote, 'Consent note', 1000), talentPool: b.talentPool === true, retainUntil: retentionUntil(s, b.retainUntil) }
 }
 
 /** Store the exact corrected fields and duplicate set to be confirmed. No candidate or application is written. */
@@ -28,6 +29,7 @@ export async function previewResume(s: State, a: Actor, b: Data) {
 export async function commitResume(s: State, a: Actor, b: Data) {
  const row = requireIntake(s, a, b.id)
  if (row.status === 'committed') return { candidate: s.get('candidate', row.candidate), application: row.application ? s.get('application', row.application) : null, document: s.get('document', row.id), replayed: true }
+ requireRetentionDays(s)
  requireThat(row.review && b.token === row.review.token, 'Preview the exact corrected details before committing', 409)
  requireThat(b.confirmed === true, 'Confirm the corrections and every duplicate suggestion', 409)
  const { fields, duplicates } = row.review

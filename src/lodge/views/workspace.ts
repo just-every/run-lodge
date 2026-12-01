@@ -49,7 +49,8 @@ import { fairChanceView } from '../records/fair-chance'
 import { eventsView } from '../records/events'
 import { intakeView } from '../resumes/intake'
 import { intakeLifecycleView } from '../resumes/lifecycle'
-import { cpraDraft } from '../records/privacy'
+import { retentionIsSet, RETENTION_REQUIRED } from '../records/people'
+import { cpraDraft, cpraNotice } from '../records/privacy'
 import { sandboxesView } from '../operations/sandbox'
 import { providerSummary } from '../operations/providers'
 import { alertsView, notifyView } from '../notify/view'
@@ -184,6 +185,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
   const today = businessToday(s)
   const movedIn = new Map<string, string>(applications.filter(x => x.activated && !x.activated.undone).map(x => [x.activated.from, x.id]))
   const teamNotes = s.all('team-note').filter(n => visibleCandidates.has(n.candidate) && canSeeTeamNote(s, a, n)).sort((x, y) => x.at.localeCompare(y.at))
+  const canDraftCpra = retentionIsSet(s.find('business', 'main')?.retentionDays)
   const view = blindProjection(s, a, fieldProjection(s, a, {
     actor: { email: a.email, name: a.name, owner: a.owner, roles: a.roles, agent: a.agent, actsFor: a.scopeAs ?? null },
     business: s.all('business')[0] ?? null,
@@ -262,7 +264,8 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     retention: admin ? (r => ({ due: r.due.filter(x => !hiddenCandidate(x.candidate)), held: r.held.filter(x => !hiddenCandidate(x.candidate)) }))(retentionReview(s)) : null,
     dataRequests: admin ? s.all('data-request').filter(r => !hiddenCandidate(r.candidate)).map(({ tokenHash, ...r }) => r) : [],
     // PRIV-001: the current California notice, for the owner who edits it and the admins who answer requests.
-    cpraNotice: admin ? cpraDraft(s) : null,
+    cpraNotice: admin ? (canDraftCpra ? cpraDraft(s) : cpraNotice(s)) : null,
+    cpraBlocked: admin && !canDraftCpra ? RETENTION_REQUIRED : null,
     // OPS-004: the permission levels admins assign (Lodge's seeded ones first).
     permissionLevels: admin ? [...SEEDED_LEVELS, ...s.all('permission-level').sort((x, y) => x.name.localeCompare(y.name))] : [],
     deletionReceipts: admin ? s.all('deletion-receipt') : [],

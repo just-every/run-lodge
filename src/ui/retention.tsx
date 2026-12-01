@@ -41,7 +41,8 @@ export function Retention({ w, mutate, reload, setNotice }: PageProps) {
       <Field label="How it arrived" name="channel" defaultValue="email" />
       <Field label="Note" name="note" required={false} />
     </Form>
-    {w.cpraNotice && <CpraNotice notice={w.cpraNotice} owner={w.actor.owner} mutate={mutate} />}
+    {w.cpraBlocked && <p>California applicant notice. {w.cpraBlocked}</p>}
+    {w.cpraNotice && <CpraNotice notice={w.cpraNotice} owner={w.actor.owner && !w.cpraBlocked} mutate={mutate} />}
     <details><summary>Delete a candidate now</summary><Form label="Delete candidate" onSubmit={async x => { await call('delete-candidate', x); setNotice('Deleted. A receipt was recorded.'); await reload() }}>
       <Field label="Candidate" name="candidate" options={people} /><Field label="Type their full name to confirm" name="confirm" /><Field label="Reason" name="reason" />
     </Form></details>

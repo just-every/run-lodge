@@ -1,6 +1,7 @@
 import type { State } from '../core/state'
 import { requireAdmin, canSeeContact } from '../core/access'
 import { email, instant, list, money, now, oneOf, optionalText, requireThat, text, uid, type Actor, type Data } from '../core/types'
+import { requireRetentionDays } from '../records/people'
 import { candidateFields, retentionUntil, startApplication } from '../records/candidates'
 import { storeOriginal } from '../records/documents'
 import { ensureSource } from '../records/sources'
@@ -41,6 +42,7 @@ export async function agencySubmit(s: State, a: Actor, b: Data) {
   const v = s.get('vacancy', grant.vacancy)
   const listed = listings(s, 'api').some(x => x.v.id === v.id)
   requireThat(listed && !v.confidential && !v.internalOnly, 'Agency record not found', 404)
+  requireRetentionDays(s)
   requireThat(b.confirmed === true, 'Confirm the candidate agreed to this agency submission')
   const fields = candidateFields(b)
   requireThat(fields.email, 'Candidate email is required')
@@ -56,11 +58,12 @@ export function agencyReview(s: State, a: Actor, b: Data) {
   const outcome = oneOf(b.outcome, OUTCOMES.slice(1), 'Ownership outcome'), reason = text(b.reason, 'Ownership decision reason', 1000)
   let candidate: Data | null = null, app: Data | null = null
   if (outcome === 'Accepted-credited') {
+    const retainUntil = retentionUntil(s)
     if (b.candidate) {
       candidate = s.find('candidate', b.candidate) ?? null
       requireThat(candidate && !candidate.deleted && !candidate.mergedInto && canSeeContact(s, a, candidate), 'Candidate not found', 404)
     } else {
-      candidate = s.put('candidate', uid(), { ...candidateFields(sub), source: agency.name, consent: { basis: 'referral', talentPool: false, recordedBy: a.email, at: now(), note: sub.consentNote }, retainUntil: retentionUntil(s), createdAt: now() })
+      candidate = s.put('candidate', uid(), { ...candidateFields(sub), source: agency.name, consent: { basis: 'referral', talentPool: false, recordedBy: a.email, at: now(), note: sub.consentNote }, retainUntil, createdAt: now() })
     }
     app = startApplication(s, a, candidate, v, agency.name, { credit: { kind: 'agency', who: agency.name, by: a.email, at: now(), automatic: true }, agencySubmission: sub.id, customValues: b.customValues ?? {} })
     for (const f of sub.files) s.put('document', f.id, { ...f, candidate: candidate.id, application: app.id, kind: 'resume', restricted: false, source: 'Agency original: ' + agency.name })

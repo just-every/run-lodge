@@ -57,12 +57,13 @@ export function referralReview(s: State, a: Actor, b: Data) {
   const reason = text(b.reason, 'Reconciliation reason', 1000), outcome = oneOf(b.outcome, ['accepted', 'duplicate', 'declined'] as const, 'Referral decision')
   let candidate: Data | null = null, app: Data | null = null
   if (outcome !== 'declined') {
+    const retainUntil = retentionUntil(s)
     if (b.candidate) {
       candidate = s.find('candidate', b.candidate) ?? null
       requireThat(candidate && !candidate.deleted && !candidate.mergedInto && canSeeContact(s, a, candidate), 'Candidate not found', 404)
     } else {
       requireThat(outcome === 'accepted', 'Select the existing candidate for duplicate reconciliation')
-      candidate = s.put('candidate', uid(), { ...candidateFields(r), source: REFERRAL_SOURCE, consent: { basis: 'referral', talentPool: false, recordedBy: r.employee, at: r.submittedAt, note: r.consentNote }, retainUntil: retentionUntil(s), createdAt: now() })
+      candidate = s.put('candidate', uid(), { ...candidateFields(r), source: REFERRAL_SOURCE, consent: { basis: 'referral', talentPool: false, recordedBy: r.employee, at: r.submittedAt, note: r.consentNote }, retainUntil, createdAt: now() })
     }
     app = s.scan('application').find(x => x.candidate === candidate!.id && x.vacancy === v.id && x.status === 'active') ?? null
     if (!app) {

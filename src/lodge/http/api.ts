@@ -49,6 +49,7 @@ import { sourcesReport } from '../views/sources-report'
 import { auditQuery, auditTrail } from '../views/audit'
 import { deleteCandidate } from '../records/retention'
 import { erasureTransfers } from '../records/erasure-transfers'
+import { cpraDraft } from '../records/privacy'
 import { retentionUntil } from '../records/candidates'
 import { importJobs, imports } from '../move-in/imports'
 import { deploymentHealth } from '../../base/deployment-health'
@@ -171,6 +172,12 @@ api.get('/api/lodge/delay-analysis/:id', async c => {
   const row = report.cases.find(x => x.application === c.req.param('id'))
   requireThat(row, 'Delay case not found', 404)
   return c.json({ cohort: report.cohort, definitions: report.definitions, unknowns: report.unknowns, ...row })
+})
+
+api.get('/api/lodge/cpra-notice', async c => {
+  const { state, actor } = await context(c)
+  requireThat(isAdmin(actor), 'Hiring administrator required', 403)
+  return c.json(cpraDraft(state))
 })
 
 api.get('/api/lodge/state', async c => {

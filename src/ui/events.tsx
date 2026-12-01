@@ -130,7 +130,7 @@ export function Events({ w, mutate, reload }: PageProps) {
       <p className="meta">{[kindName(e.kind), day(e.date), e.location, 'Owner ' + person(w, e.owner), count(e.jobs.length, 'linked job')].join(' · ')}</p>
       <Report r={e.report} />
       {(manager || e.runs) && (e.noticeVersion == null
-        ? <p>Ask the owner to save the applicant privacy notice and retention period under People → Business before collecting attendee details.</p>
+        ? <p>Ask the owner to save {e.missingSettings.join(', ')} under People → Business before collecting attendee details.</p>
         : <>{e.runs && <Registration e={e} mutate={mutate} />}<Capture e={e} w={w} reload={reload} /></>)}
       <h3>Event pool</h3>
       <Pool e={e} w={w} mutate={mutate} />

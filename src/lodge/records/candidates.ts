@@ -7,7 +7,7 @@ import { storeDocument } from './documents'
 import { cancelTasks } from './tasks'
 import { initialCredit } from './sources'
 import { notifyApplication } from '../notify/emit'
-import { retentionIsSet } from './people'
+import { requireRetentionDays } from './people'
 
 // Flows 4 and 5: candidates with source, consent and retention metadata; one
 // candidate linked to several applications; possible duplicates surfaced for a
@@ -15,10 +15,9 @@ import { retentionIsSet } from './people'
 
 export const CONSENT_BASES = ['application', 'talent-pool', 'referral', 'imported', 'manual', 'event-capture'] as const
 
-export function retentionUntil(s: State, days?: number) {
-  const keep = days ?? s.find('business', 'main')?.retentionDays
-  // A retention date is only ever the owner's declared period, never a guess the owner did not make.
-  requireThat(retentionIsSet(keep), 'Ask the owner to set the applicant data retention period under People → Business before adding candidates.', 409)
+export function retentionUntil(s: State, override?: unknown) {
+  const keep = requireRetentionDays(s)
+  if (override) return date(override, 'Keep until')
   return new Date(Date.now() + keep * 86400000).toISOString().slice(0, 10)
 }
 
@@ -59,7 +58,7 @@ export async function candidate(s: State, a: Actor, b: Data) {
   const record = s.put('candidate', uid(), {
     ...fields, source: text(b.source, 'Source', 200),
     consent: { basis, talentPool: b.talentPool === true, recordedBy: a.email, at: now(), note: optionalText(b.consentNote, 'Consent note', 1000) },
-    retainUntil: b.retainUntil ? date(b.retainUntil, 'Keep until') : retentionUntil(s), createdAt: now(),
+    retainUntil: retentionUntil(s, b.retainUntil), createdAt: now(),
   })
   s.audit(a, 'candidate-added', 'candidate:' + record.id, { source: record.source })
   let application = null

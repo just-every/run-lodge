@@ -4,7 +4,7 @@ import { email, integer, list, now, oneOf, optionalText, requireThat, sha256, te
 import { names } from './fair-chance'
 import { approvedOffices } from './posts'
 import { businessToday } from './tasks'
-import { retentionIsSet } from './people'
+import { requireRetentionDays } from './people'
 
 // PRIV-001: the California (CPRA) applicant notice and applicants' own privacy
 // requests. A job is in California when its location, its offices or the post's
@@ -33,8 +33,7 @@ export const DUE_DAYS = 45
 
 /** What Lodge itself collects, as version 1 of every business's CPRA notice until the owner edits it. */
 function defaultCategories(s: State): Data[] {
-  const days = s.find('business', 'main')?.retentionDays
-  const kept = retentionIsSet(days) ? `Kept ${days} days after it is received, unless a legal hold applies.` : 'Kept for the applicant data retention period set under People → Business, unless a legal hold applies.'
+  const kept = `Kept ${requireRetentionDays(s)} days after it is received, unless a legal hold applies.`
   return [
     { category: 'Identifiers', collected: 'Name, email, phone and where you are based.', purposes: 'Evaluating your application and contacting you about it.', retention: kept },
     { category: 'Professional or employment information', collected: 'Your resume, cover note and answers to the employer’s questions.', purposes: 'Evaluating your application against the job’s requirements.', retention: kept },
@@ -60,6 +59,7 @@ export function requireCpraNotice(s: State) {
 /** The owner adopts or edits the CPRA notice, confirming the sale and sharing statement; each change is a new version and applications keep the one they were shown. */
 export function saveCpraNotice(s: State, a: Actor, b: Data) {
   requireThat(a.owner, 'Only the owner can change the California privacy notice', 403)
+  requireRetentionDays(s)
   requireThat(b.confirmStatement === true, `Confirm that this is true of your business: “${SALE_STATEMENT}”`)
   const latest = cpraNotice(s)
   const categories = list(b.categories, 'Categories', 20, (x: any, i) => ({

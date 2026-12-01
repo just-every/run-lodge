@@ -14,15 +14,28 @@ export const retentionIsSet = (days: number) => Number.isSafeInteger(days) && da
 const LOCAL_PLACEHOLDER = /^Local development placeholder\b/
 export const applicantTextIsSet = (value: unknown) => typeof value === 'string' && Boolean(value.trim()) && !LOCAL_PLACEHOLDER.test(value.trim())
 
-export function requireApplicantSettings(s: State) {
-  const business = s.find('business', 'main')
+export const RETENTION_REQUIRED = 'Ask the owner to set the applicant data retention period under People → Business.'
+
+export function requireRetentionDays(s: State): number {
+  const days = s.find('business', 'main')?.retentionDays
+  requireThat(retentionIsSet(days), RETENTION_REQUIRED, 409)
+  return days
+}
+
+export function missingApplicantSettings(business?: Data) {
   const notice = business?.notices?.at(-1)
   const missing: string[] = []
   if (!applicantTextIsSet(notice?.text)) missing.push('applicant privacy notice')
   if (!applicantTextIsSet(business?.accommodationContact)) missing.push('accommodation contact')
   if (!retentionIsSet(business?.retentionDays)) missing.push('applicant data retention period')
-  requireThat(business && notice && !missing.length, `Ask the owner to set the following under People → Business before publishing: ${missing.join(', ')}.`, 409)
-  return notice
+  return missing
+}
+
+export function requireApplicantSettings(s: State, before = 'publishing') {
+  const business = s.find('business', 'main')
+  const missing = missingApplicantSettings(business)
+  requireThat(business && !missing.length, `Ask the owner to set the following under People → Business before ${before}: ${missing.join(', ')}.`, 409)
+  return business.notices.at(-1)
 }
 
 export function business(s: State, a: Actor, b: Data) {

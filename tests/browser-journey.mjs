@@ -56,7 +56,7 @@ export async function applicantSettingsJourney(owner, origin, business, widths) 
   await page.getByRole('heading', { name: business.name }).waitFor()
 
   const event = await run('event', { name: 'Field recruiting fair', kind: 'career-fair', date: '2026-12-07', location: 'Brooklyn, NY' })
-  assert.equal((await context.request.get(origin + '/events/' + event.token)).status(), 410)
+  assert.equal((await context.request.get(origin + '/events/' + event.token)).status(), 409)
   await page.reload()
   await tab(page, 'Events')
   const eventCard = page.getByRole('article', { name: event.name })
