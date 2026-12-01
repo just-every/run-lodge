@@ -23,14 +23,23 @@ export async function cohortFixture() {
     }
     const jobA = await openJob('Synthetic cohort north'), jobB = await openJob('Synthetic cohort south')
     const hiddenJob = await openJob('Synthetic restricted cohort', 'owner@example.test')
+    const agency = await h.command('agency', { email: 'cohort-agency@example.test', name: 'Cohort staffing' })
+    assert.equal((await h.send('/api/lodge/invite', { email: agency.email }, h.owner)).status, 200)
+    const agencySession = await h.signIn(agency.email)
+    await h.command('agency-job', { agency: agency.id, vacancy: jobB.id })
     let number = 0
     const add = async (name, vacancy = jobA.id) => (await h.command('candidate', { name, email: 'synthetic-lodge-' + ++number + '@example.test', source: 'Careers page', consentBasis: 'application', vacancy })).application
     await h.setTime('2026-10-02T03:30:00.000Z')
-    const hireA = await add('Synthetic first hire'), hidden = await add('Synthetic hidden person', hiddenJob.id)
+    const referral = await h.command('referral-submit', { vacancy: jobA.id, name: 'Synthetic first hire', email: 'cohort-referral@example.test', consentNote: 'Candidate agreed to share their resume', confirmed: true, resume: { name: 'resume.txt', mediaType: 'text/plain', base64: Buffer.from('Example experience').toString('base64') } })
+    const referred = await h.command('referral-review', { id: referral.id, outcome: 'accepted', reason: 'Confirmed candidate consent' })
+    const hireA = (await h.state()).applications.find(app => app.id === referred.application)
+    const hidden = await add('Synthetic hidden person', hiddenJob.id)
     const privateApp = await add('Synthetic private person')
     await h.command('candidate-privacy', { id: privateApp.candidate, private: true })
     await h.setTime('2026-10-03T14:00:00.000Z')
-    const hireB = await add('Synthetic second hire', jobB.id)
+    const submission = await h.command('agency-submit', { vacancy: jobB.id, name: 'Synthetic second hire', email: 'cohort-placement@example.test', consentNote: 'Candidate agreed to this submission', confirmed: true }, agencySession)
+    const placed = await h.command('agency-review', { id: submission.id, outcome: 'Accepted-credited', reason: 'Confirmed agency credit' })
+    const hireB = (await h.state()).applications.find(app => app.id === placed.application)
     const rejected = await add('Synthetic rejected'), withdrawn = await add('Synthetic withdrawn', jobB.id)
     const reopened = await add('Synthetic reopened'), spam = await add('Synthetic spam')
     const close = (app, to, closeReason) => h.command('move', { application: app.id, to, closeReason, reason: 'Recorded close' })
@@ -48,7 +57,13 @@ export async function cohortFixture() {
       await h.command('offer-outcome', { id: offer.id, outcome: 'accepted', reason: 'Recorded acceptance' })
     }
     await hire(hireB, jobB, '2026-10-07T14:00:00.000Z')
+    const withFee = await h.command('agency-fee', { id: submission.id, label: 'Placement fee', amountCents: 30000, status: 'due' })
     await hire(hireA, jobA, '2026-10-11T04:30:00.000Z')
+    await h.command('referral-bonus', { id: referral.id, label: 'First day bonus', amountCents: 150000, status: 'approved', approved: true })
+    await h.setTime('2026-10-12T14:00:00.000Z')
+    const event = await h.command('event', { name: 'Synthetic job fair', kind: 'career-fair', date: '2026-10-12', location: 'New York, NY', jobs: [jobA.id, jobB.id], budget: 99000 })
+    await h.command('event-cost', { id: event.id, label: 'Fair booth', amount: 5000 })
+    await h.command('agency-fee', { id: submission.id, fee: withFee.fees[0].id, label: 'Placement fee', amountCents: 30000, status: 'paid' })
     return Object.assign(h, { manager, managerEmail, interviewer, admin, jobA, jobB, hiddenJob, hireA, hireB, rejected, withdrawn, reopened, hidden, privateApp, spam })
   } catch (error) { await h.close(); throw error }
 }
@@ -61,6 +76,14 @@ export async function checkCohortReport(t) {
     return result.value
   }
   const rows = report => report.rows.map(r => r.application).sort()
+  const expense = { vacancy: h.jobA.id, date: '2026-10-03', label: 'Assessment expense', amountCents: 42000 }
+  await h.command('recruiting-expense', { ...expense, date: '2026-02-30' }, h.manager, 400)
+  await h.command('recruiting-expense', { ...expense, amountCents: 42000.5 }, h.manager, 400)
+  await h.command('recruiting-expense', { ...expense, amountCents: 0 }, h.manager, 400)
+  await h.command('recruiting-expense', expense, h.interviewer, 403)
+  await h.command('recruiting-expense', { ...expense, vacancy: h.hiddenJob.id }, h.manager, 404)
+  await h.command('recruiting-expense', { ...expense, vacancy: h.hiddenJob.id, label: 'Restricted job cost' })
+  await h.command('recruiting-expense', expense, h.manager)
   const expected = [h.hireA.id, h.hireB.id, h.rejected.id, h.withdrawn.id, h.reopened.id].sort()
   let report = await read()
   assert.deepEqual(rows(report), expected, 'scope before aggregation excludes another job, private candidates and spam')
@@ -84,6 +107,23 @@ export async function checkCohortReport(t) {
   assert.deepEqual(exported, report, 'export uses the same authorized cohort, definitions and denominators')
   const audit = await h.send('/api/lodge/audit?action=cohort-report-exported', undefined, h.owner)
   assert.equal(audit.value.events.length, 1)
+  const north = '?vacancy=' + h.jobA.id + '&from=2026-10-01&to=2026-10-11'
+  const costReport = await read(north)
+  assert.deepEqual([costReport.costs.currency, costReport.costs.hires, costReport.costs.totalCents, costReport.costs.perHireCents], ['USD', 1, 192000, 192000])
+  assert.deepEqual(costReport.costs.lines.map(c => [c.origin, c.label, c.amountCents, c.date]), [
+    ['Entered expense', 'Assessment expense', 42000, '2026-10-03'],
+    ['Referral bonus', 'First day bonus', 150000, '2026-10-11'],
+  ])
+  assert.deepEqual((await read(north, h.manager, '/api/lodge/download/cohort')).costs, costReport.costs)
+  const zero = '?vacancy=' + h.jobA.id + '&from=2026-10-03&to=2026-10-03'
+  const noHires = (await read(zero)).costs
+  assert.deepEqual([noHires.hires, noHires.totalCents, noHires.perHireCents], [0, 42000, null])
+  assert.deepEqual((await read(zero, h.manager, '/api/lodge/download/cohort')).costs, noHires)
+  assert.deepEqual(report.costs.lines.map(c => c.origin), ['Entered expense', 'Referral bonus', 'Event cost'], 'agency fees and other jobs are absent from a recruiter’s view')
+  const allCosts = (await read('?from=2026-10-01&to=2026-10-12', h.admin)).costs
+  assert.deepEqual([allCosts.totalCents, allCosts.perHireCents], [269000, 134500])
+  assert.deepEqual(allCosts.lines.filter(c => c.origin === 'Agency fee').map(c => [c.amountCents, c.date]), [[30000, '2026-10-07']], 'editing an agency fee keeps its original date and counts it once')
+  assert.deepEqual(allCosts.lines.filter(c => c.origin === 'Event cost').map(c => [c.amountCents, c.jobs.map(j => j.id).sort()]), [[5000, [h.jobA.id, h.jobB.id].sort()]], 'a shared event contributes its cost once, excluding the budget')
   // Legacy accepted offers may have incomplete or corrupt timing; never invent a duration.
   const stored = await h.db.prepare("SELECT id,value FROM l_records WHERE kind='offer' AND json_extract(value,'$.application')=?").bind(h.hireB.id).first()
   for (const outcomeAt of [null, '2026-02-30T14:00:00Z', '2026-10-01T14:00:00Z']) {
@@ -105,6 +145,7 @@ export async function checkCohortReport(t) {
   const imported = await h.send('/api/lodge/import/commit', { ...pkg, fingerprint: preview.value.plan.fingerprint }, h.owner)
   assert.equal(imported.status, 200, imported.text)
   report = await read('?history=imported', h.owner)
+  assert.deepEqual(report.costs.lines, [])
   assert.deepEqual([report.totals.applications, report.totals.statuses.imported, report.disclosures.missingSubmission], [2, 2, 1])
   assert.deepEqual(report.rows.map(r => [r.candidateName, r.submittedAt, r.daysToHire]).sort(), [['Synthetic dated', '2026-10-03T12:00:00Z', null], ['Synthetic undated', null, null]])
   const dated = await read('?history=imported&from=2026-10-01&to=2026-10-31', h.owner)
@@ -115,6 +156,7 @@ export async function checkCohortReport(t) {
   await h.command('job-levels', { id: h.jobA.id, members: { [h.managerEmail]: noOffers.id }, roles: {} })
   report = await read('?vacancy=' + h.jobA.id)
   assert.equal(report.totals.measuredHires, 0)
+  assert.equal(report.costs.hires, 1, 'missing timing does not erase a recorded hire')
   assert.deepEqual([report.rows.find(r => r.application === h.hireA.id).acceptedAt, report.disclosures.offerAccessUnavailable], [null, 3])
   const noExport = await h.command('permission-level', { name: 'Cohort without export', permissions: ['move', 'offers'] })
   await h.command('job-levels', { id: h.jobA.id, members: { [h.managerEmail]: noExport.id }, roles: {} })

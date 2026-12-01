@@ -48,6 +48,7 @@ import { boardView } from './records/board-views'
 import { source, sourceCredit, sourceSettings } from './records/sources'
 import { boardKey, jobBoard, revokeBoardKey, rotateBoardKey } from './records/job-board'
 import { event, eventApply, eventCapture, eventCost, eventStatus } from './records/events'
+import { recordRecruitingExpense } from './records/recruiting-expenses'
 import { bulkApply, bulkPreview } from './records/bulk'
 import { applyInternal, internalPolicy, reportsTo, vacancyInternal } from './records/internal'
 import { reviewAuthorization } from './background-checks/authorization'
@@ -119,6 +120,7 @@ export const commands: Record<string, Command> = {
   'decide-approval': decide,
   'bulk-preview': bulkPreview, 'bulk-apply': bulkApply,
   event, 'event-status': eventStatus, 'event-cost': eventCost, 'event-capture': eventCapture, 'event-apply': eventApply,
+  'recruiting-expense': recordRecruitingExpense,
   'resume-intake-settings': intakeSettings, 'resume-discard-orphaned': discardOrphanedIntakes,
   'resume-upload': uploadResume, 'resume-parsed': parsedResume, 'resume-preview': previewResume, 'resume-commit': commitResume,
   candidate, 'candidate-privacy': candidatePrivacy, 'correct-candidate': correctCandidate, apply, 'review-duplicate': reviewDuplicate, document: addDocument,

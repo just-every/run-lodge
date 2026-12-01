@@ -11,11 +11,11 @@ export async function call(path: string, input?: D): Promise<D> {
   return body
 }
 
-export function Field({ label, name, defaultValue = '', type = 'text', required = true, options, wide, hint }: { label: string; name: string; defaultValue?: any; type?: string; required?: boolean; options?: { value: string; label: string }[]; wide?: boolean; hint?: string }) {
+export function Field({ label, name, defaultValue = '', type = 'text', required = true, options, wide, hint, min, step }: { label: string; name: string; defaultValue?: any; type?: string; required?: boolean; options?: { value: string; label: string }[]; wide?: boolean; hint?: string; min?: number; step?: number }) {
   const control = options
     ? <select name={name} defaultValue={defaultValue} required={required}><option value="">Choose…</option>{options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
     : type === 'textarea' ? <textarea name={name} defaultValue={defaultValue} required={required} />
-      : <input name={name} type={type} defaultValue={defaultValue} required={required} />
+      : <input name={name} type={type} defaultValue={defaultValue} required={required} min={min} step={step} />
   return <label className={wide ? 'wide' : undefined}>{label}{control}{hint && <small>{hint}</small>}</label>
 }
 

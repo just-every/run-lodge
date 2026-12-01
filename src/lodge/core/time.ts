@@ -8,6 +8,10 @@ export function isZone(zone: unknown): zone is string {
   try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return true } catch { return false }
 }
 
+/** True for a real calendar day in YYYY-MM-DD form. */
+export const isCalendarDate = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+
 const AMPM = (s: string) => s.replace('AM', 'a.m.').replace('PM', 'p.m.')
 
 /** Minutes `zone` is ahead of UTC at `ms` (negative in the US). */
