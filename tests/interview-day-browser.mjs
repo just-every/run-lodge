@@ -4,7 +4,7 @@ import { session, current } from './browser-journey.mjs'
 import { iconTooltips } from './icon-tooltips.mjs'
 import { RANGE, RUBRIC } from './hiring-fixture.mjs'
 
-/** The native Settings and application doors, with draft-only human review. */
+/** The native Settings and application doors, including reviewed substitute application. */
 export async function interviewDayPage(browser, { root, origin, run, evidence, ownerEmail }) {
   const address = n => ['synthetic-lodge-day-' + n, 'example.test'].join('@')
   const members = [address(1), address(2)]
@@ -15,8 +15,8 @@ export async function interviewDayPage(browser, { root, origin, run, evidence, o
   const approval = await run('request-vacancy-approval', { id: job.id, approver: ownerEmail })
   await run('decide-approval', { id: approval.id, version: approval.version, decision: 'approved', reason: 'Synthetic proof' })
   await run('publish', { id: job.id })
-  const app = (await run('candidate', { vacancy: job.id, name: 'Synthetic interview-day applicant', email: address(3), source: 'Careers page', consentBasis: 'application' })).application
   for (const width of browserWidths) {
+    const app = (await run('candidate', { vacancy: job.id, name: 'Synthetic interview-day applicant ' + width, email: address(width), source: 'Careers page', consentBasis: 'application' })).application
     const owner = await session(browser, root, origin, 'owner', width), { page } = owner, errors = []
     page.on('pageerror', e => errors.push(e.message))
     const fits = async () => { assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'interview day fits ' + width); await iconTooltips(page) }
@@ -80,6 +80,36 @@ export async function interviewDayPage(browser, { root, origin, run, evidence, o
       }
       await fits()
       await page.screenshot({ path: evidence + '/interview-day-reviewed-' + width + '.png', fullPage: true })
+
+      const scheduled = await run('interview', { application: app.id, planItem: job.plan[0].id, participants: [members[0]], slots: ['2027-03-16T14:00:00Z'], location: 'North room' })
+      await run('schedule', { interview: scheduled.id, slot: 0 })
+      await page.goto(origin + '/app?application=' + app.id)
+      await page.getByRole('tab', { name: 'Interviews', exact: true }).click()
+      const substitute = planner.locator('details').filter({ has: page.locator('summary', { hasText: /^Find a substitute for Safety session/ }) })
+      await substitute.locator('summary').click()
+      await substitute.getByLabel('Outgoing panellist').selectOption(members[0])
+      await substitute.getByLabel('Candidate time zone').fill('America/New_York')
+      await substitute.getByLabel('Required qualifications (comma separated)').fill('safety')
+      await substitute.locator('[name="candidateAvailability"]').fill('2027-03-15T10:00, 2027-03-15T17:00')
+      await substitute.locator('[name="starts"]').fill('2027-03-15T10:00\n2027-03-15T11:00')
+      await substitute.getByRole('button', { name: 'Find substitutes', exact: true }).click()
+      const replacement = planner.getByRole('article', { name: 'Draft alternatives' }).filter({ hasText: 'Replacing Synthetic East' }).first()
+      await replacement.getByText('Awaiting human review', { exact: true }).waitFor()
+      await replacement.getByText('Times to offer', { exact: false }).waitFor()
+      await replacement.getByRole('button', { name: 'Review draft alternative 1', exact: true }).click()
+      const apply = replacement.getByRole('button', { name: 'Apply substitute and offer new times', exact: true })
+      await apply.waitFor()
+      assert.equal((await current(owner.context, origin)).interviews.find(iv => iv.id === scheduled.id).status, 'scheduled')
+      await apply.click()
+      await replacement.getByText('Substitute applied', { exact: true }).waitFor()
+      const pending = page.getByRole('article').filter({ has: page.getByText('Awaiting candidate rebooking', { exact: true }) })
+        .filter({ has: page.getByRole('link', { name: 'Open interview kit', exact: true }).and(page.locator(`[href="/app?kit=${scheduled.id}"]`)) })
+      await pending.getByRole('link', { name: 'Candidate sign-in', exact: true }).waitFor()
+      const updated = (await current(owner.context, origin)).interviews.find(iv => iv.id === scheduled.id)
+      assert.deepEqual(updated.participants, [members[1]])
+      assert.equal(updated.rebooking.pending, true)
+      await fits()
+      await page.screenshot({ path: evidence + '/interview-day-substitute-' + width + '.png', fullPage: true })
       assert.deepEqual(errors, [])
     } catch (e) {
       await page.screenshot({ path: evidence + '/interview-day-failure-' + width + '.png', fullPage: true })

@@ -11,8 +11,11 @@ export function schedulingWaits(iv: Data, imported: boolean) {
   const unknown = (): { hours: number | null; observations: number[] } => ({ hours: null, observations: [] })
   const waits = { candidate: unknown(), panel: unknown(), readyToSchedule: unknown() }
   if (imported || proposal < 0) return waits
-  const scheduled = observations.findIndex(e => e.kind === 'scheduled' && dated(e.at) && e.at === iv.scheduledAt)
-  const end = scheduled < 0 ? observations.length : scheduled
+  const replacement = observations.findIndex(e => e.kind === 'replacement-applied')
+  const scheduledAt = replacement < 0 ? iv.scheduledAt : observations[replacement].previousScheduledAt
+  const endOfOriginalPanel = replacement < 0 ? observations.length : replacement
+  const scheduled = observations.findIndex((e, index) => index < endOfOriginalPanel && e.kind === 'scheduled' && dated(e.at) && e.at === scheduledAt)
+  const end = scheduled < 0 ? endOfOriginalPanel : scheduled
   const firstPanel = new Map<number, number>(), declarations = new Map<number | 'candidate', number[]>()
   let ready = -1, previous = iv.createdAt, panelHistoryIncomplete = false
   for (let index = proposal + 1; index < end; index++) {
@@ -40,8 +43,8 @@ export function schedulingWaits(iv: Data, imported: boolean) {
       else if (ready < 0) ready = index
     }
   }
-  if (scheduled >= 0 && ready >= 0 && Date.parse(iv.scheduledAt) >= Date.parse(previous)) {
-    waits.readyToSchedule = measured(elapsed(observations[ready].at, iv.scheduledAt), [ready, scheduled])
+  if (scheduled >= 0 && ready >= 0 && Date.parse(scheduledAt) >= Date.parse(previous)) {
+    waits.readyToSchedule = measured(elapsed(observations[ready].at, scheduledAt), [ready, scheduled])
   }
   return waits
 }

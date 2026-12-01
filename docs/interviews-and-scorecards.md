@@ -72,6 +72,22 @@ On an active application's Interviews tab, open Build draft alternatives. Record
 
 Lodge checks these declarations and existing native bookings, shows up to five feasible alternatives, and explains conflicts or omitted optional attendance. Each participant's displayed time uses their declared zone, including daylight saving. If the search limit is reached, unlisted combinations remain unknown.
 
-Reviewing an alternative records a human's review of that exact draft. Changes to members, assignments or configuration make it stale and require a new draft. Review grants no interviewer access, changes no independent scorecard assignment, and applies no substitute or production schedule. Restored draft reviews require fresh planning.
+Reviewing an alternative records a human's review of that exact draft. Changes to members, assignments or configuration make it stale and require a new draft. Restored draft reviews require fresh planning.
 
-Provider and resource availability remain unverified. These drafts make no provider calls, reservations, candidate commitments or notices. Connected calendar checks and real event updates require the separate authorized calendar integration.
+## Replace a panellist and let the candidate rebook
+
+Under **Interviews**, open **Find a substitute** for the upcoming interview.
+Choose the outgoing panellist and enter the qualifications, recorded candidate
+availability and proposed times. Lodge keeps the other panellists and checks the
+recorded constraints for each proposed substitute.
+
+Review the panel and times you want to offer, then press **Apply substitute and
+offer new times**. This clears the old booking, updates the existing interview
+kit and opens rebooking. The invited candidate signs in at `/candidate` and
+chooses the interview under **Interviews**. Lodge rechecks local conflicts when
+the candidate picks a time. The panel can download the new calendar invitation
+after booking, and prior scorecards follow the existing feedback release rules.
+
+Lodge uses recorded availability and local bookings. Share the candidate sign-in
+link with the candidate. Connected calendar checks, provider event updates and
+notice delivery require separate integrations.

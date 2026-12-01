@@ -31,7 +31,7 @@ const base = (receipt: string) => '/candidate/receipts/' + encodeURIComponent(re
 
 candidatePages.onError(async error => {
   if (error instanceof Fault) {
-    if (error.status === 401) return page('Sign in required', '<h1>Sign in required</h1><p>Your session has ended or you have not signed in.</p><p><a href="/signin?returnTo=%2Fcandidate">Sign in to your receipts</a></p>', 401)
+    if (error.status === 401) return page('Sign in required', '<h1>Sign in required</h1><p>Your session has ended or you have not signed in.</p><p><a href="/signin?returnTo=%2Fcandidate">Sign in to your candidate account</a></p>', 401)
     if (error.status === 404) return page('Not available', '<h1>This page is not available</h1>', 404)
     return page('Not accepted', `<h1>That did not go through</h1><p role="alert">${esc(error.message)}</p>`, error.status)
   }

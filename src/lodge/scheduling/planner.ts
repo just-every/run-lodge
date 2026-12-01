@@ -1,5 +1,6 @@
 import type { State } from '../core/state'
-import { requireApplication } from '../core/access'
+import { canSeeApplication, requireApplication } from '../core/access'
+import { currentHuman } from '../core/store'
 import { canonical, email, instant, integer, list, now, requireThat, sha256, text, uid, type Actor, type Data } from '../core/types'
 import { isZone, toWall } from '../core/time'
 import { eligible, poolJobs, schedulingAuthority, windows, words } from './pools'
@@ -42,10 +43,17 @@ function solve(s: State, app: Data, config: Data, request: Data) {
   const target = request.replacement?.interview
   const booked: Data[] = s.scan('interview').filter(i => i.id !== target && i.status === 'scheduled' && i.start).map(i => ({ ...i, start: Date.parse(i.start), end: Date.parse(i.start) + i.durationMinutes * 60000 }))
   const ownApps = target ? candidateApplications(s, app) : new Set([app.id])
+  if (target) s.scan('department')
+  const allowed = target ? new Set(config.members.flatMap((m: Data) => {
+    // Joining the panel must allow the panellist to reach the kit under current privacy rules.
+    const actor = currentHuman(s, m.email)
+    return actor && canSeeApplication(s, actor, app, [m.email]) ? [m.email] : []
+  })) : null
   let attempts = 0, limited = false
   const fitsMember = (who: string, at: Data, selected: Data[], title: string) => {
     const m = members.get(who)
     if (!m || !eligible(s.find('member', who))) return fail(title + ': a declared participant is no longer eligible')
+    if (allowed && !allowed.has(who)) return fail(title + ': ' + who + ' cannot access this application’s interview kit')
     if (!covered(m.availability, at)) return fail(title + ': ' + who + ' has no recorded availability for this time')
     const start = new Date(toWall(at.start, m.timezone)), end = new Date(toWall(at.end, m.timezone))
     if (start.toISOString().slice(0, 10) !== end.toISOString().slice(0, 10) || !m.weekdays.includes(start.getUTCDay()) || start.getUTCHours() * 60 + start.getUTCMinutes() < minutes(m.workStart) || end.getUTCHours() * 60 + end.getUTCMinutes() > minutes(m.workEnd))
@@ -192,7 +200,7 @@ export async function applySubstitute(s: State, a: Actor, b: Data) {
     candidateToken: null, candidateRespondedAt: null,
     selfScheduling: { enabled: true, by: a.id, at },
     rebooking: { id: draft.id, previousStart: iv.start, pending: true, request: { ...draft.request, sessions: [session] } },
-    observations: [...(iv.observations ?? []), { kind: 'replacement-applied', at }],
+    observations: [...(iv.observations ?? []), { kind: 'replacement-applied', at, previousScheduledAt: iv.scheduledAt }],
   }
   requireThat(rebookingStarts(s, app, updated).length === starts.length, 'Approved times changed; plan and review the replacement again', 409)
   s.put('interview', iv.id, updated)
