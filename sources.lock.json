@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a9d00daf69b75e54a1a49cf83563e0ce9e08d27ae40fd9d87ee6941065303bdd",
+      "sha256": "479c55e2379cedcb3731e6a4d8fe412c9902aaa024710efa3aba192f7a2ae8ea",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e31646cd091791696fe09be0ef16902c0a708693b2de0e22441a86fd660e30a9",
+      "sha256": "e6fe9945be3bc19b6cb409ac4598e7c495a04036cbc7a0f2676b102698807d9b",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "c1ba8f4614d47e589230a4bd2d94e12e2b1a11b354a3d9fc4cd15faf7cf0a699",
+      "sha256": "ec4a6c50cd0b93dfc4459d527cebc89588b2dd2250ef094eff379cf86953e900",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "c1ba115afd9a1f05be60fe81afcb6fb6ccb8fbdb3f3346f9e9cb5a7d41cd3088",
+      "sha256": "7c28e9bea796784f6cb57b6674dc34f81137eeca670aa4e16d0ca6b23d84c776",
       "executable": false
     },
     "scripts/installer/referral-policy.mjs": {
@@ -5139,7 +5139,7 @@
       "executable": false
     },
     "tests/interview-day-flow.mjs": {
-      "sha256": "6c4148a1318979c1707aea625485b48d022e88d842dc9f63d1cd96d9a4d84541",
+      "sha256": "2e4e0ec80d63b718042f8889325ef1cd61df91b2ab53372198f6f671b34d0c2c",
       "executable": false
     },
     "tests/language-fixtures.mjs": {

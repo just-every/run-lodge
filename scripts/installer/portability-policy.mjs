@@ -78,7 +78,8 @@ export async function validateStaged({ read }) {
     Array.isArray(draft.request.sessions) && draft.request.sessions.length === 1 && Array.isArray(choice.participants) && Array.isArray(choice.starts) &&
     isDeepStrictEqual(choice.participants, value.participants) && isDeepStrictEqual(choice.starts, value.slots));
    const session = { ...draft.request.sessions[0], starts: choice.starts, required: choice.participants };
-   refuse(isDeepStrictEqual(request, { ...draft.request, sessions: [session] }));
+   refuse(session.planItem === value.planItem && session.durationMinutes === value.durationMinutes && replacement.location === value.location &&
+    isDeepStrictEqual(request, { ...draft.request, sessions: [session] }));
   }
   if (row.kind === 'coordination-case') {
    const app = reference('application', value.application), interview = reference('interview', value.interview);

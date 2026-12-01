@@ -257,6 +257,13 @@ export async function checkInterviewDay(t) {
   await configure({})
 
   const other = await cmd('candidate', { vacancy: job.id, name: 'Synthetic other candidate', email: address(7), source: 'Employer referral', consentBasis: 'application' }, manager)
+  const stagedRows = (await h.db.prepare('SELECT kind,id,value FROM l_records').all()).results
+  assert.equal(await policy.validateStaged({ read: async () => stagedRows }), true)
+  for (const changes of [{ application: other.application.id }, { durationMinutes: pending.durationMinutes + 15 }]) {
+    const read = async () => stagedRows.map(row => row.kind === 'interview' && row.id === interview.id
+      ? { ...row, value: JSON.stringify({ ...JSON.parse(row.value), ...changes }) } : row)
+    await assert.rejects(policy.validateStaged({ read }), { code: 'lodge_staged_validation' }, 'a restored offer must match its approved interview and duration')
+  }
   const occupied = await cmd('interview', { application: other.application.id, planItem: job.plan[1].id, participants: [c], slots: [newTimes[0]], location: 'North room' }, manager)
   await cmd('schedule', { interview: occupied.id, slot: 0 }, manager)
   const nearby = await cmd('interview', { application: other.application.id, planItem: job.plan[1].id, participants: [b], slots: ['2027-03-15T15:50:00Z'] }, manager)
