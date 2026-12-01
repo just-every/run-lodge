@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a299763d0aeac49ecad3fc826d72321c9f29990f96d9df860fcb472f480193b4",
+      "sha256": "5780f21a25a4dc37c0a0f96bbe74081fb4d9d199851ba3aac42565e2384b89b5",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "40372d126489e657a41454be0c3fa8f0a035634a4ea0f89061ae4918bef1854b",
+      "sha256": "4a1caafee40c330683e16a18fa9636b4edd8ba382aeba0aed608a4d92b9bde0e",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "b7182570f4454af60fca10b0e27cf47ef6ebbc269ec6eae19fb735fd814f68d5",
+      "sha256": "7c68c5df531103744cdfcbd5c495a2a976d1d3b430089f7b02d57674b80f6452",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -2039,7 +2039,7 @@
       "executable": false
     },
     "src/lodge/views/handoff-review.ts": {
-      "sha256": "b542004e79e0bbaf8c1874e7df28ea707d351f2f010b5238516c988b66e167fb",
+      "sha256": "9ec217dd369ca10f8db9303f1f82986208d46c9bed21ff25084a8284ecc905cb",
       "executable": false
     },
     "src/lodge/views/home.ts": {
@@ -4463,7 +4463,7 @@
       "executable": false
     },
     "src/ui/decisions.tsx": {
-      "sha256": "9cba3bda7cccdd7cc5fddbe84b0cd8f0f4d4faf1f565378608c4516c38f1d895",
+      "sha256": "00b3c8a06da0a399c853d164a8a98aeb9a817f03d26576a021f3e5a51825a4e9",
       "executable": false
     },
     "src/ui/delay-analysis.tsx": {
@@ -4879,7 +4879,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "4707cfb9120697b898f3ee0dd5e1e670f4ac65d36b962f95f8492dcee4e4cd4e",
+      "sha256": "ba1c22971a42ce7b5043e5ee3fb7b2e2a5f03a2c94b6eaf7a6ea9fb4734a0a56",
       "executable": false
     },
     "tests/browser-runtime.mjs": {
@@ -5087,11 +5087,11 @@
       "executable": false
     },
     "tests/handoff-exception-flow.mjs": {
-      "sha256": "fb511e1d8810f3c4fe57ca256d4f067385d5b817a6785afd7323111e8b8d1e81",
+      "sha256": "d45d278e9dd40e20b23e30d67bf0e679cf0d8f9b15ce6d0ac002206890539024",
       "executable": false
     },
     "tests/handoff-review-flow.mjs": {
-      "sha256": "0cbb096b58e559ca54a251a87fb7d712344fafe65814996b0b070857912e4e70",
+      "sha256": "09c34e3c09c72050c34e91cabbf71ce72bb89920aca8b4655637adf4ed3a2eb8",
       "executable": false
     },
     "tests/harness.mjs": {

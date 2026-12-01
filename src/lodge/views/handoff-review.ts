@@ -63,7 +63,8 @@ export async function saveHandoffMappings(s: State, a: Actor, b: Data) {
   requireThat(b.mappings && typeof b.mappings === 'object' && !Array.isArray(b.mappings), 'Send the mapping values')
   const editable = new Set(review.mappings.filter(field => field.missing).map(field => field.key))
   requireThat(Object.keys(b.mappings).every(key => editable.has(key)), 'Only missing administrative mappings can be edited')
-  const values = Object.fromEntries(Object.entries(b.mappings).map(([key, value]) => [key, optionalText(value, 'Mapping value', 254)]))
+  const changes = Object.fromEntries(Object.entries(b.mappings).map(([key, value]) => [key, optionalText(value, 'Mapping value', 254)]))
+  const values = { ...s.find('handoff-mapping', review.offer)?.values, ...changes }
   const mapping = s.put('handoff-mapping', review.offer, { offer: review.offer, candidate: review.candidate, application: review.application, values })
   s.audit(a, 'handoff-mappings-saved', 'offer:' + review.offer, { application: review.application })
   return mapping
