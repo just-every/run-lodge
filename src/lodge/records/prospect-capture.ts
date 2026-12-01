@@ -1,5 +1,5 @@
 import { blindFor } from '../core/blind'
-import { can, canSeeApplication, canSeeContact, cleared, managesVacancy } from '../core/access'
+import { can, canSeeApplication, canSeeContact, cleared, isAgency, isComplianceOnly, isEmployeeOnly, managesVacancy } from '../core/access'
 import type { State } from '../core/state'
 import { Fault, now, optionalText, requireThat, sha256, text, type Actor, type Data } from '../core/types'
 import { candidate, candidateFields, duplicateReasons, sourcesVacancy, startApplication } from './candidates'
@@ -8,7 +8,7 @@ import { ensureSource, initialCredit } from './sources'
 const SOURCE = 'Sourced: extension'
 
 export function canCaptureProspect(s: State, a: Actor, vacancy: Data) {
-  return !a.agent && !vacancy.imported && vacancy.status === 'open' &&
+  return !a.agent && !isAgency(a) && !isComplianceOnly(a) && !isEmployeeOnly(a) && !vacancy.imported && vacancy.status === 'open' &&
     (sourcesVacancy(a, vacancy) || (managesVacancy(a, vacancy) && can(s, a, vacancy, 'contact')))
 }
 
@@ -40,13 +40,14 @@ async function review(s: State, a: Actor, b: Data) {
     const apps = byCandidate.get(c.id) ?? []
     const onJob = apps.find(app => app.vacancy === vacancy.id && app.status === 'active') ??
       apps.find(app => app.vacancy === vacancy.id && app.status !== 'spam')
+    if (onJob && blindFor(s, a, onJob)) return []
     const contact = canSeeContact(s, a, c)
     // A sourcer has the same name-only view of this job as in the sourcing pipeline.
-    const sourcesHere = onJob && sourcesVacancy(a, vacancy) && cleared(a, c, 'private') && !blindFor(s, a, onJob)
+    const sourcesHere = onJob && sourcesVacancy(a, vacancy) && cleared(a, c, 'private')
     if (!contact && !sourcesHere) return []
     const showsProfile = (app: Data) => {
       if (blindFor(s, a, app)) return false
-      if (app === onJob && sourcesHere) return true
+      if (app === onJob && sourcesHere && captures.get(app.id)?.by === a.email) return true
       const job = s.find('vacancy', app.vacancy)
       return !!job && managesVacancy(a, job) && can(s, a, job, 'contact') && canSeeApplication(s, a, app)
     }

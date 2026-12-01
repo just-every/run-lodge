@@ -164,7 +164,7 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
   await t.test('CRM-007 browser prospects are reviewed before saving, deduplicated and scoped to the live member and job', async () => {
     const email = 'sourcer@example.test'
     const sourcer = await h.member(email, ['interviewer'], 'Alex Sourcer')
-    await cmd('hiring-team', { id: vacancy.id, sourcers: [email] })
+    await cmd('hiring-team', { id: vacancy.id, sourcers: [email, 'ian@example.test'] })
     const scope = '/api/lodge/prospect-capture/'
     const prospect = {
       vacancy: vacancy.id, pageUrl: h.origin + '/profiles/ade', selectedText: 'Reviewed work history',
@@ -192,6 +192,11 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     const again = await send(scope + 'preview', { ...prospect, name: 'A. Owusu', email: '' }, sourcer)
     assert.equal(again.status, 200)
     assert.deepEqual(again.value.matches, [{ name: 'Adé Owusu', reasons: ['same page URL'], onJob: true, application: null, candidate: null }])
+    const otherSourcer = await send(scope + 'preview', prospect, ian)
+    assert.deepEqual(otherSourcer.value.matches, [{ name: 'Adé Owusu', reasons: ['same name'], onJob: true, application: null, candidate: null }])
+    assert.ok(!JSON.stringify(await state(ian)).includes(prospect.pageUrl))
+    const exported = await send('/api/lodge/download/candidate/' + person.id, undefined, owner)
+    assert.deepEqual(exported.value.application.find(a => a.id === app.id).prospectCapture, app.prospectCapture)
     const exact = await send(scope + 'preview', prospect, sourcer)
     assert.equal(exact.value.canCreate, false)
     assert.equal((await send(scope + 'save', { ...prospect, stamp: exact.value.stamp }, sourcer)).status, 409)
@@ -199,6 +204,9 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     assert.deepEqual((await send(scope + 'preview', prospect, sourcer)).value.matches, [], 'private candidate identity is withheld')
 
     const next = { ...prospect, pageUrl: h.origin + '/profiles/new', name: 'New Person', email: '' }
+    await cmd('member', { email: 'ian@example.test', name: 'Ian Ruiz', roles: ['compliance'] })
+    assert.equal((await send(scope + 'preview', next, ian)).status, 403, 'a stale sourcing assignment grants no compliance-only access')
+    await cmd('member', { email: 'ian@example.test', name: 'Ian Ruiz', roles: ['interviewer'] })
     const pending = await send(scope + 'preview', next, sourcer)
     await cmd('member', { email, name: 'Alex Sourcer', roles: ['interviewer'], active: false })
     assert.equal((await send(scope + 'preview', next, sourcer)).status, 403)
