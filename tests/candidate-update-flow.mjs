@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { generateKeyPairSync, sign } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { businessHarness } from './harness.mjs'
+import { applicationEmailFixture, form } from './application-email-flow.mjs'
 
 export const updateAddress = n => ['synthetic-lodge-update-' + n, 'example.test'].join('@')
 export const updateStatusText = { name: 'Synthetic Lodge status update', language: 'en', purpose: 'other', subject: 'Update on {job_title}', body: 'Hello {candidate_name}, your application is still under review. — {business_name}', reviewed: true }
@@ -20,6 +22,84 @@ export async function candidateUpdateJob(run, ownerEmail, manager = ownerEmail, 
   return { job, status, rejection, scheduled }
 }
 export const updateProposal = (row, approver) => ({ workflow: 'candidate-update', application: row.application, sources: row.sources, subject: row.subject, body: row.body, approver })
+
+async function checkWeeklyResponses() {
+  const clock = '2026-10-26T12:00:00.000Z'
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+  const h = await applicationEmailFixture({
+    clock, bindings: { APPLICATION_EMAIL_SENDGRID_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'der' }).toString('base64') },
+  })
+  try {
+    const { job, command: run, send, state } = h
+    const ownerEmail = (await state()).actor.email
+    const recruiterEmail = updateAddress('weekly-recruiter')
+    const recruiter = await h.member(recruiterEmail, ['manager'])
+    const agent = await h.member(updateAddress('weekly-agent'), [], 'Weekly update agent', { agent: true, actsFor: recruiterEmail })
+    await run('hiring-team', { id: job.id, recruiters: [recruiterEmail] })
+    const status = await run('message-template', { ...updateStatusText, vacancy: job.id })
+    const rejection = await run('message-template', { ...updateRejectionText, vacancy: job.id })
+    const configure = (vacancy, statusTemplate, rejectionTemplate) => run('candidate-update-policy', { vacancy, businessDays: 1, timeZone: 'America/New_York', statusTemplate, rejectionTemplate })
+    await configure(job.id, status.id, rejection.id)
+    const other = await candidateUpdateJob(run, ownerEmail, ownerEmail, ' outside scope')
+    await configure(other.job.id, other.status.id, other.rejection.id)
+    const outside = await run('candidate', { name: 'Outside response job', email: updateAddress('weekly-outside'), source: 'Direct', consentBasis: 'manual', vacancy: other.job.id })
+    const draft = await run('candidate', { name: 'Waiting on a draft', email: updateAddress('weekly-draft'), source: 'Direct', consentBasis: 'manual', vacancy: job.id })
+    const optedEmail = updateAddress('weekly-opted')
+    const opted = await h.submit(h.en, { name: 'Opted out of response updates', email: optedEmail })
+    const optedAccount = await h.member(optedEmail, ['interviewer'])
+    assert.equal((await send('/candidate/receipts/' + opted.code + '/account/preferences', form({ preference: 'none' }), optedAccount)).status, 303)
+    const delivered = await h.submit(h.en, { name: 'Verified response', email: updateAddress('weekly-delivered') })
+    const handed = await h.submit(h.en, { name: 'Delivery unknown', email: updateAddress('weekly-handed') })
+    const stage = job.stages[1].id
+    await h.review('en', { kind: 'status', stage, subject: 'Your application update', body: 'Thank you {{candidateName}}. We are reviewing your application.' })
+    await h.policy(false, [stage])
+    for (const applicant of [delivered, handed]) await run('move', { application: applicant.application, to: stage, reason: 'Human reviewed the application' })
+    const mail = (await state()).applicationEmails.find(m => m.application === delivered.application)
+    assert.equal(mail.status, 'handed')
+    const report = async (cookie = recruiter) => {
+      const result = await send('/api/lodge/candidate-updates', undefined, cookie)
+      assert.equal(result.status, 200, result.text)
+      return result.value
+    }
+    const afterDeadline = '2026-10-27T12:00:00.000Z'
+    await h.setTime(afterDeadline)
+    const draftRow = (await report(agent)).cases.find(row => row.application === draft.application.id)
+    assert.ok(draftRow.overdue)
+    const proposal = await run('propose', updateProposal(draftRow, recruiterEmail), agent)
+    await run('decide-proposal', { id: proposal.id, decision: 'accepted', reason: 'Exact text reviewed for an unsent draft' }, recruiter)
+    assert.deepEqual((await report()).weekly[0].counts, { keptInformed: 0, overdue: 3, pending: 1, unknown: 2 }, 'provider handoff does not count as verified delivery')
+
+    const stamp = String(Date.parse(afterDeadline) / 1000)
+    const events = [{ event: 'delivered', sg_event_id: 'synthetic-lodge-weekly-response', sg_message_id: mail.providerMessageId, timestamp: Number(stamp) }]
+    const headers = { 'x-twilio-email-event-webhook-timestamp': stamp, 'x-twilio-email-event-webhook-signature': sign('sha256', Buffer.from(stamp + JSON.stringify(events)), privateKey).toString('base64') }
+    assert.equal((await send('/api/lodge/application-emails/events', events, '', { ...headers, 'x-twilio-email-event-webhook-signature': 'invalid' })).status, 403)
+    assert.equal((await report()).weekly[0].counts.keptInformed, 0)
+    assert.equal((await send('/api/lodge/application-emails/events', events, '', headers)).status, 200)
+    const { weekly } = await report()
+    assert.deepEqual(weekly.map(r => r.vacancy), [job.id])
+    const [week] = weekly
+    assert.deepEqual([week.from, week.to, week.asOf], ['2026-10-21', '2026-10-27', afterDeadline])
+    assert.deepEqual(week.counts, { keptInformed: 1, overdue: 2, pending: 1, unknown: 1 })
+    assert.deepEqual(week.overdue.map(r => [r.application, r.outcome, r.dueAt, r.link]).sort(), [
+      [draft.application.id, 'pending', afterDeadline, '/app?application=' + draft.application.id],
+      [handed.application, 'unknown', afterDeadline, '/app?application=' + handed.application],
+    ].sort())
+    const recruiterWorkspace = await state(recruiter)
+    assert.deepEqual(recruiterWorkspace.candidateUpdates.weekly, weekly)
+    assert.ok(week.overdue.every(r => recruiterWorkspace.applications.some(app => app.id === r.application)))
+    assert.ok(!JSON.stringify(weekly).includes(opted.application))
+    assert.ok(!JSON.stringify(weekly).includes(outside.application.id))
+    assert.ok((await report(h.owner)).weekly.find(r => r.vacancy === other.job.id).overdue.some(r => r.application === outside.application.id))
+
+    await h.setTime('2026-11-03T12:00:00.000Z')
+    const laterRecruiter = await h.signIn(recruiterEmail)
+    const [later] = (await report(laterRecruiter)).weekly
+    assert.equal(later.from, '2026-10-28')
+    assert.deepEqual(later.counts, { keptInformed: 0, overdue: 2, pending: 1, unknown: 1 }, 'older verified receipts still resolve their window and outstanding windows carry forward')
+    await run('hiring-team', { id: job.id, recruiters: [] }, await h.signIn(ownerEmail))
+    assert.deepEqual((await report(laterRecruiter)).weekly, [], 'removing job access hides all counts and links')
+  } finally { await h.close() }
+}
 
 /** One native recruiting journey exercises response promises, external proposals and safe human review. */
 export async function checkCandidateUpdates() {
@@ -171,5 +251,6 @@ export async function checkCandidateUpdates() {
     assert.equal((await send('/api/lodge/candidate-updates', undefined, agent)).status, 403, 'revoked agent session loses evidence access')
     void policy
   } finally { await h.close() }
+  await checkWeeklyResponses()
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { await checkCandidateUpdates(); console.log('COORD-005 native candidate update journey passed') }

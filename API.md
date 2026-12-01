@@ -989,6 +989,18 @@ means the event instant, and the deadline itself is overdue. The anchor is the
 latest current-stage entry or a later scheduled interview end; attendance is
 unverified. Mailbox correspondence stays unknown.
 
+Both views include a `weekly` array with a report for each job in the reader's
+current contact scope that has a configured response window. The period covers
+seven local dates through the report date, with results current at `asOf`.
+`counts.keptInformed` counts applications with a verified status-email receipt for
+the current response window during that period. Earlier verified receipts can
+still resolve a window. `overdue` lists unresolved applications at or past their
+deadline, including carryovers, with authenticated workspace links. Pending
+outcomes include queued mail and visible unsent drafts. Provider handoff alone
+leaves delivery unknown. Opt-outs and other contact or lifecycle exclusions
+stay out of both counts and links. In the workspace, open Proposals and choose
+a job in the weekly candidate response report.
+
 An authenticated external agent sends `propose` with workflow
 `candidate-update`, `application`, the complete returned `sources`, exact
 `subject` and `body`, and a named human `approver`. The existing due, unsent
@@ -1006,8 +1018,8 @@ another copy. Lost principal or reviewer access hides the whole proposal and
 its retained draft. Candidate erasure removes the packets with the person.
 The existing `request-message-approval`, `decide-approval` and EML download
 doors still require exact-text approval and current evidence. A draft, review
-or EML download is never delivery or completion. Connected sending, delivery
-readback and weekly kept-informed reporting remain unconnected.
+or EML download leaves delivery unverified. Sending proposal drafts and
+reading back external mailbox activity remain unconnected.
 
 ### Local accepted-offer handoff exceptions
 
