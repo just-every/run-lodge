@@ -1009,6 +1009,23 @@ doors still require exact-text approval and current evidence. A draft, review
 or EML download is never delivery or completion. Connected sending, delivery
 readback and weekly kept-informed reporting remain unconnected.
 
+### Signed-offer handoff review
+
+On the application’s Decisions tab, a hiring manager with contact, offer,
+document and export access can review an accepted hire. The same preview is
+available to that person at `GET /api/lodge/handoff-review/<offer-id>`. It shows
+the exact employee fields, opening, approved terms and signed artifacts.
+`handoff-mappings` accepts `id`, the preview's `version` and `mappings` for
+administrative fields whose source values are missing. Reload the preview
+after saving mappings to review the new values.
+
+`handoff-authorize` accepts `id`, `version` and `confirmContingencies` when
+the offer has contingencies. The request requires a current approval and
+intact signed documents bound to those terms. Retries of the current version
+return the same Ready for HR packet. Download it with its signed originals at
+`GET /api/lodge/download/hr-packet/<offer-id>/<version>`. Employee creation
+and destination confirmation still happen in the employer's HR system.
+
 ### Local accepted-offer handoff exceptions
 
 This COORD-003 increment records local preflight evidence and human-owned

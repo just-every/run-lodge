@@ -65,8 +65,13 @@ export function handoff(w: Workspace, id: string) {
     // OFFER-006: the signed original's record when the offer was signed outside Lodge; null when no signature is recorded.
     signature: o.signature?.kind === 'native' ? { kind: 'native', label: o.signature.label, envelope: o.signature.envelope, document: o.signature.document, sha256: o.signature.sha256, certificate: o.signature.certificate, certificateSha256: o.signature.certificateSha256, approvedSha256: o.signature.approvedSha256, termsVersion: o.signature.termsVersion, completedAt: o.signature.completedAt, providerVerified: false } : o.signature ? { label: o.signature.label, method: o.signature.method, differences: o.signature.differences, document: o.signature.document, sha256: o.signature.sha256, termsVersion: o.signature.termsVersion, attestedBy: o.signature.attestedBy, attestedAt: o.signature.attestedAt, providerVerified: false } : null,
     // REQ-001: the opening this hire fills, for HR position mapping.
-    opening: (o2 => o2 ? { id: o2.code, targetStart: o2.targetStart, openedAt: o2.openedAt, filledAt: o2.filledAt } : null)((vacancy.openings ?? []).find((x: Data) => x.id === o.opening)),
+    opening: handoffOpening(vacancy, o),
     documents: w.documents.filter(d => d.candidate === candidate.id && (d.application === app.id || !d.application)).map(d => ({ id: d.id, name: d.name, kind: d.kind, sha256: d.sha256, restricted: d.restricted })),
     note: 'Lodge records the hiring decision only. Contracts, payroll and right-to-work checks happen in your HR process.',
   }
+}
+
+export function handoffOpening(vacancy: Data, offer: Data) {
+  const opening = (vacancy.openings ?? []).find((x: Data) => x.id === offer.opening)
+  return opening ? { id: opening.code, targetStart: opening.targetStart, openedAt: opening.openedAt, filledAt: opening.filledAt } : null
 }

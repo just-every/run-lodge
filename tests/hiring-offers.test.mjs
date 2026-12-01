@@ -1,6 +1,7 @@
 import { checkBackgroundAuthorization } from './background-authorization-flow.mjs'
 import { checkWorkflowChains } from './workflow-chain-flow.mjs'
 import { checkReferences } from './reference-flow.mjs'
+import { checkHandoffReview } from './handoff-review-flow.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -16,6 +17,7 @@ test('Lodge offers through native sessions and real D1', async t => {
   await t.test('HIRE-008 native task-linked phone references preserve versions, authority, stage and lifecycle', () => checkReferences({ h, cmd, send, state, owner, manager, ivy, ian, openJob }))
   await t.test('Headcount chains require every exact-term decision and preserve isolated configuration and new-job independence', () => checkWorkflowChains({ h, cmd, send, state, owner, manager, ivy }))
   await t.test('HIRE-002 local background authorization preserves exact review, native consent, restricted custody and lifecycle', checkBackgroundAuthorization)
+  await t.test('HIRE-001 a human authorizes an exact signed HR packet and retries reuse it', checkHandoffReview)
   let declineTemplate
   // Fair-chance journeys need an employer-adopted California notice. PRIV-001
   // independently proves the adoption and stale-version refusals.
