@@ -9,6 +9,7 @@ import { previewDelayTrial, activateDelayTrial, runDelayTrial, compareDelayTrial
 import { savePool } from './scheduling/pools'
 import { planDay, reviewDay } from './scheduling/planner'
 import { referenceQuestionnaire, recordReference } from './references/records'
+import { issueReferenceLink, requestReferences } from './references/online'
 import { payRules } from './records/pay-transparency'
 import { vacancyCompliance } from './enterprise/grants'
 import { crmPool, crmEnroll, crmEnable, crmApply } from './crm/records'
@@ -95,6 +96,7 @@ export const commands: Record<string, Command> = {
   'take-home-assign': assignTakeHome, 'take-home-extend': extendTakeHome, 'take-home-grade': gradeTakeHome, 'take-home-release': releaseTakeHome,
   'delay-trial-preview': previewDelayTrial, 'delay-trial-activate': activateDelayTrial, 'delay-trial-run': runDelayTrial, 'delay-trial-compare': compareDelayTrial, 'delay-trial-rollback': rollbackDelayTrial,
   'reference-questionnaire': referenceQuestionnaire, 'reference-record': recordReference,
+  'reference-request': requestReferences, 'reference-link': issueReferenceLink,
   'crm-pool': crmPool, 'crm-enroll': crmEnroll, 'crm-enable': crmEnable, 'crm-apply': crmApply, 'crm-stop': stopEnrollment,
   'hiring-reminder': configureReminder, 'cancel-hiring-reminder': cancelReminder,
   'application-email-policy': configureApplicationEmails, 'application-email-template': reviewApplicationEmailTemplate,

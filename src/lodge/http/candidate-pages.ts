@@ -14,7 +14,8 @@ import { candidateActor, ownReceipt, ownReceipts } from '../candidate/access'
 import { recoveryUi } from '../careers/recovery-copy'
 import { load, save, signedIn } from '../core/store'
 import { businessZone } from '../core/time'
-import { Fault, requireThat } from '../core/types'
+import { Fault, requireThat, type Data } from '../core/types'
+import { MAX_REFEREES, nominateReferee, onlineReferencesOpen, referenceInvitation, submitReference } from '../references/online'
 import { translatedReceipt } from '../languages/forms'
 import { submitPrivacyRequest } from '../records/privacy'
 import { esc, formBody, page } from './public'
@@ -103,6 +104,12 @@ function ownApplication(state: Awaited<ReturnType<typeof load>>, actor: ReturnTy
   return { ...own, app: state.get('application', own.receipt.application) }
 }
 
+function referenceNominations(request: Data, path: string, open: boolean) {
+  const nominated = request.referees.map((r: Data) => `<li>${esc(r.name)} · ${esc(r.relationship)}</li>`).join('')
+  const form = `<form method="post" action="${path}/references"><label>Referee name<input name="name" required maxlength="200" autocomplete="off"></label><label>Referee email<input name="email" type="email" required maxlength="254" autocomplete="off"></label><label>Professional relationship<input name="relationship" required maxlength="500"></label><label><input type="checkbox" name="consent" value="yes" required> This referee agreed to be contacted about my application.</label><button type="submit">Nominate referee</button></form>`
+  return `<h2>References requested</h2>${nominated ? '<ul>' + nominated + '</ul>' : ''}${!open ? '<p>This request is closed.</p>' : request.referees.length < MAX_REFEREES ? '<p>Nominate people who can describe your work. Ask each person before sharing their contact details.</p>' + form : ''}`
+}
+
 candidatePages.get('/candidate/receipts/:receipt/account', async c => {
   const { state, actor } = await context(c)
   const { receipt, candidate, app } = ownApplication(state, actor, (c.req.param('receipt') ?? ''))
@@ -111,9 +118,11 @@ candidatePages.get('/candidate/receipts/:receipt/account', async c => {
   const takeHome = state.find('take-home', app.id)
   const authorizationLink = state.find('background-authorization', app.id) ? `<h2>Background-check authorization</h2><p><a href="${base(receipt.id)}/background-authorization">Review background-check authorization</a></p>` : ''
   const takeHomeLink = takeHome ? `<h2>Take-home assignment</h2><p><a href="${base(receipt.id)}/take-home/${encodeURIComponent(takeHome.id)}">Open your take-home</a></p>` : ''
+  const referenceRequest = state.find('reference-request', app.id)
+  const references = referenceRequest ? referenceNominations(referenceRequest, path, onlineReferencesOpen(app, state.get('vacancy', app.vacancy))) : ''
   const progress = app.candidateWithdrawnAt ? 'Withdrawn' : account?.progress ?? 'No progress update shared yet'
   const questions = (account?.requests ?? []).map((r: Record<string, any>) => `<section><h3>${esc(r.question)}</h3>${r.answeredAt ? `<p>Your answer: ${esc(r.answer)}</p><p>Received ${esc(r.answeredAt)}</p>` : app.status === 'active' ? `<form method="post" action="${path}/answer"><input type="hidden" name="request" value="${esc(r.id)}"><label>Your answer<textarea name="answer" required maxlength="5000"></textarea></label><button type="submit">Send answer</button></form>` : '<p>This request is closed.</p>'}</section>`).join('')
-  return signedPage('Your application', `<h1>Your application</h1><p>${esc(receipt.vacancyTitle)}</p><h2>Progress</h2><p role="status">${esc(progress)}</p>${account?.message ? `<p>${esc(account.message)}</p>` : ''}<h2>Interviews</h2>${interviews ? `<ul>${interviews}</ul>` : '<p>No interview booking offered right now.</p>'}${app.status === 'active' && app.candidateItinerary?.enabled ? `<p><a href="${base(receipt.id)}/itinerary">${esc(app.candidateItinerary.copy.heading)}</a></p>` : ''}${takeHomeLink}${authorizationLink}<h2>Requested information</h2><p>Answers are additional information. Your submitted application stays unchanged. Do not include medical, monitoring or other sensitive information here.</p>${questions || '<p>Nothing requested right now.</p>'}<h2>Contact preferences</h2><form method="post" action="${path}/preferences"><label for="candidate-contact">Preferred contact</label><select id="candidate-contact" name="preference">${[['email','Email'],['phone','Phone'],['none','No optional contact']].map(([value,label]) => `<option value="${value}"${(candidate.contactPreference?.preference ?? 'email') === value ? ' selected' : ''}>${label}</option>`).join('')}</select><label><input type="checkbox" name="talentPool" value="yes"${candidate.consent?.talentPool ? ' checked' : ''}> You may contact me about other suitable roles.</label><button type="submit">Save contact preferences</button></form><h2>Email address</h2><p>${esc(candidate.email)}</p>${app.status === 'active' ? `<p>Changing your email needs a recent sign-in and confirmation sent to the new address. Other sessions and old sign-in links will end.</p><form method="post" action="${path}/email"><label>New email<input name="email" type="email" required maxlength="254" autocomplete="email"></label><button type="submit">Verify new email</button></form><h2>Withdraw application</h2><p>This closes this application and stops its pending contact. It does not delete your records or release legal holds.</p><form method="post" action="${path}/withdraw"><label><input type="checkbox" name="confirm" value="yes" required> I want to withdraw this application.</label><button type="submit">Withdraw application</button></form>` : '<p>This application is closed.</p>'}<p><a href="${base(receipt.id)}">Your original receipt</a></p>`)
+  return signedPage('Your application', `<h1>Your application</h1><p>${esc(receipt.vacancyTitle)}</p><h2>Progress</h2><p role="status">${esc(progress)}</p>${account?.message ? `<p>${esc(account.message)}</p>` : ''}<h2>Interviews</h2>${interviews ? `<ul>${interviews}</ul>` : '<p>No interview booking offered right now.</p>'}${app.status === 'active' && app.candidateItinerary?.enabled ? `<p><a href="${base(receipt.id)}/itinerary">${esc(app.candidateItinerary.copy.heading)}</a></p>` : ''}${takeHomeLink}${authorizationLink}${references}<h2>Requested information</h2><p>Answers are additional information. Your submitted application stays unchanged. Do not include medical, monitoring or other sensitive information here.</p>${questions || '<p>Nothing requested right now.</p>'}<h2>Contact preferences</h2><form method="post" action="${path}/preferences"><label for="candidate-contact">Preferred contact</label><select id="candidate-contact" name="preference">${[['email','Email'],['phone','Phone'],['none','No optional contact']].map(([value,label]) => `<option value="${value}"${(candidate.contactPreference?.preference ?? 'email') === value ? ' selected' : ''}>${label}</option>`).join('')}</select><label><input type="checkbox" name="talentPool" value="yes"${candidate.consent?.talentPool ? ' checked' : ''}> You may contact me about other suitable roles.</label><button type="submit">Save contact preferences</button></form><h2>Email address</h2><p>${esc(candidate.email)}</p>${app.status === 'active' ? `<p>Changing your email needs a recent sign-in and confirmation sent to the new address. Other sessions and old sign-in links will end.</p><form method="post" action="${path}/email"><label>New email<input name="email" type="email" required maxlength="254" autocomplete="email"></label><button type="submit">Verify new email</button></form><h2>Withdraw application</h2><p>This closes this application and stops its pending contact. It does not delete your records or release legal holds.</p><form method="post" action="${path}/withdraw"><label><input type="checkbox" name="confirm" value="yes" required> I want to withdraw this application.</label><button type="submit">Withdraw application</button></form>` : '<p>This application is closed.</p>'}<p><a href="${base(receipt.id)}">Your original receipt</a></p>`)
 })
 
 for (const action of ['answer', 'preferences', 'withdraw', 'email'] as const) candidatePages.post('/candidate/receipts/:receipt/account/' + action, async c => {
@@ -129,6 +138,39 @@ for (const action of ['answer', 'preferences', 'withdraw', 'email'] as const) ca
   if (action === 'withdraw') withdraw(state, actor, app, data.get('confirm'))
   await save(c.env.DB, state, actor)
   return c.redirect(accountPath(receipt.id), 303)
+})
+
+candidatePages.post('/candidate/receipts/:receipt/account/references', async c => {
+  const { state, actor } = await context(c)
+  const { receipt, app } = ownApplication(state, actor, c.req.param('receipt'))
+  const data = await formBody(c)
+  nominateReferee(state, actor, app, {
+    name: data.get('name'), email: data.get('email'), relationship: data.get('relationship'), consentConfirmed: data.get('consent') === 'yes',
+  })
+  await save(c.env.DB, state, actor)
+  return c.redirect(accountPath(receipt.id), 303)
+})
+
+const refereePath = '/candidate/reference/:request/:token'
+candidatePages.get(refereePath, async c => {
+  requireThat(new URL(c.req.url).origin === runtimeBindings(c.env).AUTH_ORIGIN, 'Invalid host', 403)
+  const state = await load(c.env.DB)
+  const { app, referee, form } = await referenceInvitation(state, c.req.param('request'), c.req.param('token'))
+  const candidate = state.get('candidate', app.candidate), business = state.get('business', 'main')
+  const expires = times(businessZone(business)).stamped(referee.invite.expiresAt)
+  const questions = form.questions.map((q: Data) => `<label>${esc(q.text)}<textarea name="${esc(q.id)}" required maxlength="8000"></textarea></label>`).join('')
+  return page('Private reference questionnaire', `<h1>Private reference questionnaire</h1><p>${esc(business.name)} requests a professional reference for ${esc(candidate.name)}.</p><p>This form is for ${esc(referee.name)}. Questionnaire version ${form.version}. Submit by ${esc(expires)}.</p><form method="post">${questions}<label><input type="checkbox" name="consent" value="yes" required> I am the named referee and agree to share these answers with the hiring team.</label><button type="submit">Submit reference</button></form>`)
+})
+
+candidatePages.post(refereePath, async c => {
+  const origin = runtimeBindings(c.env).AUTH_ORIGIN
+  requireThat(new URL(c.req.url).origin === origin && c.req.header('origin') === origin && c.req.header('sec-fetch-site') !== 'cross-site', 'Submit this form from its own page', 403)
+  requireThat(Number(c.req.header('content-length') ?? 0) <= 2_000_000, 'Reference submission is too large', 413)
+  const data = await formBody(c), state = await load(c.env.DB)
+  const invitation = await referenceInvitation(state, c.req.param('request'), c.req.param('token'))
+  submitReference(state, invitation, data)
+  await save(c.env.DB, state, null)
+  return page('Reference received', '<h1>Reference received</h1><p>Thank you. Your answers have been shared with the authorized hiring team.</p>')
 })
 
 candidatePages.get('/candidate/receipts/:receipt/email/confirm', async c => {

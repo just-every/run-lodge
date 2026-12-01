@@ -1,6 +1,58 @@
 import { useState } from 'react'
 import type { PageProps } from './app'
+import { when } from './format'
 import { Check, Field, Form, memberOptions, type D } from './shared'
+
+function ReferenceLink({ application, referee, mutate }: { application: string; referee: D; mutate: PageProps['mutate'] }) {
+  const [link, setLink] = useState(''), [copied, setCopied] = useState(false)
+  return <>
+    <Form compact label={referee.expiresAt ? 'Replace private link' : 'Create private link'} onSubmit={async values => {
+      const { path } = await mutate('reference-link', { application, referee: referee.id, days: values.days })
+      setLink(new URL(path, location.origin).href)
+      setCopied(false)
+    }}>
+      <Field label="Link lifetime in days" name="days" type="number" defaultValue="7" hint={referee.expiresAt ? 'Replacing the link revokes the previous one.' : 'Choose 1 to 30 days.'} />
+    </Form>
+    {link && <>
+      <label>Private link for {referee.name}<input type="url" value={link} readOnly onFocus={event => event.currentTarget.select()} /></label>
+      {navigator.clipboard && <button type="button" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true), () => setCopied(false))}>Copy private link</button>}
+      {copied && <p role="status">Link copied.</p>}
+    </>}
+  </>
+}
+
+function OnlineReferences({ app, w, mutate }: { app: D; w: D; mutate: PageProps['mutate'] }) {
+  const request = w.references.requests.find((r: D) => r.application === app.id)
+  const available = w.references.onlineAvailable.includes(app.id)
+  const records = w.references.records.filter((r: D) => r.application === app.id && r.versions[0]?.method === 'online-submission')
+  if (!request && !available && !records.length) return null
+  return <section aria-label="Online references">
+    <h3>Online references</h3>
+    {available && !request && <Form compact label="Request references" onSubmit={() => mutate('reference-request', { application: app.id, stage: app.stage })}>
+      <p>Ask the candidate to nominate consenting referees in their account.</p>
+    </Form>}
+    {request && <>
+      <p>Requested {when(request.requestedAt)} · Questionnaire version {request.questionnaireVersion}</p>
+      {request.open && <p>Share each private link directly with the named referee at the email address the candidate supplied.</p>}
+      {!request.referees.length && <p>Waiting for the candidate to nominate referees.</p>}
+      {request.referees.map((referee: D) => <section key={referee.id}>
+        <h4>{referee.name}</h4>
+        <p>{referee.email} · {referee.relationship}</p>
+        <p>{referee.submitted ? 'Submitted' : referee.expiresAt ? (Date.parse(referee.expiresAt) <= Date.now() ? 'Link expired ' : 'Link expires ') + when(referee.expiresAt) : 'No link created'}</p>
+        {request.open && !referee.submitted && <ReferenceLink application={app.id} referee={referee} mutate={mutate} />}
+      </section>)}
+    </>}
+    {records.map((record: D) => {
+      const response = record.versions[0]
+      return <details key={record.id}>
+        <summary>{response.referee.name} · Online response</summary>
+        <p>{response.referee.email} · {response.referee.relationship}</p>
+        <p>Questionnaire version {response.questionnaireVersion} · Received {when(response.at)}</p>
+        <dl>{response.answers.map((answer: D) => <div key={answer.question}><dt>{answer.text}</dt><dd>{answer.answer}</dd></div>)}</dl>
+      </details>
+    })}
+  </section>
+}
 
 /** Phone reference recording stays beside the application and never advances it. */
 export function References({ app, w, mutate }: { app: D; w: D; mutate: PageProps['mutate'] }) {
@@ -10,8 +62,8 @@ export function References({ app, w, mutate }: { app: D; w: D; mutate: PageProps
   const questionnaire = view?.questionnaires.find((q: D) => q.application === app.id)
   const current = questionnaire?.versions.at(-1)
   const tasks = (view?.tasks ?? []).filter((t: D) => t.application === app.id)
-  if (!editable && !questionnaire) return null
-  return <section aria-label="Phone references">
+  return <>
+  {(editable || questionnaire) && <section aria-label="Phone references">
     <h3>Phone references</h3>
     <p>Manually recorded calls. Lodge does not contact referees or verify consent. References never change the application stage.</p>
     {editable && app.status === 'active' && <>
@@ -48,7 +100,9 @@ export function References({ app, w, mutate }: { app: D; w: D; mutate: PageProps
       <details><summary>Earlier questionnaires</summary>{questionnaire.versions.map((q: D) => <section key={q.version}><h4>Version {q.version}</h4><p>{q.by} · {q.at} · readers: {q.roles.join(', ')}</p><ul>{q.questions.map((question: D) => <li key={question.id}>{question.text}</li>)}</ul></section>)}</details>
       {w.vacancies.find((v: D) => v.id === app.vacancy)?.permissions.includes('export') && <p><a href={'/api/lodge/download/references/' + app.id}>Export authorized references</a></p>}
     </>}
-  </section>
+  </section>}
+  {view && <OnlineReferences key={app.id} app={app} w={w} mutate={mutate} />}
+  </>
 }
 
 /** Employer questionnaire versions and reader roles are configured under Settings. */
@@ -59,7 +113,7 @@ export function ReferenceSettings({ w, mutate, nav }: PageProps) {
   const config = w.references?.configurations.find((q: D) => q.application === app?.id)
   const current = config?.versions.at(-1)
   return <section className="card" aria-label="Reference settings">
-    <h1>Settings</h1><h2>Phone references</h2>
+    <h1>Settings</h1><h2>References</h2>
     {app ? <>
       <label>Application<select value={app.id} onChange={e => setSelected(e.target.value)}>{apps.map((a: D) => <option key={a.id} value={a.id}>{w.candidates.find((c: D) => c.id === a.candidate)?.name ?? a.candidateName} · {w.vacancies.find((v: D) => v.id === a.vacancy)?.title}</option>)}</select></label>
       <h3>Questionnaire and readers</h3>
