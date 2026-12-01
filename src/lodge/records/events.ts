@@ -95,7 +95,9 @@ async function capture(s: State, e: Data, input: Capture, by: string, captureId:
   const key = `${e.id}:${captureId}`
   const earlier = s.find('event-capture', key)
   if (earlier) return { candidate: s.find('candidate', earlier.candidate), replayed: true }
-  const notice = s.get('business', 'main').notices.at(-1)
+  const business = s.find('business', 'main')
+  const notice = business?.notices?.at(-1)
+  requireThat(notice?.text?.trim() && business?.retentionDays, 'Ask the owner to set the applicant privacy notice and applicant data retention period under People → Business before capturing attendees.', 409)
   requireThat(String(input.noticeVersion) === String(notice.version), 'The privacy notice changed since this was captured; show the current notice and capture again', 409)
   // PRIV-001: at an event in California the person is also shown the CPRA notice, and its version is recorded.
   const cpra = inCalifornia(s, e) ? requireCpraNotice(s) : null

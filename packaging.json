@@ -48,6 +48,9 @@
         "SETUP_TOKEN"
       ],
       "optionalSecretNames": [
+        "APPLICANT_PRIVACY_NOTICE",
+        "ACCOMMODATION_CONTACT",
+        "APPLICANT_RETENTION_DAYS",
         "INSTALLATION_KEY_PREVIOUS",
         "MAIL_API_KEY",
         "CAREERS_CF_API_TOKEN",

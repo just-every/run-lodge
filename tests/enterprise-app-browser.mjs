@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, rm } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
-import { command, freePort, fresh, start } from './browser-runtime.mjs'
+import { command, setup, freePort, fresh, start } from './browser-runtime.mjs'
 import { api, session } from './browser-journey.mjs'
 import { browserWidths } from './browser-widths.mjs'
 import { iconTooltips } from './icon-tooltips.mjs'
@@ -14,7 +14,7 @@ export async function enterpriseAppPage(browser, evidence) {
   try {
     await command(clone.root, ['install'])
     const port = await freePort()
-    await command(clone.root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--non-interactive'])
+    await setup(clone.root, port)
     server = await start(clone.root, port)
     for (const width of browserWidths) {
       const owner = await session(browser, clone.root, server.origin, 'owner', width), page = owner.page
@@ -23,6 +23,7 @@ export async function enterpriseAppPage(browser, evidence) {
           await page.getByLabel('Business name').fill('Fieldwork Builders')
           await page.getByLabel('Accommodation contact', { exact: false }).fill('adjustments@example.test')
           await page.getByLabel('Applicant privacy notice', { exact: false }).fill('We assess applications for this role and keep the hiring record for one year.')
+          await page.getByLabel('Applicant data retention period', { exact: false }).fill('365')
           await page.getByRole('button', { name: 'Save business settings', exact: true }).click()
           await page.getByRole('heading', { name: 'Fieldwork Builders', exact: true }).waitFor()
         }

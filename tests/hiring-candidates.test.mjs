@@ -72,6 +72,7 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     const page = await send('/jobs/' + slug)
     assert.equal(page.status, 200)
     assert.match(page.text, /<label>Full name<input name="name"/)
+    assert.ok(page.text.includes(BUSINESS.privacyNotice))
     assert.match(page.text, /adjustments@example\.test/)
     assert.match(page.text, /name="noticeVersion" value="1"/)
     const form = (fields, file) => { const f = new FormData(); for (const [k, v] of Object.entries(fields)) f.append(k, v); if (file) f.append('resume', new Blob([file], { type: 'text/plain' }), 'resume.txt'); return f }

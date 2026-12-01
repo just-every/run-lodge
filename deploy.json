@@ -40,6 +40,21 @@
       "environment": "SETUP_TOKEN"
     },
     {
+      "binding": "APPLICANT_PRIVACY_NOTICE",
+      "environment": "APPLICANT_PRIVACY_NOTICE",
+      "optional": true
+    },
+    {
+      "binding": "ACCOMMODATION_CONTACT",
+      "environment": "ACCOMMODATION_CONTACT",
+      "optional": true
+    },
+    {
+      "binding": "APPLICANT_RETENTION_DAYS",
+      "environment": "APPLICANT_RETENTION_DAYS",
+      "optional": true
+    },
+    {
       "binding": "MAIL_PROVIDER",
       "environment": "MAIL_PROVIDER",
       "optional": true

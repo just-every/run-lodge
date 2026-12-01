@@ -21,15 +21,17 @@ function zones(current: string) {
 
 export function BusinessForm({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {
   const b = w.business ?? {}
+  const setup = w.businessSetup ?? {}
+  const notice = b.notices?.at(-1)?.text
   const zone = b.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
-  return <Form label="Save business settings" onSubmit={v => mutate('business', { ...v, retentionDays: Number(v.retentionDays) })}>
+  return <Form label="Save business settings" onSubmit={v => mutate('business', v)}>
     <Field label="Business name" name="name" defaultValue={b.name} />
-    <Field label="Accommodation contact (email or phone shown to applicants)" name="accommodationContact" defaultValue={b.accommodationContact} />
+    <Field label="Accommodation contact (email or phone shown to applicants)" name="accommodationContact" required={Boolean(b.accommodationContact)} defaultValue={b.accommodationContact ?? setup.accommodationContact} />
     <Field label="Time zone your business works in" name="timeZone" defaultValue={zone} options={zones(zone)} hint="Interviews, history and applicant receipts read in this zone, wherever they are opened." />
-    <Field label="Keep candidate records for (days)" name="retentionDays" type="number" defaultValue={b.retentionDays ?? 365} />
+    <Field label="Applicant data retention period (days)" name="retentionDays" type="number" required={b.retentionDays != null} defaultValue={b.retentionDays ?? setup.retentionDays} hint="Enter a whole number from 30 to 3650." />
     <Field label="Scorecards fall due (hours after the interview ends)" name="scorecardDueHours" type="number" defaultValue={b.scorecardDueHours ?? 24} />
     <Field label="Jurisdiction note (where you hire, for your legal review)" name="jurisdiction" required={false} defaultValue={b.jurisdiction} />
-    <Field label="Applicant privacy notice" name="privacyNotice" type="textarea" wide defaultValue={b.notices?.at(-1)?.text} hint="Each change becomes a new version; every application records the version the applicant saw." />
+    <Field label="Applicant privacy notice" name="privacyNotice" type="textarea" wide required={Boolean(notice)} defaultValue={notice ?? setup.privacyNotice} hint="Enter the notice text or a public URL. Lodge records which version each applicant saw." />
   </Form>
 }
 
