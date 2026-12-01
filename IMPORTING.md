@@ -1,4 +1,6 @@
-# Moving in from Workable
+# Moving in to Lodge
+
+## Workable full export
 
 The first move-in kit reads Workable's **full data export**: the ZIP Workable
 support provides on request. The candidate CSV report is not enough: it leaves
@@ -52,9 +54,20 @@ Undo the batch (if nothing changed), or keep the candidate until phase 2 adds
 per-person erasure of imported records.
 
 After a whole-installation restore (`rer export` / `rer import`), import
-batches and their retained originals come across, but each batch stays bound to
-the operator who ran it and sign-in identities are not archived, so the restored
-owner can read a batch but not resume or undo it. Undo before moving if you may
-need to. A reviewed custody hand-over is phase 2.
+batches and their retained originals stay bound to the archived operator
+identity that started them. The owner signs in again by email to resume or undo
+their batches.
 
-Greenhouse (Harvest V3 JSON), Lever and Ashby kits are later, in that order.
+## Greenhouse Recruiting CSVs
+
+Use the CSV files from one completed Business Intelligence Connector S3
+delivery. ZIP the files without editing their contents, then select
+**Greenhouse** under **Move in** as the Lodge owner. Preview and commit the
+package through the same import journal. The [Move in guide](docs/move-in.md)
+lists the required and optional tables, field coverage and custody limits.
+The kit has been checked against a
+[synthetic export](fixtures/greenhouse-bic-s3) based on the published schema.
+Live cutover, provider attachment bytes, and Harvest exports are outside this
+CSV kit. [Greenhouse BIC schema](https://support.greenhouse.io/hc/en-us/articles/12373826600603-Business-Intelligence-Connector-schema)
+
+Lever and Ashby kits are planned.

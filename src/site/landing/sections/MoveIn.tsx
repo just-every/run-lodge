@@ -20,7 +20,7 @@ const rows: [string, string, string, string?, ('amber' | undefined)?][] = [
   ['Jobs', '14', '14'],
   ['Candidates', '2,318', '2,318'],
   ['Resumes and files', '3,904', '3,901', '3 missing in Workable · listed', 'amber'],
-  ['Scorecards', '612', '612'],
+  ['Candidate ratings', '612', '612'],
   ['Active applications', '41', '41', 'join the live pipeline at cutover'],
   ['Old job links', '14', '14\u00a0mapped', 'old board listings flagged'],
 ]
@@ -28,14 +28,14 @@ const rows: [string, string, string, string?, ('amber' | undefined)?][] = [
 export function MoveIn() {
   return <Section id="move-in" className="split split-copy-left">
     <div className="split-copy">
-      <Copy id="move-in-title" eyebrow="Moving in · Mon Sep 21" title="Leave Workable on a Monday." sub="Move from Workable, Greenhouse or Lever. Jobs, candidates, resumes and scorecards come across, checked against the source." />
+      <Copy id="move-in-title" eyebrow="Moving in" title="Bring your hiring history." sub="Preview a Workable full export or Greenhouse Recruiting S3 CSV package. Review what Lodge can import and what stays in the source export." />
       <div className="terminal">
         <span className="lights" aria-hidden="true"><i /><i /><i /></span>
         <pre><code><span className="cmd">{words(START)}</span>{'\n'}<span className="comment"># {words('installs rer, then gets and starts Lodge on your computer')}</span>{'\n'}<span className="comment"># {words(ALTERNATIVE)}</span></code></pre>
       </div>
     </div>
     <div className="card import">
-      <div className="import-top"><h3 className="card-title big">Import from Workable</h3><span className="chip chip-green"><span className="nowrap">Reconciled ·</span> <span className="nowrap">ready to cut over</span></span></div>
+      <div className="import-top"><h3 className="card-title big">Example Workable import</h3></div>
       <table className="recon">
         <thead><tr><th scope="col"><span className="sr-only">Area</span></th><th scope="col">Workable</th><th scope="col">Lodge</th></tr></thead>
         <tbody>{rows.map(([area, from, to, note, tone]) => <tr key={area}><th scope="row">{area}{note && <span className={tone === 'amber' ? 'note amber' : 'note'}>{note}</span>}</th><td>{from}</td><td>{to}</td></tr>)}</tbody>

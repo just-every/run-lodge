@@ -62,6 +62,7 @@ import { blindPage } from './blind-driver.mjs'
 import { bulkPage } from './bulk-page.mjs'
 import { notifyPage } from './notify-driver.mjs'
 import { cutoverPage } from './cutover-driver.mjs'
+import { greenhouseMoveInPage } from './greenhouse-move-in-browser.mjs'
 import { folderEntries, zip } from './zip.mjs'
 
 const evidence = resolve(process.env.LODGE_EVIDENCE ?? '.cache/lodge-browser-proof')
@@ -195,6 +196,7 @@ try {
   await owner.page.getByText(/Import completed/).waitFor()
   // MIG-008: that import's open applications, moved into live jobs by a previewed and approved cutover.
   await cutoverPage(browser, { root, origin: server.origin, run: (op, body) => api(owner.context, server.origin, op, body), evidence })
+  await greenhouseMoveInPage(browser, { root, origin: server.origin })
 
   // Every main screen the owner uses, the Lobby, sign-in and the public job list, at both widths.
   for (const width of browserWidths) await screens(browser, root, server.origin, width, evidence)

@@ -1,0 +1,6 @@
+candidate_id,value,created_at,updated_at,organization_id
+9021000000000001,"Ines.Munoz@example.test","2025-10-02 14:35:19.125","",80427
+9021000000000001,"ines.alternate@example.test","2025-10-02 14:35:19.125","",80427
+9021000000000002,"kofi@example.test","2025-10-02 14:35:19.125","",80427
+9021000000000004,"bad address","2025-10-02 14:35:19.125","",80427
+9021000000000020,"orphan@example.test","2025-10-02 14:35:19.125","",80427
