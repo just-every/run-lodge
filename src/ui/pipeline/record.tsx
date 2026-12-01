@@ -75,7 +75,7 @@ export function RecordOverview({ app, v, c, w, mutate }: { app: D; v?: D; c: D; 
     {app.manages && app.status === 'spam' && <Form label="Not spam: restore" compact reset onSubmit={x => mutate('unmark-spam', { application: app.id, reason: x.reason })}>
       <Field label={`Marked as spam: ${app.spam.reason}. Reason to restore it`} name="reason" />
     </Form>}
-    <RejectionEmails app={app} w={w} />
+    <RejectionEmails app={app} w={w} mutate={mutate} />
     <FairChanceSteps app={app} w={w} mutate={mutate} />
     <h3>History</h3>
     <ol className="history">{app.history.map((e: D) => <li key={e.id}><strong>{e.reopened ? 'Reopened into ' : ''}{stageName(v, e.to)}</strong><span>{when(e.at)} · {person(w, e.actor)}</span><span>{[e.reason, e.note].filter(Boolean).join(' · ')}</span></li>)}</ol>

@@ -1,7 +1,8 @@
 import type { State } from '../core/state'
-import { can, managesVacancy, requireAdmin } from '../core/access'
+import { canReviewRejection, managesVacancy, requireAdmin } from '../core/access'
 import { businessZone, fromWall, toWall } from '../core/time'
 import { integer, list, now, oneOf, optionalText, requireThat, text, uid, type Actor, type Data } from '../core/types'
+import { languageTag } from '../languages/posts'
 import { cancelTasks } from './tasks'
 
 // DISP-001: the employer's rejection reasons, grouped as "we rejected them" and
@@ -10,9 +11,8 @@ import { cancelTasks } from './tasks'
 // close schedules now, after a number of business days, or not at all.
 //
 // Lodge has no candidate mailbox until COM-001 connects one, so a scheduled
-// email is never sent: once its time passes it reads "due, not sent", never
-// "sent". Reopening the application (DISP-002) cancels it; erasing the
-// candidate deletes it with their other records.
+// email is never sent. Its exact text can be approved for an unsent download
+// once due. Reopening cancels it; erasure deletes it with the candidate's records.
 
 export const GROUPS = ['rejected', 'withdrew'] as const
 export const GROUP_LABELS: Record<(typeof GROUPS)[number], string> = { rejected: 'We rejected them', withdrew: 'They withdrew' }
@@ -74,7 +74,7 @@ export const MERGE_FIELDS = ['candidate_name', 'job_title', 'business_name'] as 
 export function rejectionTemplate(s: State, a: Actor, b: Data) {
   requireAdmin(a)
   const current = b.id ? s.get('rejection-template', b.id, 'template') : null
-  const fields = { name: text(b.name, 'Template name', 120), subject: text(b.subject, 'Subject', 200), body: text(b.body, 'Message', 20000), retired: b.retired === true }
+  const fields = { name: text(b.name, 'Template name', 120), language: languageTag(b.language ?? current?.language ?? 'en'), subject: text(b.subject, 'Subject', 200), body: text(b.body, 'Message', 20000), retired: b.retired === true }
   for (const field of `${fields.subject} ${fields.body}`.match(/\{[^{}]*\}/g) ?? [])
     requireThat((MERGE_FIELDS as readonly string[]).includes(field.slice(1, -1)), `Unknown merge field ${field}; use ${MERGE_FIELDS.map(f => `{${f}}`).join(', ')}`)
   if (current && fields.retired) for (const rule of s.all('screening-rule').filter(r => r.active))
@@ -134,7 +134,7 @@ export function closeApplication(s: State, app: Data, choice: CloseChoice, actor
     const { template, send, businessDays } = choice.email
     s.put('rejection-email', uid(), {
       application: app.id, vacancy: app.vacancy, candidate: candidate.id, to: candidate.email, template: template.id, templateName: template.name,
-      subject: fill(template.subject, values), body: fill(template.body, values), send, businessDays,
+      subject: fill(template.subject, values), body: fill(template.body, values), language: template.language ?? 'en', send, businessDays,
       sendAt: send === 'now' ? at : addBusinessDays(at, businessDays, businessZone(business)), status: 'scheduled', scheduledBy: actor, scheduledAt: at,
     })
   }
@@ -153,14 +153,27 @@ export function emailState(m: Data, at = now()) {
   return m.sendAt > at ? 'scheduled' : 'due-not-sent'
 }
 
+/** Check the saved rejection and current contact permission at review and download. */
+export function rejectionUnavailable(s: State, app: Data, m: Data): string | undefined {
+  if (m.status !== 'scheduled' || app.status !== 'rejected' || app.candidateWithdrawnAt) return 'This rejection email was canceled'
+  const language = app.language ?? 'en'
+  if ((m.language ?? 'en') !== language) return `This rejection needs a template in the application language (${language})`
+  const candidate = s.get('candidate', app.candidate)
+  if (candidate.contactPreference && candidate.contactPreference.preference !== 'email') return 'The candidate has withdrawn email contact permission'
+  if (m.candidate !== candidate.id || m.to !== candidate.email) return 'The candidate’s email address changed after this rejection was scheduled'
+}
+
 /** Reasons for everyone; templates and the jobs' rejection emails for the people who run those jobs, each recipient only with "see contact details" there (OPS-004). */
 export function rejectionsView(s: State, a: Actor, visibleApps: Set<string>) {
   const runs = (id: string) => { const v = s.find('vacancy', id); return !!v && managesVacancy(a, v) }
-  const contact = (id: string) => { const v = s.find('vacancy', id); return !!v && can(s, a, v, 'contact') }
   const runsAny = s.all('vacancy').some(v => runs(v.id))
   return {
     rejectionReasons: reasons(s),
     rejectionTemplates: runsAny || a.owner || a.roles.includes('admin') ? s.all('rejection-template').sort((x, y) => x.name.localeCompare(y.name)) : [],
-    rejectionEmails: s.all('rejection-email').filter(m => visibleApps.has(m.application) && runs(m.vacancy)).sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt)).map((m): Data => ({ ...m, ...(contact(m.vacancy) ? {} : { to: undefined }), state: emailState(m) })),
+    rejectionEmails: s.all('rejection-email').filter(m => visibleApps.has(m.application) && runs(m.vacancy)).sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt)).map((m): Data => {
+      const app = s.get('application', m.application)
+      const canReview = canReviewRejection(s, a, app)
+      return { ...m, language: m.language ?? 'en', ...(!canReview && { to: undefined, subject: undefined, body: undefined }), state: emailState(m), canReview, blockedReason: canReview ? rejectionUnavailable(s, app, m) : undefined }
+    }),
   }
 }

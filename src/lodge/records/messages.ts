@@ -1,10 +1,11 @@
 import { requireCurrentCandidateUpdate } from '../agents/candidate-updates'
 import type { State } from '../core/state'
-import { requireApplication, requireCan, requireManages } from '../core/access'
+import { canReviewRejection, requireApplication, requireCan, requireManages } from '../core/access'
 import { blindFor } from '../core/blind'
 import { email, now, oneOf, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { approvedNow, requestApproval } from './approvals'
 import { requireCurrentTemplateRecipient } from './message-templates'
+import { emailState, rejectionUnavailable } from './rejections'
 
 // Flow 10: candidate messages are drafted, approved as exact text, then
 // downloaded as an .eml file to send from the business's own mailbox. Lodge
@@ -41,6 +42,7 @@ export function message(s: State, a: Actor, b: Data) {
     const current = s.get('message', b.id)
     requireCurrentCandidateUpdate(s, a, current)
     requireThat(current.application === app.id, 'That message belongs to another application')
+    requireThat(!current.rejection, 'Scheduled rejection text is frozen', 409)
     const record = s.put('message', current.id, { ...current, ...fields, editedBy: a.email, editedAt: now() })
     s.audit(a, 'message-edited', 'message:' + current.id)
     return record
@@ -48,6 +50,37 @@ export function message(s: State, a: Actor, b: Data) {
   const record = s.put('message', uid(), { ...fields, draftedBy: a.email, draftedAt: now(), downloads: [] })
   s.audit(a, 'message-drafted', 'message:' + record.id, { purpose: record.purpose })
   return record
+}
+
+function requireReviewableRejection(s: State, a: Actor, app: Data, scheduled: Data) {
+  requireThat(canReviewRejection(s, a, app), 'Rejection email not found', 404)
+  const reason = rejectionUnavailable(s, app, scheduled)
+  requireThat(!reason, reason ?? '', 409)
+}
+
+/** Bind a single ordinary message approval to the frozen rejection record. */
+export async function requestRejectionApproval(s: State, a: Actor, b: Data) {
+  const scheduled = s.get('rejection-email', b.id)
+  const app = requireApplication(s, a, scheduled.application)
+  requireReviewableRejection(s, a, app, scheduled)
+  const existing = s.find('message', scheduled.id)
+  if (existing) return requestMessageApproval(s, a, b)
+  const { to, subject, body } = scheduled
+  const record = s.put('message', scheduled.id, {
+    application: app.id, purpose: 'rejection', to, subject, body, rejection: { id: scheduled.id, language: scheduled.language ?? 'en' },
+    draftedBy: a.email, draftedAt: now(), downloads: [],
+  })
+  s.audit(a, 'message-drafted', 'message:' + record.id, { purpose: record.purpose })
+  return requestApproval(s, a, 'message', record, b.approver)
+}
+
+export function requireCurrentRejection(s: State, a: Actor, m: Data, app: Data, download = false) {
+  if (!m.rejection) return
+  const scheduled = s.get('rejection-email', m.rejection.id)
+  requireReviewableRejection(s, a, app, scheduled)
+  requireThat(scheduled.application === app.id && m.to === scheduled.to && m.subject === scheduled.subject && m.body === scheduled.body
+    && m.rejection.language === (scheduled.language ?? 'en'), 'The rejection no longer matches the scheduled text', 409)
+  if (download) requireThat(emailState(scheduled) === 'due-not-sent', 'The rejection email is not due yet', 409)
 }
 
 export async function requestMessageApproval(s: State, a: Actor, b: Data) {
@@ -58,6 +91,7 @@ export async function requestMessageApproval(s: State, a: Actor, b: Data) {
   requireThat(!app.candidateWithdrawnAt, 'This candidate withdrew; no further messages or sequence', 409)
   requireCurrentTemplateRecipient(s, m, app)
   requireCurrentCandidateUpdate(s, a, m)
+  requireCurrentRejection(s, a, m, app)
   if (m.templateDraft) requireThat(!blindFor(s, a, app), 'Reveal this application before reviewing a contact draft', 409)
   return requestApproval(s, a, 'message', m, b.approver)
 }
@@ -74,6 +108,7 @@ export async function emlFile(s: State, a: Actor, m: Data, from: string) {
   requireThat(!m.cancelled, 'This message was canceled: ' + m.cancelledReason, 409)
   requireCurrentTemplateRecipient(s, m, app)
   requireCurrentCandidateUpdate(s, a, m)
+  requireCurrentRejection(s, a, m, app, true)
   requireThat(await approvedNow(s, 'message', m), 'Only the exact approved text can be downloaded; request approval again after edits', 409)
   s.put('message', m.id, { ...m, downloads: [...(m.downloads ?? []), { by: a.email, at: now() }] })
   s.audit(a, 'message-downloaded', 'message:' + m.id, { note: 'Prepared for sending from your own mailbox; Lodge did not send it' })

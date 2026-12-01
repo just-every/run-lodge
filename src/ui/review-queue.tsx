@@ -40,7 +40,7 @@ export function ReviewQueue({ v, w, mutate, open }: { v: D; open: (id: string) =
         <Form label="Reject from the queue" compact onSubmit={x => mutate('review-decision', { application: app.id, decision: 'reject', closeReason: x.why, reason: x.note, ...emailBody(x) })}>
           <Field label="Why it closes" name="why" options={reasonOptions(w, 'rejected')} />
           <Field label="Note for the history (optional)" name="note" required={false} />
-          <EmailChoice w={w} />
+          <EmailChoice w={w} language={app.language ?? 'en'} />
         </Form>
       </details>
     </div> : <Form label="Record for the recruiter" compact onSubmit={x => mutate('review-recommendation', { application: app.id, recommendation: x.view, note: x.note })}>
