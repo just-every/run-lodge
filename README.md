@@ -50,14 +50,16 @@ agent acting for someone), then `rer dev --as interviewer`.
 ```sh
 rer verify          # build, typecheck, flow tests, emitted-Worker checks
 rer export --output exports/lodge.rer
-rer import --input exports/lodge.rer --yes   # into an empty checkout, then rer setup
 rer reset --yes     # removes local data; export first
 rer deploy --dry-run
 rer describe
 ```
 
 Full flags, local state and deployment inputs: [RUN-LOCALLY.md](RUN-LOCALLY.md).
-For existing adaptations, see [upgrade an adapted Lodge](docs/upgrading.md).
+For existing adaptations, see [upgrade an adapted Lodge](docs/upgrading.md) and
+[back up and restore](docs/backup-and-restore.md). The
+[Harbour & Vine example](examples/harbour-vine/README.md) rehearses both with
+a narrower hiring role.
 
 The owner guides are in [docs/](docs/getting-started.md); `rer dev` also prints
 `RER_SITE`, the run site with the landing, `/run` and those guides, and

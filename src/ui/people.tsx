@@ -43,6 +43,7 @@ export function People({ w, mutate, setNotice }: PageProps) {
       <td>{w.actor.owner && !m.owner && m.active && <button onClick={async () => { await call('invite', { email: m.email }); setNotice(`Sign-in invitation accepted for ${m.email}.`) }}>Invite to sign in</button>}</td></tr>)}</Table>
     <p><a href="/enterprise/settings">Enterprise identity settings</a></p><p><a href="/enterprise/invitations">Invite people in bulk</a></p>
     <h3>Add or change a member</h3>
+    {w.actor.owner && <p className="hint">After saving a new member, choose <strong>Invite to sign in</strong> on their row to give them sign-in access.</p>}
     <Form label="Save member" reset onSubmit={v => mutate('member', { email: v.email, name: v.name, roles: ROLES.filter(([r]) => v['role-' + r]).map(([r]) => r), active: !v.inactive, seePrivate: v.seePrivate === true })}>
       <Field label="Email" name="email" type="email" />
       <Field label="Name" name="name" />

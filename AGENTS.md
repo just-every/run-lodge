@@ -11,6 +11,9 @@ it as a credential). `rer verify` is the full local wall;
 `pnpm test:lodge` runs the flow tests and `pnpm typecheck` the typecheck.
 [RUN-LOCALLY.md](RUN-LOCALLY.md) has every flag; [SEED-COMMAND-CONTRACT.md](SEED-COMMAND-CONTRACT.md)
 the shared command contract.
+For an adapted checkout, see [upgrading](docs/upgrading.md),
+[backup and restore](docs/backup-and-restore.md) and the
+[Harbour & Vine rehearsal](examples/harbour-vine/README.md).
 
 # Working on Lodge
 

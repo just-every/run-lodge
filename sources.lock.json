@@ -155,7 +155,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "5794583dfdf683b00c2b1760d877e2272a787816b9566a704a11ab7b36c5561f",
+      "sha256": "f2bc5b67a5611918e714f60c5bc30cb17775d3be288e86c5a97e35804888a130",
       "executable": false
     },
     "API.md": {
@@ -203,7 +203,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "2de1ab0ccb52c8e73786250cac89884cdc12e15b537fc97553e1366ed33f4c21",
+      "sha256": "e54aa07a56d9c36471e8e984c7f3dcf7fdb94a2cf6ae3bcfae80cf9f3df30ade",
       "executable": false
     },
     "docs/careers-page-example.html": {
@@ -247,7 +247,7 @@
       "executable": false
     },
     "docs/people-and-roles.md": {
-      "sha256": "5493c1d62ecbcab13c029fcd800c1725085cf8e6483dc365553599ad11ff8f36",
+      "sha256": "fa87498631dbc1c751588bc4c872acb7ec7104b82ed473a350541317a6f21fc0",
       "executable": false
     },
     "docs/retention.md": {
@@ -259,11 +259,23 @@
       "executable": false
     },
     "docs/upgrading.md": {
-      "sha256": "0f9a52cfa584e8f28f65248f4bff0414fc9f326d99a130b89e52fb432c205d44",
+      "sha256": "2e863dd8742e93f02179a83090987073424031c978cdb0af6e6f6e98083ba927",
       "executable": false
     },
     "edition.json": {
       "sha256": "70500de68cc17f7a8b504a447e96d8c2265722ea471c30b9956d8349321569ef",
+      "executable": false
+    },
+    "examples/harbour-vine/README.md": {
+      "sha256": "307f619ae1bb42a38b0c9eba6b91ccc046d60e0e5031ad8c774cb5b6999ddbd2",
+      "executable": false
+    },
+    "examples/harbour-vine/rehearse.mjs": {
+      "sha256": "b0915d4f06f6c3a33cb9267b834a6d5a02a53c12fa9fd86a1b0e58ca08a3ab0f",
+      "executable": false
+    },
+    "examples/harbour-vine/setup-answers.example.json": {
+      "sha256": "9d4e219e672a8fa5d796335615b4bc6212a74f4607be7b4a8a5150e8545dee2a",
       "executable": false
     },
     "fixtures/workable-full-export/7001/5001-dana-whitfield/dana-resume.txt": {
@@ -771,7 +783,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "99a99a9a09ff8aafdaef1a200eab733697e55abd0d073930130f10bf91542edc",
+      "sha256": "10c1e2a32b0fdc4df636d14749980e67e29db848605e6cdfd67e3e3eaa1fc3cc",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -795,7 +807,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "eb0e5d48c7fae54f001dff71a7ff1a942fa9ff800e4e22d6a4a6c46eb609a256",
+      "sha256": "08b7e7a5ecd07b99ab77de9ff378e4cf918e2a11d8770e493d9c4c4d2b9f02fd",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -999,7 +1011,7 @@
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {
-      "sha256": "abd423069ac558ac40cbb78f7978c95777b6348830c83766dab1b75771d53cc4",
+      "sha256": "61ae56845ef782da3d8ba08572333382dff056cc6d17934fb5d9de08bb2b7d82",
       "executable": false
     },
     "seed.json": {
@@ -4599,7 +4611,7 @@
       "executable": false
     },
     "src/ui/people.tsx": {
-      "sha256": "e26bb75b3fc831aef682d3116119d29215492afd99f58c715f464fad0e7ed78a",
+      "sha256": "5dd9d01dde570fb3fd6855eda7300e6c5430aa79c4e08b5b4c4b31a536e9e0d8",
       "executable": false
     },
     "src/ui/pipeline/activity.tsx": {

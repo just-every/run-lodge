@@ -22,16 +22,27 @@ Under **Add or change a member**, enter the **Email** and **Name**, tick their
 **Roles** and press **Save member**. Ticking **Deactivate (keeps their history,
 removes access)** stops their access at once and keeps everything they did.
 
-**Invite to sign in** (owner only) requests a sign-in link through your configured
-mail provider. Local and demo runs accept the invitation without sending mail.
-To explore another role locally, use `rer dev --as interviewer` after adding
-the matching dev persona as a member.
+## Try a real teammate locally
 
-## What interviewers see
+1. Save the teammate's real test address under **People** with just the
+   **Interviewer** role. Then, as the owner, click **Invite to sign in** on their
+   row. Saving membership gives Lodge its role. The invitation registers that
+   address with native sign-in. Local development suppresses the email.
+2. On an application, add that address under **Reviewers** and save. For an
+   interview, include them in the panel and schedule it.
+3. In the same checkout run `rer dev --as mia@example.test`, substituting the
+   invited address. Open the private `RER_OPEN` link in a separate browser
+   profile from the owner so the sessions do not replace each other. The
+   built-in `rer dev --as interviewer` example uses the
+   `interviewer@dev.localhost` test member instead.
+4. In **Applications**, open the assigned application and submit a scorecard.
+   Check that the teammate cannot find an unassigned candidate in search, read
+   candidate contact details or right-to-work documents, export vacancy history,
+   or change business settings.
 
-Interviewers see only the applications they are assigned to, without contact
-details. Restricted documents and voluntary monitoring answers stay with the
-owner, hiring admins and explicitly assigned human compliance reviewers.
+A restored installation retains native identities and memberships. Use a fresh
+sign-in after restore. With a configured mail provider, regular teammates use
+their own invitation or sign-in link instead of local dev sign-in.
 
 ## Mentions and notifications
 

@@ -6,7 +6,7 @@ Lodge uses package mode: the exact `@runeditrun/rer` version pinned in package.j
 |---|---|
 | `rer install` | Frozen dependency installation; no setup or deployment. |
 | `rer setup` | Validate manifest answers, build, apply local D1 migrations, claim or preserve the native owner, verify native owner sign-in and stop temporary serving. |
-| `rer dev` | Managed loopback development with real native dev identity; `--as` selects a declared persona (manager, interviewer, approver, agent, admin), `--stop` stops it. |
+| `rer dev` | Managed loopback development with real native dev identity; `--as` selects an invited teammate by email or a declared persona (manager, interviewer, approver, agent, admin). `--stop` stops it. |
 | `rer preview` | Managed production output on loopback with durable state and normal native sign-in; `--stop` stops it. |
 | `rer build` | Real Worker and assets production build with private local configuration excluded and dev-identity output refused. |
 | `rer verify` | The declared app wall (`pnpm run verify:app`: build, typecheck, the Lodge flow suites, emitted-Worker runtime checks), then Base's hosted-output and hydration checks. No deployment. |

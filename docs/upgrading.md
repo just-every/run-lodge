@@ -56,9 +56,16 @@ already applied a conflicting migration, stop before setup and plan a forward
 reconciliation against copies of the databases. Use `git merge --abort` if you
 cannot safely complete a merge in progress.
 
-Run `rer install` and `rer setup --answers /path/to/private-answers.json
---non-interactive` with the saved owner and branding. Setup applies newly
-shipped migrations to the existing data. Start `rer dev`. Check the careers
+Put the saved owner and branding in a private setup answers file inside the
+checkout, then run:
+
+```sh
+rer install
+rer setup --answers .rer/local/setup-answers.json --non-interactive
+rer dev
+```
+
+Setup applies newly shipped migrations to the existing data. Check the careers
 page, a known custom value in the workspace and a vacancy export, a candidate
 file download, and a teammate's access. Stop the server before `rer verify`.
 
