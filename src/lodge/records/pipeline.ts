@@ -150,3 +150,9 @@ export function reopen(s: State, a: Actor, b: Data) {
 export function history(s: State, applicationId: string) {
   return s.all('stage-event').filter(e => e.application === applicationId).sort((x, y) => x.at.localeCompare(y.at))
 }
+
+/** A live stage change begins with an existing application and a new history event in this save. */
+export function newStageChanges(s: State) {
+  return s.all('stage-event').filter(event => event.from && event.from !== event.to &&
+    !event.imported && !s.original('stage-event', event.id) && s.original('application', event.application))
+}

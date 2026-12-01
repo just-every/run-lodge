@@ -61,6 +61,17 @@ export async function validateStaged({ read }) {
   if (row.kind === 'weekly-report') refuse(value.enabled === false && value.status === 'withheld');
   if (row.kind === 'weekly-report-attempt') reference('weekly-report', value.schedule);
   if (row.kind === 'analysis-schedule') reference('analysis-chart', value.chart);
+  if (row.kind === 'stage-webhook') {
+   refuse(!!value.revokedAt && value.endpoint === '' && value.keyDigest === '' && value.authorSession === '');
+   refuse(Array.isArray(value.jobs) && value.jobs.length > 0);
+   for (const job of value.jobs) reference('vacancy', job);
+  }
+  if (row.kind === 'stage-webhook-delivery') {
+   const app = reference('application', value.application), webhook = reference('stage-webhook', value.subscription);
+   const event = reference('stage-event', value.event);
+   refuse(app.vacancy === value.job && webhook.jobs.includes(value.job) && event.application === value.application);
+   refuse(!['queued', 'sending'].includes(value.status) && value.attempts?.at(-1)?.status === value.status);
+  }
   if (row.kind === 'application') { reference('candidate', value.candidate); reference('vacancy', value.vacancy); }
   if (['interview-day', 'crm-reply', 'crm-enrollment', 'hiring-reminder', 'interview', 'scorecard', 'interview-note', 'stage-event', 'application-email', 'application-submission', 'message', 'offer', 'receipt', 'monitoring'].includes(row.kind)) reference('application', value.application);
   if (row.kind === 'coordination-case') {
@@ -110,6 +121,19 @@ export async function validateStaged({ read }) {
 export const policy = {
  product: 'just-every/hiring-lodge',
  exportRow(table, row) {
+  if (table === 'l_records' && row.kind === 'stage-webhook') {
+   const value = JSON.parse(row.value);
+   return { ...row, value: JSON.stringify({ ...value, endpoint: '', keyDigest: '', authorSession: '', revokedAt: value.revokedAt ?? value.createdAt }) };
+  }
+  if (table === 'l_records' && row.kind === 'stage-webhook-delivery') {
+   const value = JSON.parse(row.value);
+   if (['queued', 'sending'].includes(value.status)) {
+    value.status = value.status === 'sending' ? 'uncertain' : 'withheld';
+    const attempt = value.attempts.at(-1);
+    Object.assign(attempt, { status: value.status, message: 'Archived delivery requires a new endpoint approval' });
+    return { ...row, value: JSON.stringify(value) };
+   }
+  }
   if (table === 'l_records' && row.kind === 'job-posting-review') return { ...row, value: JSON.stringify({ ...JSON.parse(row.value), enabled: false }) };
   if (table === 'l_records' && row.kind === 'background-authorization') return { ...row, value: JSON.stringify({ ...JSON.parse(row.value), historical: true }) };
   if (table === 'l_records' && row.kind === 'proposal') {

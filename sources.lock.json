@@ -971,7 +971,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "7f8871f34f18f854b753bae3286c64b48f4279d9a5f0fefe4fb1512e22540a44",
+      "sha256": "25400103e41cb86648fe0ea36aacdbe1867aeae049acb0487f74a92beceaa5aa",
       "executable": false
     },
     "scripts/installer/referral-policy.mjs": {
@@ -1427,7 +1427,7 @@
       "executable": false
     },
     "src/lodge/core/store.ts": {
-      "sha256": "a9bb011ceaa43a14382a2922100da87be8415cbc5c6b2fff433ac587884dd86b",
+      "sha256": "b38b6cdc92c81b0620846ebfa1130b77ef7ba4904c2504d0f266c4dd34d6deef",
       "executable": false
     },
     "src/lodge/core/time.ts": {
@@ -1607,7 +1607,7 @@
       "executable": false
     },
     "src/lodge/http/integrations.ts": {
-      "sha256": "a87d994fdcffb4c73dde7bcc912320e3177e0ca58ac9947701e70828f12e6fc7",
+      "sha256": "feb29d89f004cc7727eec2f4cf2a7ea298054656cbcc749e1cdfeee237b6ff83",
       "executable": false
     },
     "src/lodge/http/privacy-pages.ts": {
@@ -1627,7 +1627,15 @@
       "executable": false
     },
     "src/lodge/integrations/credentials.ts": {
-      "sha256": "755d036e285f7ef67870f65263459c7997ec66a03660cced41c0639fc267bd30",
+      "sha256": "888250467041acafba5832487ec38088f69ae09acc2bb0f043610b9845c403a9",
+      "executable": false
+    },
+    "src/lodge/integrations/deliver-stage-webhooks.ts": {
+      "sha256": "43dced0ce5f86cc19a1bb76df87bc4604cab75620fbf27513db778aa0af6f57d",
+      "executable": false
+    },
+    "src/lodge/integrations/stage-webhooks.ts": {
+      "sha256": "19ce50782ce8a0a3f6257dfd07103321111f48fe7b5f7b0707c3e54962019fc9",
       "executable": false
     },
     "src/lodge/languages/copy.ts": {
@@ -1699,7 +1707,7 @@
       "executable": false
     },
     "src/lodge/notify/run.ts": {
-      "sha256": "c0f3fcfc3750e6227129b076274999ca0373a867cbda8295a69a7b84e660e69a",
+      "sha256": "9d348172ac83603e8bbf450dbeb54f2eaf161e15658decf96e6c944a74950dfe",
       "executable": false
     },
     "src/lodge/notify/view.ts": {
@@ -1839,11 +1847,11 @@
       "executable": false
     },
     "src/lodge/records/people.ts": {
-      "sha256": "731cee5eb8a59abd7636accf71e11c11f1030002709293dbefeb85f84be54cfa",
+      "sha256": "8941a3cb8ff2d7ec698afb49f595b420ea159e3eae000fb5a1ba149eb1c79f76",
       "executable": false
     },
     "src/lodge/records/pipeline.ts": {
-      "sha256": "b9e8650425ffe0f97585f0f2bcbd512c17fc98b99f150fe54cdffaa9b486737d",
+      "sha256": "5c6ad794b065e3cac759dc426538495efc3f77b276eb0d045d322462c89f23f0",
       "executable": false
     },
     "src/lodge/records/posts.ts": {
@@ -1863,7 +1871,7 @@
       "executable": false
     },
     "src/lodge/records/retention.ts": {
-      "sha256": "2d4147637916bc60dc6efb5ef7ac1185faa1563ebb463ff8d8d0babc67118cdc",
+      "sha256": "ce17d7bb40dbbfe8d8c7f4e0e210bf6ce9a729f1df916a2f1ddb9b0da347a9ed",
       "executable": false
     },
     "src/lodge/records/reviews.ts": {
@@ -4515,7 +4523,7 @@
       "executable": false
     },
     "src/ui/integrations.tsx": {
-      "sha256": "acc17e227325f4d2cc0f7364212f4ea1d43fbf29046ab44a7dd08c6cc740266f",
+      "sha256": "5aee70d666a4a7def6e88ef626c91313512f9b69b618ef586a6143244ff51f73",
       "executable": false
     },
     "src/ui/internal.tsx": {

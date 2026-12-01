@@ -1,10 +1,11 @@
 import { Hono, type Context } from 'hono'
-import type { Bindings } from '../../auth.server'
-import { actorFor, load, signedIn } from '../core/store'
+import { runtimeBindings, type Bindings } from '../../auth.server'
+import { actorFor, load, save, signedIn } from '../core/store'
 import { can, canSeeApplication, canSeeContact, cleared } from '../core/access'
 import { blindFor } from '../core/blind'
-import { requireThat, type Data } from '../core/types'
+import { Fault, requireThat, type Data } from '../core/types'
 import { credentialList, integrationContext, manageCredential, requireManagement } from '../integrations/credentials'
+import { replayStageWebhook, revokeStageWebhook, stageWebhookView, subscribeStageWebhook } from '../integrations/stage-webhooks'
 
 type C = Context<{ Bindings: Bindings }>
 
@@ -12,21 +13,44 @@ export const integrationManagement = new Hono<{ Bindings: Bindings }>()
 integrationManagement.get('/', async c => {
   const session = await signedIn(c.req.raw, c.env), state = await load(c.env.DB), actor = actorFor(session, state)
   requireManagement(actor)
-  return c.json({ credentials: await credentialList(c.env.DB, actor), jobs: state.all('vacancy').filter(v => cleared(actor, v, 'confidential') && can(state, actor, v, 'settings')).map(v => ({ id: v.id, title: v.title })) })
+  const jobs = state.all('vacancy').filter(v => cleared(actor, v, 'confidential') && can(state, actor, v, 'settings'))
+    .map(v => ({ id: v.id, title: v.title, imported: !!v.imported, stages: (v.stages ?? []).map((stage: Data) => ({ id: stage.id, name: stage.name })) }))
+  return c.json({ credentials: await credentialList(c.env.DB, actor), jobs, webhooks: stageWebhookView(state, actor) })
 })
-const manage = async (c: C, id?: string, action?: string) => {
-  const session = await signedIn(c.req.raw, c.env), state = await load(c.env.DB), actor = actorFor(session, state)
+const readInput = async (c: C) => {
   requireThat(Number(c.req.header('content-length') ?? 0) <= 16000, 'Request too large', 413)
   const raw = await c.req.text()
   requireThat(raw.length <= 16000, 'Request too large', 413)
   let input: Data
-  try { input = JSON.parse(raw) } catch { return c.json({ error: 'Send a JSON object' }, 400) }
+  try { input = JSON.parse(raw) } catch { throw new Fault(400, 'Send a JSON object') }
   requireThat(input && typeof input === 'object' && !Array.isArray(input), 'Send a JSON object')
-  return c.json(await manageCredential(c.env.DB, state, actor, input, id, action))
+  return input
+}
+const manage = async (c: C, id?: string, action?: string) => {
+  const session = await signedIn(c.req.raw, c.env), state = await load(c.env.DB), actor = actorFor(session, state)
+  return c.json(await manageCredential(c.env.DB, state, actor, await readInput(c), id, action))
 }
 integrationManagement.post('/', c => manage(c))
 integrationManagement.post('/:id/rotate', c => manage(c, c.req.param('id'), 'rotate'))
 integrationManagement.post('/:id/revoke', c => manage(c, c.req.param('id'), 'revoke'))
+integrationManagement.post('/webhooks', async c => {
+  const session = await signedIn(c.req.raw, c.env), state = await load(c.env.DB), actor = actorFor(session, state)
+  const result = await subscribeStageWebhook(state, actor, runtimeBindings(c.env), await readInput(c))
+  await save(c.env.DB, state, actor)
+  return c.json(result, 201)
+})
+integrationManagement.post('/webhooks/:id/revoke', async c => {
+  const session = await signedIn(c.req.raw, c.env), state = await load(c.env.DB), actor = actorFor(session, state)
+  const webhook = revokeStageWebhook(state, actor, c.req.param('id'))
+  await save(c.env.DB, state, actor)
+  return c.json({ webhook })
+})
+integrationManagement.post('/webhooks/:id/events/:event/replay', async c => {
+  const session = await signedIn(c.req.raw, c.env), state = await load(c.env.DB), actor = actorFor(session, state)
+  const result = replayStageWebhook(state, actor, c.req.param('id'), c.req.param('event'))
+  await save(c.env.DB, state, actor)
+  return c.json(result, 202)
+})
 
 export const integrationApi = new Hono<{ Bindings: Bindings }>()
 integrationApi.use('*', async (c, next) => {

@@ -3,6 +3,7 @@ import { requireAdmin } from '../core/access'
 import { email, integer, list, now, oneOf, optionalText, requireThat, text, ROLES, type Actor, type Data } from '../core/types'
 import { isZone } from '../core/time'
 import { suspendOwnedWork } from '../enterprise/work'
+import { revokeMemberWebhooks } from '../integrations/stage-webhooks'
 
 // The business's hiring settings and the people who can work in Lodge.
 
@@ -68,6 +69,8 @@ export function member(s: State, a: Actor, b: Data) {
   const record = s.put('member', address, { ...existing, email: address, name: text(b.name, 'Member name', 120), roles: [...new Set(roles)], active: b.active !== false, owner: false, agent, actsFor, seePrivate, reportsTo: existing?.reportsTo ?? null })
   if (businessAgentId) s.put('member', address, { ...record, businessAgentId, sponsorNativeId: b.sponsorNativeId })
   if (existing?.active && !record.active) suspendOwnedWork(s, a, address)
+  if (existing?.active && existing.roles.includes('admin') && (!record.active || !roles.includes('admin')))
+    revokeMemberWebhooks(s, a, address)
   s.audit(a, existing ? 'member-updated' : 'member-added', 'member:' + address, { roles: record.roles, active: record.active, agent, actsFor, seePrivate })
   return record
 }
