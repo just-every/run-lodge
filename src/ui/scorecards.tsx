@@ -72,7 +72,13 @@ export function ScorecardForm(props: Props) {
       <label className="check wide"><input type="checkbox" name="submit" /> Submit (you cannot change it afterwards)</label>
     </Form>
     <h3>Your private interview notes</h3>
-    {notes.map((n: D) => <p key={n.id} className="pre card">{n.text}</p>)}
+    <InterviewNotes notes={notes} />
     <Form label="Save notes" compact reset onSubmit={x => mutate('note', { application: app.id, text: x.text })}><Field label="Notes (only you see these; a feedback draft may quote them)" name="text" type="textarea" wide /></Form>
   </section>
+}
+
+export function InterviewNotes({ notes }: { notes: D[] }) {
+  return notes.map(n => n.citation
+    ? <article key={n.id} className="card"><h4>{n.citation.criterionName}</h4><p>{n.citation.timestamp} · Transcript version {n.citation.transcriptVersion}</p><blockquote>{n.citation.quote}</blockquote>{n.text && <p className="pre">{n.text}</p>}</article>
+    : <p key={n.id} className="pre card">{n.text}</p>)
 }

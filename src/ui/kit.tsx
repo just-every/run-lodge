@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react'
 import type { PageProps } from './app'
 import { person } from './names'
 import { when } from './format'
-import { call, Field, Form, Status, type D } from './shared'
+import { InterviewNotes } from './scorecards'
+import { call, Check, Field, Form, Status, type D } from './shared'
 
 const LABELS: D = { 'strong-no': 'Strong no', no: 'No', yes: 'Yes', 'strong-yes': 'Strong yes' }
 
 /** One interview's kit, opened from its calendar invitation: what to ask, what it assesses, and its own scorecard. */
 export function Kit({ id, w, mutate, close }: { id: string; w: D; mutate: PageProps['mutate']; close: () => void }) {
   const [kit, setKit] = useState<D>(), [error, setError] = useState('')
-  const load = () => call('kit/' + id).then(setKit, e => setError(e.message))
+  const load = () => call('kit/' + id + '?review=transcript').then(setKit, e => setError(e.message))
   useEffect(() => { load() }, [id])
   if (error) return <div className="page narrow"><h1>Interview kit</h1><p role="alert">{error}</p><button onClick={close}>Back to the workspace</button></div>
   if (!kit) return <div className="page narrow"><p>Opening the interview kit…</p></div>
@@ -22,6 +23,13 @@ export function Kit({ id, w, mutate, close }: { id: string; w: D; mutate: PagePr
     <section className="card"><h2>What this interview assesses</h2><ul>{kit.focus.map((c: D) => <li key={c.id}><strong>{c.name}</strong>: {c.description}</li>)}</ul></section>
     <section className="card"><h2>Questions</h2>{kit.questions.length ? <ol>{kit.questions.map((q: D, i: number) => <li key={i}><strong>{q.text}</strong>{q.guidance && <p className="hint">{q.guidance}</p>}</li>)}</ol> : <p className="empty">No questions written for this interview.</p>}</section>
     <section className="card"><h2>Resume and documents</h2>{kit.resume.length ? <ul>{kit.resume.map((d: D) => <li key={d.id}><a href={`/api/lodge/download/document/${d.id}`}>{d.name}</a></li>)}</ul> : <p className="empty">No documents you can open.</p>}</section>
+    {kit.transcriptReview && <TranscriptReview kit={kit} w={w} save={async (op, body) => { await mutate(op, body); await load() }} />}
+    {kit.canWriteNotes && <section className="card"><h2>Your private interview notes</h2>
+      <InterviewNotes notes={kit.notes} />
+      <Form label="Save private note" compact reset onSubmit={async x => { await mutate('note', { application: kit.application, interview: kit.interview.id, text: x.text }); await load() }}>
+        <Field label="Interview notes" name="text" type="textarea" wide />
+      </Form>
+    </section>}
     {kit.feedback && <section className="card"><h2>Released feedback</h2><p>{Object.entries(kit.feedback.counts).map(([r, n]) => `${LABELS[r]} ${n}`).join(' · ')}</p></section>}
     <section className="card"><h2>Your scorecard for this interview</h2>
       {!open && <p>{LABELS[card.recommendation]} <Status tone="good">submitted {when(card.submittedAt)}</Status></p>}
@@ -36,4 +44,36 @@ export function Kit({ id, w, mutate, close }: { id: string; w: D; mutate: PagePr
       {open && !kit.interview.participants.includes(w.actor.email) && <p className="empty">Panel: {kit.interview.participants.map((p: string) => person(w, p)).join(', ')}.</p>}
     </section>
   </div>
+}
+
+const CONSENT = [{ value: 'agreed', label: 'Agreed' }, { value: 'declined', label: 'Declined' }]
+const decisionLabel = (value: string | null) => CONSENT.find(option => option.value === value)?.label ?? 'Awaiting decision'
+
+function TranscriptReview({ kit, w, save }: { kit: D; w: D; save: (op: string, body: D) => Promise<void> }) {
+  const review = kit.transcriptReview, interview = kit.interview.id
+  const transcript = review.transcript, version = transcript?.version ?? 0
+  const ownDecision = review.panelDecisions.find((p: D) => p.email === w.actor.email)?.decision
+  const contents = transcript?.passages.map((p: D) => `${p.timestamp} ${p.text}`).join('\n') ?? ''
+  return <section className="card">
+    <h2>Transcript review</h2>
+    <ul><li>Candidate — {decisionLabel(review.candidateDecision)}</li>
+      {review.panelDecisions.map((p: D) => <li key={p.email}>{person(w, p.email)} — {decisionLabel(p.decision)}</li>)}</ul>
+    {review.candidate && <Form key={'candidate-' + review.candidateDecision} label="Save candidate decision" compact onSubmit={x => save('transcript-consent', { interview, participant: 'candidate', decision: x.decision, policyConfirmed: x.policyConfirmed })}>
+      <Field label="Candidate’s decision about recording" name="decision" options={CONSENT} defaultValue={review.candidateDecision ?? ''} />
+      <Check label="I confirmed that employer policy permits recording this interview" name="policyConfirmed" defaultChecked={review.candidateDecision === 'agreed'} />
+    </Form>}
+    {review.panel && <Form key={'self-' + ownDecision} label="Save my consent decision" compact onSubmit={x => save('transcript-consent', { interview, participant: 'self', decision: x.decision })}>
+      <Field label="My decision about recording" name="decision" options={CONSENT} defaultValue={ownDecision ?? ''} />
+    </Form>}
+    {!review.consented && <p role="status">Transcript entry opens when the candidate and every interviewer agree and a hiring manager confirms employer policy.</p>}
+    {review.panel && review.consented && review.editable && <Form key={version} label={version ? 'Save transcript correction' : 'Save transcript'} onSubmit={x => save('save-transcript', { interview, version, text: x.transcript })}>
+      <Field label="Timestamped transcript" name="transcript" type="textarea" wide defaultValue={contents} hint="Paste one passage per line. Start with MM:SS or HH:MM:SS, then a space and the passage." />
+    </Form>}
+    {transcript && !review.editable && <p className="pre">{contents}</p>}
+    {transcript && review.editable && kit.focus.length > 0 && <Form key={'cite-' + version} label="Save cited private note" compact reset onSubmit={x => save('note', { application: kit.application, interview, text: x.text, citation: { version, passage: x.passage, criterion: x.criterion } })}>
+      <Field label="Transcript passage" name="passage" wide options={transcript.passages.map((p: D, i: number) => ({ value: String(i), label: `${p.timestamp} ${p.text.length > 100 ? p.text.slice(0, 100) + '…' : p.text}` }))} />
+      <Field label="Rubric criterion" name="criterion" options={kit.focus.map((c: D) => ({ value: c.id, label: c.name }))} />
+      <Field label="Observation" name="text" type="textarea" required={false} wide hint="Only you can see this saved note, including after feedback release." />
+    </Form>}
+  </section>
 }

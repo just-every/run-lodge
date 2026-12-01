@@ -41,6 +41,8 @@ cookie or sign-in URL in a task, log or source file.
   activity, next interview, outstanding scorecards and needs-decision flag, and the filter options.
 - `GET /api/lodge/kit/:interviewId`: the interview's kit (purpose, focus criteria, questions, resume,
   released feedback, your scorecard) for its panel and the job's managers; invitations link `/app?kit=:id`.
+  Add `?review=transcript` for the online kit's own notes and consent controls. Only current human panellists
+  with scorecard access receive the transcript, after every participant agrees and employer policy is confirmed.
 - Downloads: `/api/lodge/download/document/:id` (original bytes),
   `/calendar/:interviewId` (.ics, current panel or vacancy management), `/message/:id` (.eml, approved text only),
   `/packet/:offerId`, `/handoff/:offerId` (accepted offers), `/vacancy/:id`
@@ -126,6 +128,18 @@ California privacy (PRIV-001): `cpra-notice { categories: [{ category, collected
 Permission levels (OPS-004, owner and hiring admins, people only): `permission-level { id?, name, permissions }` with permissions from `contact`, `scorecards`, `move`, `reject`, `offers`, `approve`, `private`, `export`, `settings` (monitoring or accommodation refused 409); `delete-permission-level { id }` (refused while assigned); `job-levels { id, members: { email: levelId }, roles: { recruiters|coordinators|hiringManagers|sourcers|interviewers: levelId } }`; `member-org` takes `grantLevels: { departmentOrOfficeId: levelId }` for granted places. State's `permissionLevels` lists them (Lodge's seeded ones first) and each vacancy carries the reader's `permissions` on it.
 
 Internal job board (ATTR-005): `vacancy-internal { id, internalOnly }` (the people who run the job), `apply-internal { vacancy }` (any person member; `internalBoard` in the state lists what they may apply to and when they applied), `internal-policy { notifyManager }` and `reports-to { email, reportsTo }` (admins). An internal application is visible only to the owner, admins and the job's hiring team.
+
+### Transcript review (NOTE-001)
+
+- `transcript-consent { interview, participant, decision, policyConfirmed? }` records `agreed` or
+  `declined` for `participant: "self"` (an interviewer) or `participant: "candidate"` (a manager
+  with job contact permission). Recording candidate agreement requires `policyConfirmed: true`.
+- `save-transcript { interview, version, text }` takes one timestamped passage per line. Pass version
+  `0` for the first paste or the current version when correcting.
+- `note { application, interview, citation: { version, passage, criterion }, text? }` saves a
+  private rubric note. `passage` is the zero-based index in the current transcript and
+  `criterion` is an ID from the kit's focus. Lodge copies the exact passage and timestamp from
+  the saved transcript. Ordinary notes use `text` without a citation.
 
 ## Agents
 

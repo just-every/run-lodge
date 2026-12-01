@@ -41,6 +41,22 @@ rating, gives a **Recommendation** and presses **Save scorecard**. Ticking
 
 **Your private interview notes** are visible only to you.
 
+## Review a transcript
+
+Open the scheduled interview's kit and find **Transcript review**. Each
+interviewer saves their own recording decision. A hiring manager records the
+candidate's decision and confirms employer policy. When everyone agrees, a
+panellist can paste a transcript they already have. Start each line with a
+timestamp such as `00:42` or `01:02:15`, then a space and the passage. To fix
+an error, edit the passage and save a correction.
+
+Select a passage and a rubric criterion, add an observation if needed, and
+save a cited private note. Lodge keeps the quoted text, timestamp and version
+you cited, even after corrections. The note stays with you after feedback
+release, and saving it leaves the scorecard untouched. A declined decision
+blocks transcript access and citations. You can still write an ordinary
+private interview note in the kit.
+
 ## Release feedback
 
 Each scorecard stays private to its author until the manager releases
