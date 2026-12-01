@@ -123,6 +123,7 @@ export const policy = {
   }
   if (table === 'l_records' && row.kind === 'interview-day') {
    const value = JSON.parse(row.value);
+   if (value.status === 'applied') return row;
    return { ...row, value: JSON.stringify({ ...value, status: 'draft', review: null, fingerprint: 'restored-review-required' }) };
   }
   if (table === 'l_records' && row.kind === 'weekly-report') {

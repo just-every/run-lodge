@@ -971,7 +971,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "7f8871f34f18f854b753bae3286c64b48f4279d9a5f0fefe4fb1512e22540a44",
+      "sha256": "a64df3711b3afc85dffdd6cd95e6bb2cc8e4eb5e77d3506ad01830ba81ef6062",
       "executable": false
     },
     "scripts/installer/referral-policy.mjs": {
@@ -1303,7 +1303,7 @@
       "executable": false
     },
     "src/lodge/candidate/access.ts": {
-      "sha256": "11dbf25ff5a1aca532820afdbff06fb20d008ad03e296752426c0c563b0a8ba5",
+      "sha256": "3f81c1f92507f140fd1b82902cd241b5d8fe39f56b54a2e04c5c7930d0afba65",
       "executable": false
     },
     "src/lodge/candidate/account.ts": {
@@ -1311,7 +1311,7 @@
       "executable": false
     },
     "src/lodge/candidate/booking.ts": {
-      "sha256": "e6e856a33ff6bf447bcfda2be07535a0ed3a781a4a93efc58ace1aa3d81ea610",
+      "sha256": "786a49df479f35fe9232732bd9e6794bf936b6724350085fa4947b6b62861360",
       "executable": false
     },
     "src/lodge/candidate/email.ts": {
@@ -1355,7 +1355,7 @@
       "executable": false
     },
     "src/lodge/commands.ts": {
-      "sha256": "f9872d729155fa0ed6ce8b8d2b17c6aaac4c9d736f8bb5f5498360d18917a083",
+      "sha256": "fcb69ba0c077c34cb89d250fbed9fa267519f19c030c9315fb566e4fe6bc809d",
       "executable": false
     },
     "src/lodge/communications/content.ts": {
@@ -1587,7 +1587,7 @@
       "executable": false
     },
     "src/lodge/http/candidate-pages.ts": {
-      "sha256": "90351a27f6625cc0e6feaaaac3e1028396ff528f4c6f23c40f3b853e1aa3cc08",
+      "sha256": "e78b481b50fe5d7170db4d15c1b2515d07316d5b1db79dae8cf472291039f41a",
       "executable": false
     },
     "src/lodge/http/capture-pages.ts": {
@@ -1791,7 +1791,7 @@
       "executable": false
     },
     "src/lodge/records/interviews.ts": {
-      "sha256": "38d95d8eb4ed74ddfbd6eadcde6a757c62350e97ce6d08cd0866938780c73cfa",
+      "sha256": "73cd04370622a23133dab13a6b8f29e05a0581dbb31e547c2f7bb703b617530a",
       "executable": false
     },
     "src/lodge/records/job-board.ts": {
@@ -1983,7 +1983,7 @@
       "executable": false
     },
     "src/lodge/scheduling/planner.ts": {
-      "sha256": "134914f7a9cd3879dc441640b12033dc5bc64b37c604c58f82cd3630f50cd242",
+      "sha256": "a390e1130d4284140dcf8343a2edb8f9e31fb0a61ffd60a58ed5e95881a5a222",
       "executable": false
     },
     "src/lodge/scheduling/pools.ts": {
@@ -4523,11 +4523,11 @@
       "executable": false
     },
     "src/ui/interview-day.tsx": {
-      "sha256": "e48c7e025baa30c5972778c77b57626c09f22d704bd84c12549fb6da7f0b3dda",
+      "sha256": "caf85472116a9a2b8c4051d6c42ab851d2f366bf015fc7165cb2c70c2d8610a0",
       "executable": false
     },
     "src/ui/interviews.tsx": {
-      "sha256": "9da04e3b359c5971bd40ae2416db463d33d2da2315ca0b17682849f589a54a27",
+      "sha256": "b6043179473a613c99b0d1324aabafa554bca70fde2b50aae1536de22af023d6",
       "executable": false
     },
     "src/ui/job-board.tsx": {
@@ -5139,7 +5139,7 @@
       "executable": false
     },
     "tests/interview-day-flow.mjs": {
-      "sha256": "528e9fb9f4db1ee2af5f17d25b542497064672f708ec571f42acbb6f472daeeb",
+      "sha256": "7cdd47796c0698d79b512ba537d29cccbf8e3ad70b89ac153d1c0c1a1fc8805a",
       "executable": false
     },
     "tests/language-fixtures.mjs": {

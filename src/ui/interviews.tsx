@@ -21,7 +21,8 @@ export function Interviews({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate:
   const list = w.interviews.filter((i: D) => i.application === app.id)
   const me = w.actor.email
   /** A booked interview whose time has passed: "awaiting scorecards" while a panellist's is missing, then "held". */
-  const status = (iv: D) => iv.status !== 'scheduled' || Date.parse(iv.start) + iv.durationMinutes * 60000 > Date.now() ? iv.status
+  const status = (iv: D) => iv.status === 'proposed' && iv.rebooking?.pending ? 'Awaiting candidate rebooking'
+    : iv.status !== 'scheduled' || Date.parse(iv.start) + iv.durationMinutes * 60000 > Date.now() ? iv.status
     : w.coordination.missingScorecards.some((m: D) => m.interview === iv.id) ? 'awaiting scorecards' : 'held'
   return <section className="card">
     <h3>Interviews</h3>
@@ -33,18 +34,19 @@ export function Interviews({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate:
       <p>{iv.durationMinutes} min · {people(w, iv.participants)}{iv.location ? ' · ' + iv.location : ''}</p>
       {status(iv) === 'scheduled' && <p>{when(iv.start)} · <a href={`/api/lodge/download/calendar/${iv.id}`}>Download calendar invitation (.ics)</a> · <a href={`/app?kit=${iv.id}`}>Open interview kit</a></p>}
       {iv.status === 'scheduled' && status(iv) !== 'scheduled' && <p>{when(iv.start)}</p>}
+      {iv.status === 'proposed' && iv.rebooking?.pending && <p><a href={`/app?kit=${iv.id}`}>Open interview kit</a>{app.manages && <> · <a href="/signin?returnTo=%2Fcandidate">Candidate sign-in</a></>}</p>}
       {iv.replies?.length > 0 && <ul className="replies">{iv.replies.map((r: D, i: number) => <li key={i} className={r.answer}><strong>{person(w, r.by)} {r.answer === 'cannot-attend' ? 'cannot attend' : `can cover${r.freeAt ? ', free ' + slot(r.freeAt) : ''}`}</strong>{r.note && <span>“{r.note}”</span>}<small>{when(r.at)}</small></li>)}</ul>}
       {iv.status === 'proposed' && <>
         <ul>{iv.slots.map((s: string, i: number) => <li key={s}>{when(s)} · available: {Object.entries(iv.availability).filter(([, picks]) => (picks as number[]).includes(i)).map(([who]) => who === 'candidate' ? 'the candidate' : people(w, [who])).join(', ') || 'no answers yet'}</li>)}</ul>
         {iv.candidateToken && <p>Candidate’s private availability link (include it in an approved message): <code>{location.origin}/availability/{iv.candidateToken}</code></p>}
-        {iv.participants.includes(me) && <Form label="Save my availability" compact onSubmit={x => mutate('availability', { interview: iv.id, slots: iv.slots.map((_: string, i: number) => i).filter((i: number) => x['slot' + i]) })}>
+        {iv.participants.includes(me) && <Form key={iv.slots.join(',')} label="Save my availability" compact onSubmit={x => mutate('availability', { interview: iv.id, slots: iv.slots.map((_: string, i: number) => i).filter((i: number) => x['slot' + i]) })}>
           <fieldset className="wide"><legend>Times I can attend</legend>{iv.slots.map((s: string, i: number) => <label key={s} className="check"><input type="checkbox" name={'slot' + i} defaultChecked={iv.availability[me]?.includes(i)} /> {when(s)}</label>)}</fieldset>
         </Form>}
-        {app.manages && <Form label="Schedule" compact onSubmit={x => mutate('schedule', { interview: iv.id, slot: Number(x.slot) })}>
+        {app.manages && !iv.rebooking?.pending && <Form label="Schedule" compact onSubmit={x => mutate('schedule', { interview: iv.id, slot: Number(x.slot) })}>
           <Field label="Confirmed time" name="slot" options={iv.slots.map((s: string, i: number) => ({ value: String(i), label: when(s) }))} />
         </Form>}
       </>}
-      {app.manages && app.status === 'active' && iv.status !== 'cancelled' && <Form label="Save candidate booking" compact onSubmit={x => mutate('interview-self-scheduling', { interview: iv.id, enabled: !!x.enabled })}><label className="check"><input type="checkbox" name="enabled" defaultChecked={iv.selfScheduling?.enabled} /> Share this interview’s title, location and panel-approved times for candidate booking and rescheduling</label><p>The candidate signs in at /candidate. Proposed times need every panel member’s availability. Lodge refuses conflicting local bookings; connected calendars remain separate.</p></Form>}
+      {app.manages && app.status === 'active' && iv.status !== 'cancelled' && <Form key={String(iv.selfScheduling?.enabled)} label="Save candidate booking" compact onSubmit={x => mutate('interview-self-scheduling', { interview: iv.id, enabled: !!x.enabled })}><label className="check"><input type="checkbox" name="enabled" defaultChecked={iv.selfScheduling?.enabled} /> Share this interview’s title, location and panel-approved times for candidate booking and rescheduling</label><p>The candidate signs in at /candidate. Proposed times need every panel member’s availability. Lodge refuses conflicting local bookings; connected calendars remain separate.</p></Form>}
       {iv.status !== 'cancelled' && <Reply iv={iv} w={w} mutate={mutate} />}
     </article>)}
     {app.manages && app.status === 'active' && v?.plan?.length > 0 && <details><summary>Plan an interview</summary>

@@ -7,16 +7,26 @@ export function candidateActor(session: Session): Actor {
   return { id: session.operator.id, email: session.operator.email, name: session.operator.displayName, session: session.id, version: session.operator.version, owner: false, agent: false, roles: [] }
 }
 
-function findOwnReceipt(s: State, address: string, id: string): { receipt: Data; candidate: Data } | null {
-  const receipt = s.find('receipt', id)
-  const application = receipt && s.find('application', receipt.application)
-  let candidate = application && s.find('candidate', application.candidate)
+export function applicationCandidate(s: State, application: Data) {
+  let candidate = s.find('candidate', application.candidate)
   const visited = new Set<string>()
   while (candidate?.mergedInto && !visited.has(candidate.id)) {
     visited.add(candidate.id)
     candidate = s.find('candidate', candidate.mergedInto)
   }
-  if (!receipt || !application || !candidate || candidate.deleted || candidate.mergedInto || candidate.email?.toLowerCase() !== address.toLowerCase()) return null
+  return candidate && !candidate.deleted && !candidate.mergedInto ? candidate : undefined
+}
+
+export function candidateApplications(s: State, application: Data) {
+  const candidate = applicationCandidate(s, application)
+  return new Set(s.scan('application').filter(app => candidate && applicationCandidate(s, app)?.id === candidate.id).map(app => app.id))
+}
+
+function findOwnReceipt(s: State, address: string, id: string): { receipt: Data; candidate: Data } | null {
+  const receipt = s.find('receipt', id)
+  const application = receipt && s.find('application', receipt.application)
+  const candidate = application && applicationCandidate(s, application)
+  if (!receipt || !candidate || candidate.email?.toLowerCase() !== address.toLowerCase()) return null
   return { receipt, candidate }
 }
 

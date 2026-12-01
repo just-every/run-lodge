@@ -37,7 +37,10 @@ export function interview(s: State, a: Actor, b: Data) {
 }
 
 /** The candidate's availability link is a credential for the people who run the job only. */
-export const panelView = (a: Actor, vacancy: Data | undefined, iv: Data) => vacancy && managesVacancy(a, vacancy) ? iv : { ...iv, candidateToken: undefined }
+export function panelView(a: Actor, vacancy: Data | undefined, iv: Data) {
+  if (vacancy && managesVacancy(a, vacancy)) return iv
+  return { ...iv, candidateToken: undefined, ...(iv.rebooking ? { rebooking: { pending: iv.rebooking.pending } } : {}) }
+}
 
 function chosen(slots: string[], value: unknown) {
   return list(value, 'Available times', slots.length, i => { const n = integer(i, 'Time', 0, slots.length - 1); return n })
@@ -75,6 +78,7 @@ export function schedule(s: State, a: Actor, b: Data) {
   const app = requireApplication(s, a, iv.application)
   requireManages(a, s.get('vacancy', app.vacancy))
   requireThat(iv.status === 'proposed', 'This interview is already scheduled or canceled', 409)
+  requireThat(!iv.rebooking?.pending, 'The candidate needs to choose a new time for this interview', 409)
   const index = integer(b.slot, 'Time', 0, iv.slots.length - 1)
   const record = s.put('interview', iv.id, { ...iv, status: 'scheduled', start: iv.slots[index], scheduledBy: a.email, scheduledAt: now(), observations: [...(iv.observations ?? []), { kind: 'scheduled', at: now(), slot: index }] })
   s.audit(a, 'interview-scheduled', 'interview:' + iv.id, { start: record.start })
