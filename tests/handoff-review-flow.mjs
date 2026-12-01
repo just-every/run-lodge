@@ -84,6 +84,13 @@ export async function checkHandoffReview() {
     await h.restart()
     assert.deepEqual((await authorize(signed, review.version)).value, packet)
 
+    await h.db.prepare("UPDATE l_records SET value=json_set(value,'$.employee.email',?), revision=? WHERE kind='handoff-packet' AND id=?")
+      .bind('wrong-recipient@example.test', 'changed-packet-in-test', packet.version).run()
+    assert.equal((await preview(signed)).value.packet, null, 'changed contents cannot borrow an earlier authorization')
+    assert.deepEqual((await state(manager)).handoffReviews.packets, [])
+    assert.equal((await send(file(signed, review.version), undefined, manager)).status, 409)
+    assert.deepEqual((await authorize(signed, review.version)).value.employee, packet.employee, 'fresh authorization uses the current preview')
+
     await signHandoffOffer(h, native, nativeHire.candidate)
     const nativeInitial = await preview(native)
     assert.equal(nativeInitial.status, 200, nativeInitial.text)

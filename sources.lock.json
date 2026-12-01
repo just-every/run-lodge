@@ -2211,7 +2211,7 @@
       "executable": false
     },
     "src/lodge/views/handoff-review.ts": {
-      "sha256": "9ec217dd369ca10f8db9303f1f82986208d46c9bed21ff25084a8284ecc905cb",
+      "sha256": "95e30af7f85ae95c9f3fa31e9999257a950c3a86a010ff26786db40647e1cfcd",
       "executable": false
     },
     "src/lodge/views/home.ts": {
@@ -2255,7 +2255,7 @@
       "executable": false
     },
     "src/lodge/views/workspace.ts": {
-      "sha256": "b8f31e18033864eac0bf90b929dbfe305bf90173c3e7c5a77dccea4e5fdeff29",
+      "sha256": "8e5bccab640ec8a2fdc3658f5076b090c5e41bcb8d797591fa600571a6a2f16f",
       "executable": false
     },
     "src/mail.server.d.mts": {
@@ -5299,7 +5299,7 @@
       "executable": false
     },
     "tests/handoff-review-flow.mjs": {
-      "sha256": "09c34e3c09c72050c34e91cabbf71ce72bb89920aca8b4655637adf4ed3a2eb8",
+      "sha256": "33545b1e9a611155eb0a1c743acda9685149f32a02cc8f71db665b9445122b48",
       "executable": false
     },
     "tests/harness.mjs": {

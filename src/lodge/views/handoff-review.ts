@@ -10,13 +10,26 @@ function canReview(s: State, a: Actor, offer: Data) {
   return !a.agent && canReadHandoff(s, a, offer) && can(s, a, s.get('vacancy', s.get('application', offer.application).vacancy), 'export')
 }
 
-export function handoffReviewIndex(s: State, a: Actor, offers: Data[]) {
-  const visible = new Set(offers.filter(o => o.status === 'accepted' && canReview(s, a, o)).map(o => o.id))
-  const packets = s.all('handoff-packet').filter(packet => visible.has(packet.offer) && packet.signature.artifacts.every((artifact: Data) => {
-    const doc = s.find('document', artifact.document)
-    return doc && doc.application === packet.application && doc.candidate === packet.candidate && !doc.restricted && canSeeDocument(s, a, doc)
-  }))
-  return { offers: [...visible], packets }
+async function intactPacket(packet: Data) {
+  const { id, version, status, authorizedBy, authorizedAt, contingenciesConfirmed, ...contents } = packet
+  return id === version && status === 'Ready for HR' && typeof authorizedBy === 'string' &&
+    Number.isFinite(Date.parse(authorizedAt)) && typeof contingenciesConfirmed === 'boolean' &&
+    (!packet.offerTerms?.conditional && !packet.offerTerms?.contingencies || contingenciesConfirmed) &&
+    version === await sha256(canonical(contents))
+}
+
+export async function handoffReviewIndex(s: State, a: Actor, offers: Data[]) {
+  const visible = new Map(offers.filter(o => o.status === 'accepted' && canReview(s, a, o)).map(o => [o.id, o.application]))
+  const packets = []
+  for (const packet of s.all('handoff-packet')) {
+    const application = visible.get(packet.offer)
+    if (!application || application !== packet.application || !Array.isArray(packet.signature?.artifacts) || !await intactPacket(packet)) continue
+    if (packet.signature.artifacts.every((artifact: Data) => {
+      const doc = s.find('document', artifact?.document)
+      return doc && doc.application === packet.application && doc.candidate === packet.candidate && !doc.restricted && canSeeDocument(s, a, doc)
+    })) packets.push(packet)
+  }
+  return { offers: [...visible.keys()], packets }
 }
 
 export async function handoffReview(s: State, a: Actor, id: string) {
@@ -54,7 +67,8 @@ export async function handoffReview(s: State, a: Actor, id: string) {
     complete: false, employeeCreated: false,
   }
   const version = await sha256(canonical(contents))
-  return { ...contents, version, mappings, blockers, packet: blockers.length ? null : s.find('handoff-packet', version) ?? null }
+  const packet = blockers.length ? undefined : s.find('handoff-packet', version)
+  return { ...contents, version, mappings, blockers, packet: packet && await intactPacket(packet) ? packet : null }
 }
 
 export async function saveHandoffMappings(s: State, a: Actor, b: Data) {
