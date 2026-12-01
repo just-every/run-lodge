@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "48f90393a13a3bbaf569518225ddd872e14fb68745f9916ae44e5b9f8f6e7ea2",
+      "sha256": "669b1ce1fcc28643ffb57ff67349b6db29b490fb77da1b4c1842e8a8b49f2184",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "27c1956d0f457354ed2662d1320561ad47fef6296bd6ffd54a5e454d78462b0a",
+      "sha256": "8dc69c653661876526c5b64d1ced2da79b3f8891319b64fd794f6ae08966f43d",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "68ac61de871fb84356c66379770f33429057de8b56aa8ac40e2c3c865301e3b9",
+      "sha256": "7f086ba9d89bf37035c793648c1392f79b1f7f89dc57a45307b9c4bb52c48f16",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -1871,7 +1871,7 @@
       "executable": false
     },
     "src/lodge/records/prospect-capture.ts": {
-      "sha256": "f07e5365c75ef685d5d46f6a10e2090c6efd9ac5f0f61e3af43f32024b13e867",
+      "sha256": "c1ce9a4b30d68d6eca269c82a223cf3b48cb36c2be1b0df1fb69a27f3ba4e698",
       "executable": false
     },
     "src/lodge/records/questions.ts": {
@@ -2099,7 +2099,7 @@
       "executable": false
     },
     "src/lodge/views/workspace.ts": {
-      "sha256": "985ce42bdfd73fa52ef2ee9d00b8bd1f1d7946614b04adc8ce8d565939250b70",
+      "sha256": "13d0228ed7048b08b4810f6216088b4a9d9153b4e6626f065afd6fe9439c7d37",
       "executable": false
     },
     "src/mail.server.d.mts": {
@@ -5115,7 +5115,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "726ee4a3b26967cdca31342a2d0647ff1e4df64e402a9dda8935a4024449fa1c",
+      "sha256": "5b00346df7217676f093d3154a366749e3c03c2b4c5e29455f0e063c5c7b5f97",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {
@@ -5254,8 +5254,12 @@
       "sha256": "ae5a77d48a6507e57ede2f4d37f8c898d85c2bf97390f3a82da5827da44713b6",
       "executable": false
     },
+    "tests/prospect-capture-browser.mjs": {
+      "sha256": "4308119754b5e7ffe42ffbf76ac46e07cc7d0f9e6e4125772c19cd6f3d6b677a",
+      "executable": false
+    },
     "tests/README.md": {
-      "sha256": "e95ac578d2ce06abc250239f0c4869f16613b3262ca64c0b6996d97acd7ae3f1",
+      "sha256": "324e671acc2ecbe8268a85245cb54b0ac2968695caefd71be841a0e7a4d65dcf",
       "executable": false
     },
     "tests/record-transactions.mjs": {

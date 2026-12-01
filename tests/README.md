@@ -16,6 +16,14 @@ CI uses `LODGE_BROWSER_WIDTH` to select one width per job, with separate proof
 artifacts. Omitting it preserves both widths for local and narrow journeys
 (`node tests/clause-browser.mjs CAND-001`, for example).
 
+The unpacked Chrome/Edge extension runs in a separate headed Chromium journey.
+On a local Lodge test checkout that has run `rer setup`, run
+`node tests/prospect-capture-browser.mjs` with an X11 display and `xdotool`.
+The browser must allow unpacked extensions. Set `LODGE_CHROMIUM_EXECUTABLE`
+for Chrome for Testing or Edge, or use Playwright's installed Chromium. The
+journey activates the extension via its browser shortcut on a loopback profile
+and clicks through review and revocation.
+
 The core Verify job runs `rer verify` with `LODGE_VERIFY_CORE=1` to check the
 build, site navigation, types, emitted runtime, hosted output and hydration
 once. Four lightweight matrix jobs run every HTTP/D1 area in parallel. The

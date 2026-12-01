@@ -21,8 +21,8 @@ function pageUrl(value: unknown) {
 }
 
 async function review(s: State, a: Actor, b: Data) {
-  const vacancy = s.get('vacancy', b.vacancy)
-  requireThat(canCaptureProspect(s, a, vacancy), 'This job is unavailable for prospect capture', 403)
+  const vacancy = s.find('vacancy', b.vacancy)
+  requireThat(vacancy && canCaptureProspect(s, a, vacancy), 'This job is unavailable for prospect capture', 403)
   const fields = candidateFields(b)
   const capture = { pageUrl: pageUrl(b.pageUrl), selectedText: optionalText(b.selectedText, 'Selected text', 4000) }
   const consentNote = text(b.consentNote, 'Basis for keeping their details', 1000)
@@ -44,8 +44,12 @@ async function review(s: State, a: Actor, b: Data) {
     // A sourcer has the same name-only view of this job as in the sourcing pipeline.
     const sourcesHere = onJob && sourcesVacancy(a, vacancy) && cleared(a, c, 'private') && !blindFor(s, a, onJob)
     if (!contact && !sourcesHere) return []
-    const showsProfile = (app: Data) => !blindFor(s, a, app) && (app === onJob && sourcesHere ||
-      (canSeeApplication(s, a, app) && can(s, a, s.get('vacancy', app.vacancy), 'contact')))
+    const showsProfile = (app: Data) => {
+      if (blindFor(s, a, app)) return false
+      if (app === onJob && sourcesHere) return true
+      const job = s.find('vacancy', app.vacancy)
+      return !!job && managesVacancy(a, job) && can(s, a, job, 'contact') && canSeeApplication(s, a, app)
+    }
     const samePage = apps.some(app => captures.get(app.id)?.pageUrl === capture.pageUrl && showsProfile(app))
     const reasons = duplicateReasons(fields, contact ? c : { name: c.name })
     if (samePage) reasons.unshift('same page URL')
@@ -57,7 +61,7 @@ async function review(s: State, a: Actor, b: Data) {
     }]
   })
   const canCreate = matches.every(m => m.reasons.length === 1 && ['same name', 'same page URL'].includes(m.reasons[0]))
-  const stamp = await sha256(JSON.stringify([a.email, s.revisionOf('vacancy', vacancy.id), fields, capture, consentNote, matches]))
+  const stamp = await sha256(JSON.stringify([a.session, a.memberships, s.revisionOf('vacancy', vacancy.id), fields, capture, consentNote, matches]))
   return { vacancy, fields, capture, consentNote, matches, stamp, canCreate }
 }
 

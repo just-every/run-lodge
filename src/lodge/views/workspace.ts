@@ -164,7 +164,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     const vacancy = s.all('vacancy').find(v => v.id === app.vacancy)
     const manages = !!vacancy && managesVacancy(a, vacancy)
     const cards = s.all('scorecard').filter(c => c.application === app.id)
-    const capture = !a.agent && vacancy && can(s, a, vacancy, 'contact') && !blindFor(s, a, app) ? s.find('prospect-capture', app.id) : undefined
+    const capture = !a.agent && vacancy && manages && can(s, a, vacancy, 'contact') && !blindFor(s, a, app) ? s.find('prospect-capture', app.id) : undefined
     return {
       ...app, candidateItinerary: undefined, manages, candidateName: s.all('candidate').find(c => c.id === app.candidate)?.name ?? 'Unknown', history: history(s, app.id),
       // The source applications' stage histories travel with a transfer; their scorecards stay with their own job's panel.

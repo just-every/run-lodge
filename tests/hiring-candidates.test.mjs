@@ -164,7 +164,7 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
   await t.test('CRM-007 browser prospects are reviewed before saving, deduplicated and scoped to the live member and job', async () => {
     const email = 'sourcer@example.test'
     const sourcer = await h.member(email, ['interviewer'], 'Alex Sourcer')
-    await cmd('hiring-team', { id: vacancy.id, sourcers: [email] }, manager)
+    await cmd('hiring-team', { id: vacancy.id, sourcers: [email] })
     const scope = '/api/lodge/prospect-capture/'
     const prospect = {
       vacancy: vacancy.id, pageUrl: h.origin + '/profiles/ade', selectedText: 'Reviewed work history',
