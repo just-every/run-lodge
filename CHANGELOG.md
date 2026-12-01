@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 (2 Dec 2026)
+
+- Setup asks the owner for the applicant privacy notice, accommodation contact and applicant data retention period; a hosted deploy needs all three, and the one-line local start fills local placeholders. Publishing a vacancy, a post going live and event attendee capture wait until the owner has saved all three under People → Business; drafts can still be saved.
+- A candidate's retention date comes only from the owner's declared period, never a default. A privacy notice can be a public URL, shown as a link.
+
 ## 0.1.3 (1 Dec 2026)
 
 - The signed-in workspace, portals, agent door, browser title and staff email subjects use the application name entered during setup, with long names wrapping cleanly on desktop and mobile.
