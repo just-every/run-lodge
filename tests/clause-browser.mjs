@@ -55,6 +55,11 @@ try {
         console.log(clause + ': hiring journey passed at 1440 and 390')
         continue
       }
+      if (clause === 'DISP-001') {
+        await (await import('./rejection-browser.mjs')).rejectionPage(browser, options)
+        console.log(clause + ': Spanish review, approval and unsent download passed at 1440 and 390')
+        continue
+      }
       if (clause === 'SCREEN-002') {
         await (await import('./agency-driver.mjs')).agencyPage(browser, options)
         console.log(clause + ': agency screening passed at 1440 and 390')

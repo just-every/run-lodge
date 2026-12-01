@@ -59,7 +59,7 @@ import { assignReviewers, clearSpamFlag, markSpam, move, reopen, unmarkSpam } fr
 import { availability, cancel, interview, reply, schedule } from './records/interviews'
 import { recordTranscriptConsent, saveTranscript } from './records/interview-transcripts'
 import { correct, note, releaseFeedback, scorecard } from './records/scorecards'
-import { message, requestMessageApproval } from './records/messages'
+import { message, requestMessageApproval, requestRejectionApproval } from './records/messages'
 import { messageTemplate } from './records/message-templates'
 import { teamNote } from './records/notes'
 import { completeTask, task } from './records/tasks'
@@ -136,7 +136,7 @@ export const commands: Record<string, Command> = {
   interview, availability, schedule, 'cancel-interview': cancel, 'interview-reply': reply,
   'transcript-consent': recordTranscriptConsent, 'save-transcript': saveTranscript,
   scorecard, 'correct-scorecard': correct, 'release-feedback': releaseFeedback, note, 'team-note': teamNote, task, 'complete-task': completeTask,
-  message, 'request-message-approval': requestMessageApproval, 'message-template': messageTemplate,
+  message, 'request-message-approval': requestMessageApproval, 'request-rejection-approval': requestRejectionApproval, 'message-template': messageTemplate,
   'offer-template': offerTemplate, 'job-offer-template': jobOfferTemplate, offer, 'request-offer-approval': requestOfferApproval, 'offer-outcome': outcome, 'offer-signed-outside': signedOutside,
   'offer-revise-start-date': reviseOfferStartDate,
   'esign-disclosure': esignDisclosure, 'esign-signer': esignSigner, 'esign-void': esignVoid, 'esign-move-signer': (s, a, b) => esignMoveSigner(s, a, b, m => grantsOf(s, m)),

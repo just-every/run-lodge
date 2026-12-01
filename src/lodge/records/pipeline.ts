@@ -3,7 +3,7 @@ import type { State } from '../core/state'
 import { canReview, requireApplication, requireCan, requireManages, requireMember } from '../core/access'
 import { holdsFor } from './retention'
 import { cancelTasks } from './tasks'
-import { cancelRejectionEmails, closeApplication, closeChoice } from './rejections'
+import { cancelRejectionEmails, closeApplication, closeChoice, rejectionLanguageMismatch } from './rejections'
 import { email, list, now, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { notifyAssigned } from '../notify/emit'
 
@@ -38,6 +38,10 @@ export function move(s: State, a: Actor, b: Data) {
   requireCan(s, a, vacancy, to === 'rejected' || to === 'withdrawn' ? 'reject' : 'move')
   if (to === 'rejected' || to === 'withdrawn') {
     const choice = closeChoice(s, to, b)
+    if (choice.email) {
+      const languageMismatch = rejectionLanguageMismatch(app, choice.email.template.language)
+      requireThat(!languageMismatch, languageMismatch ?? '', 409)
+    }
     const record = closeApplication(s, app, choice, a.email)
     s.audit(a, 'stage-moved', 'application:' + app.id, { to, reason: choice.reason.label, closeReason: choice.reason.id, email: choice.email ? choice.email.send : 'none' })
     return record

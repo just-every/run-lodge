@@ -84,6 +84,12 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   questionnaire.set('version', '1')
   questionnaire.set('title', 'Synthetic current questionnaire')
   assert.equal((await src.send('/enterprise/applicant-flow', questionnaire, src.owner)).status, 303)
+  const { application: rejectionApp } = await src.command('candidate', { name: 'Archive rejection applicant', email: 'archive-rejection@example.test', source: 'Archive test', consentBasis: 'manual', vacancy: vacancy.id })
+  const template = await src.command('rejection-template', { name: 'Archive rejection template', language: 'en', subject: 'Your application', body: 'Thank you, {candidate_name}.' })
+  await src.command('move', { application: rejectionApp.id, to: 'rejected', closeReason: 'skills', send: 'now', template: template.id })
+  const rejection = (await src.state()).rejectionEmails.find(m => m.application === rejectionApp.id)
+  const rejectionApproval = await src.command('request-rejection-approval', { id: rejection.id, approver: 'owner@example.test' })
+  await src.command('decide-approval', { id: rejectionApproval.id, version: rejectionApproval.version, decision: 'approved', reason: 'Reviewed exact rejection email' })
   const doc = await src.command('document', { candidate: candidate.id, name: 'resume.txt', kind: 'resume', mediaType: 'text/plain', base64: Buffer.from('ORIGINAL-ARCHIVE-DOCUMENT').toString('base64') })
   // CRM-005: both pending originals and accepted, subsequently merged people travel.
   const agency = await src.command('agency', { name: 'Archive Recruiting', email: 'archive-agency@example.test' })
@@ -239,9 +245,9 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
    const row=items.find(i=>i.kind==='row'&&i.table==='l_records'&&i.row.kind==='candidate'&&i.row.id===id).row
    row.value=JSON.stringify({...JSON.parse(row.value),...changes})
   }
-  const agencyRow = (items, kind, id) => items.find(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === kind && i.row.id === id).row
+  const archiveRow = (items, kind, id) => items.find(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === kind && i.row.id === id).row
   const changeAgency = (items, kind, id, changes) => {
-   const row = agencyRow(items, kind, id)
+   const row = archiveRow(items, kind, id)
    row.value = JSON.stringify({ ...JSON.parse(row.value), ...changes })
   }
   const removeAgency = (items, kind, id) => items.splice(items.findIndex(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === kind && i.row.id === id), 1)
@@ -281,9 +287,9 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
    ['missing authorization application', (_d,_b,items) => changeAgency(items, 'background-authorization', assessment.app.id, { application: 'missing-application' })],
    ['wrong authorization candidate', (_d,_b,items) => changeAgency(items, 'background-authorization', assessment.app.id, { candidate: candidate.id })],
    ['active restored authorization', (_d,_b,items) => changeAgency(items, 'background-authorization', assessment.app.id, { historical: false })],
-   ['detached authorization version', (_d,_b,items) => { const r = agencyRow(items, 'background-authorization', assessment.app.id); const value = JSON.parse(r.value); value.history[0].version = 99; r.value = JSON.stringify(value) }],
-   ['missing employer review', (_d,_b,items) => { const r = agencyRow(items, 'background-authorization', assessment.app.id); const value = JSON.parse(r.value); value.versions[0].legalReview = ''; r.value = JSON.stringify(value) }],
-   ['wrong authorization identity', (_d,_b,items) => { const r = agencyRow(items, 'background-authorization', assessment.app.id); const value = JSON.parse(r.value); value.history[0].identity.candidate = candidate.id; r.value = JSON.stringify(value) }],
+   ['detached authorization version', (_d,_b,items) => { const r = archiveRow(items, 'background-authorization', assessment.app.id); const value = JSON.parse(r.value); value.history[0].version = 99; r.value = JSON.stringify(value) }],
+   ['missing employer review', (_d,_b,items) => { const r = archiveRow(items, 'background-authorization', assessment.app.id); const value = JSON.parse(r.value); value.versions[0].legalReview = ''; r.value = JSON.stringify(value) }],
+   ['wrong authorization identity', (_d,_b,items) => { const r = archiveRow(items, 'background-authorization', assessment.app.id); const value = JSON.parse(r.value); value.history[0].identity.candidate = candidate.id; r.value = JSON.stringify(value) }],
    ['missing take-home assignment', (_d,_b,items) => removeAgency(items, 'take-home', assessment.app.id)],
    ['missing take-home application', (_d,_b,items) => changeAgency(items, 'take-home', assessment.app.id, { application: 'missing-application' })],
    ['wrong take-home candidate', (_d,_b,items) => changeAgency(items, 'take-home', assessment.app.id, { candidate: candidate.id })],
@@ -338,8 +344,8 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   ]
   async function archive(mutate) {
    const items = structuredClone(originalItems), manifest = structuredClone(records[0])
-   const docRow = agencyRow(items, 'document', doc.id)
-   const blobRow = agencyRow(items, 'blob', doc.id)
+   const docRow = archiveRow(items, 'document', doc.id)
+   const blobRow = archiveRow(items, 'blob', doc.id)
    const document = JSON.parse(docRow.value), blob = JSON.parse(blobRow.value)
    mutate?.(document, blob, items, blobRow)
    docRow.value = JSON.stringify(document)
@@ -419,6 +425,14 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.deepEqual(restoredReview.transcriptReview, originalReview.transcriptReview)
   assert.deepEqual(restoredReview.notes, originalReview.notes)
   assert.equal(restoredReview.notes.find(n => n.id === olderNote.id).citation.quote, 'Candidate: I supervised 12 staff.')
+  for (const [kind, id] of [['rejection-template', template.id], ['rejection-email', rejection.id], ['message', rejection.id], ['approval', rejectionApproval.id]]) {
+   const exported = archiveRow(originalItems, kind, id)
+   const restored = await dst.db.prepare('SELECT value FROM l_records WHERE kind = ? AND id = ?').bind(kind, id).first()
+   assert.deepEqual(JSON.parse(restored.value), JSON.parse(exported.value), kind + ' keeps every exported field')
+  }
+  const restoredRejection = await dst.send('/api/lodge/download/message/' + rejection.id, undefined, owner)
+  assert.equal(restoredRejection.status, 200)
+  assert.match(restoredRejection.text, /X-Unsent: 1/)
   assert.equal(restoredListing.review.enabled, false, 'restored metadata is historical until fresh human review')
   assert.equal(restoredListing.review.metadata.addresses[0].streetAddress, '100 Synthetic Street')
   const restoredListingPage = await dst.send('/jobs/' + listingPost.slug)

@@ -22,7 +22,7 @@ import { blindFor, blindResult } from '../core/blind'
 import { blindProjection } from './blind-review'
 import { canSeeProposal, sourceRecord } from './proposals'
 import type { State } from '../core/state'
-import { isCompliance, isComplianceOnly, canSeeCompliance, isAgency, cleared, teamOf, canSeeApproval, canSeeNote, canSeeTeamNote, canSeeApplication, canSeeCandidate, canSeeContact, canSeeDocument, canSeeScorecard, isAdmin, managesVacancy, can, permissionsOn, SEEDED_LEVELS } from '../core/access'
+import { isCompliance, isComplianceOnly, canSeeCompliance, isAgency, cleared, teamOf, canReviewRejection, canSeeApproval, canSeeNote, canSeeTeamNote, canSeeApplication, canSeeCandidate, canSeeContact, canSeeDocument, canSeeScorecard, isAdmin, managesVacancy, can, permissionsOn, SEEDED_LEVELS } from '../core/access'
 import { requireThat, scope, type Actor, type Data } from '../core/types'
 import { latestApproval, versionOf } from '../records/approvals'
 import { duplicateSuggestions, transferredFrom } from '../records/candidates'
@@ -43,7 +43,7 @@ import { interviewerActivity } from './reports'
 import { canSeeDebrief, staleDebrief } from '../agents/debriefs'
 import { library } from '../records/questions'
 import { rulesView } from '../records/rules'
-import { rejectionsView } from '../records/rejections'
+import { rejectionsView, rejectionUnavailable } from '../records/rejections'
 import { reviewQueues } from '../records/reviews'
 import { boardViews } from '../records/board-views'
 import { mergeRule, sourceOf } from '../records/sources'
@@ -149,6 +149,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     const app = applications.find(x => x.id === m.application)!
     const vacancy = s.all('vacancy').find(v => v.id === app.vacancy)
     if (!vacancy || !managesVacancy(a, vacancy)) continue
+    if (m.rejection && !canReviewRejection(s, a, app)) continue
     if (m.templateDraft && !contactOn(m.application)) continue
     if (m.candidateUpdate && !canSeeCandidateUpdate(s, a, m.candidateUpdate)) continue
     const approval = latestApproval(s, 'message', m.id), version = await versionOf(s, 'message', m)
@@ -159,8 +160,14 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
   for (const x of myApprovals) {
     const message = x.subjectKind === 'message' ? s.find('message', x.subjectId) : undefined
     if (message?.candidateUpdate && !canSeeCandidateUpdate(s, a, message.candidateUpdate)) continue
+    let blockedReason
+    if (message?.rejection) {
+      const app = s.get('application', message.application)
+      const scheduled = s.find('rejection-email', message.rejection.id)
+      blockedReason = scheduled ? rejectionUnavailable(s, app, scheduled) : 'This rejection email is unavailable'
+    }
     const subject = s.all(x.subjectKind).find(r => r.id === x.subjectId)
-    approvals.push({ ...addressed(x), waitingApprovers: waitingApprovers(x), currentVersion: subject ? await versionOf(s, x.subjectKind, subject) : null })
+    approvals.push({ ...addressed(x), waitingApprovers: waitingApprovers(x), currentVersion: subject ? await versionOf(s, x.subjectKind, subject) : null, blockedReason })
   }
 
   const visibleCards = versioned(s.all('scorecard').filter(c => canSeeScorecard(s, a, c)))

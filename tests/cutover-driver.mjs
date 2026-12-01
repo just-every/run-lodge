@@ -79,6 +79,16 @@ export async function checkCutover() {
   // Nobody is contactable until the employer records a basis; then a draft is allowed.
   const refused = await send('/api/lodge/command/message', { application: moved.id, purpose: 'other', subject: 'Hello', body: 'Hello' }, owner)
   assert.equal(refused.status, 409); assert.match(refused.value.error, /Record a basis for contacting people moved in/)
+  const template = await cmd('rejection-template', { name: 'Decline', subject: 'Application update', body: 'Thank you, {candidate_name}.' })
+  const reject = () => cmd('move', { application: moved.id, to: 'rejected', closeReason: 'skills', send: 'now', template: template.id }, morgan)
+  await reject()
+  const unsendable = (await state()).rejectionEmails.find(m => m.application === moved.id)
+  const ownerEmail = (await state()).actor.email
+  const withheld = await send('/api/lodge/command/request-rejection-approval', { id: unsendable.id, approver: ownerEmail }, morgan)
+  assert.equal(withheld.status, 409)
+  assert.match(withheld.value.error, /Record a basis for contacting people moved in/)
+  assert.ok(!(await state()).messages.some(m => m.id === unsendable.id))
+  await cmd('reopen', { application: moved.id, to: stages.Interview, reason: 'Review imported contact basis' }, morgan)
   await cmd('contact-basis', { application: moved.id, note: 'Applied through the old careers page' }, owner, 400)
   await cmd('contact-basis', { application: moved.id, attest: true, note: 'Applied through the old careers page; counsel confirmed we may continue' })
   await cmd('message', { application: moved.id, purpose: 'other', subject: 'Hello', body: 'Hello' })

@@ -16,7 +16,7 @@ function approvalState(x: D, w: D) {
 }
 
 export function Messages({ app, w, mutate }: { app: D; w: D; mutate: PageProps['mutate'] }) {
-  const list = w.messages.filter((m: D) => m.application === app.id)
+  const list = w.messages.filter((m: D) => m.application === app.id && !m.rejection)
   return <section className="card">
     <h3>Messages to the candidate</h3>
     <p><a href={`/capture/candidate/${app.candidate}`}>Captured outside email</a> · <a href="/capture">Your capture queue</a></p>

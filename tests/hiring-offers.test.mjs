@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { BUSINESS, harness } from './harness.mjs'
 import { RANGE, RUBRIC, hiringScenario } from './hiring-fixture.mjs'
+import { messageTemplateJob } from './message-template-flow.mjs'
 const b64 = text => Buffer.from(text).toString('base64')
 
 test('Lodge offers through native sessions and real D1', async t => {
@@ -21,12 +22,15 @@ test('Lodge offers through native sessions and real D1', async t => {
   await t.test('Headcount chains require every exact-term decision and preserve isolated configuration and new-job independence', () => checkWorkflowChains({ h, cmd, send, state, owner, manager, ivy }))
   await t.test('HIRE-002 local background authorization preserves exact review, native consent, restricted custody and lifecycle', checkBackgroundAuthorization)
   await t.test('HIRE-001 a human authorizes an exact signed HR packet and retries reuse it', checkHandoffReview)
-  let declineTemplate
   // Fair-chance journeys need an employer-adopted California notice. PRIV-001
   // independently proves the adoption and stale-version refusals.
   await cmd('cpra-notice', { categories: (await state()).cpraNotice.categories, confirmStatement: true })
 
-  await t.test('DISP-001 closes take a listed reason; a rejection schedules its template email, canceled on reopen or erasure', async () => {
+  await t.test('DISP-001 closes take a listed reason; only a due, approved rejection can be downloaded unsent', async t => {
+    const { h, cmd, send, state, owner, manager, ivy, approve, openJob } = await hiringScenario(t, { clock: '2037-03-06T14:59:57.000Z' })
+    const ownerEmail = (await state()).actor.email
+    const request = (id, cookie = manager) => send('/api/lodge/command/request-rejection-approval', { id, approver: ownerEmail }, cookie)
+    const download = (id, cookie = manager) => send('/api/lodge/download/message/' + id, undefined, cookie)
     // The employer's list, grouped; only the owner or a hiring admin keeps it.
     const listed = (await state(manager)).rejectionReasons
     assert.ok(listed.some(r => r.label === 'Lacks required certification' && r.group === 'rejected') && listed.some(r => r.id === 'other-offer' && r.group === 'withdrew'))
@@ -39,7 +43,7 @@ test('Lodge offers through native sessions and real D1', async t => {
     const template = { name: 'Standard decline', subject: 'Your application for {job_title}', body: 'Dear {candidate_name},\nThank you for applying. We will not move forward.\n{business_name}' }
     assert.equal((await send('/api/lodge/command/rejection-template', template, manager)).status, 403)
     assert.equal((await send('/api/lodge/command/rejection-template', { ...template, body: 'Pay was {salary}' }, owner)).status, 400)
-    declineTemplate = await cmd('rejection-template', template)
+    const declineTemplate = await cmd('rejection-template', template)
 
     const job = await openJob('Crane operator')
     const add = (name, mail) => cmd('candidate', { name, email: mail, source: 'Careers page', consentBasis: 'application', vacancy: job.id }, manager)
@@ -52,6 +56,7 @@ test('Lodge offers through native sessions and real D1', async t => {
     assert.equal((await send('/api/lodge/command/move', { application: second.id, to: 'withdrawn', closeReason: 'other-offer', send: 'now', template: declineTemplate.id }, manager)).status, 400, 'a withdrawal sends no rejection')
 
     // Reject the first with a two-business-day email; the second withdrew, without email.
+    await h.setTime('2037-03-06T14:59:58.000Z')
     await close({ closeReason: 'certification', reason: 'No NCCCO card', send: 'delay', businessDays: 2, template: declineTemplate.id })
     await cmd('move', { application: second.id, to: 'withdrawn', closeReason: 'other-offer', reason: 'Took a union job' }, manager)
     let s = await state(manager)
@@ -69,15 +74,25 @@ test('Lodge offers through native sessions and real D1', async t => {
     assert.equal(weekdays, 2)
     assert.ok(![0, 6].includes(new Date(local(scheduled.sendAt, {}) + 'T12:00:00Z').getUTCDay()))
     assert.deepEqual((await state(ivy)).rejectionEmails, [], 'an interviewer sees no rejection email')
+    const earlier = await request(scheduled.id)
+    assert.equal(earlier.status, 200, earlier.text)
+    await approve(earlier.value.id, owner)
+    assert.match((await download(scheduled.id)).text, /not due yet/)
 
     // Reopened before the send time: the email is canceled. Rejected again to send now: one live email, due.
     await cmd('reopen', { application: first.id, to: job.stages[1].id, reason: 'Card arrived' }, manager)
     assert.deepEqual((({ state, canceledReason }) => [state, canceledReason])((await state(manager)).rejectionEmails.find(m => m.id === scheduled.id)), ['canceled', 'Application reopened'])
+    assert.equal((await download(scheduled.id)).status, 409, 'reopening invalidates a previously approved rejection')
+    await h.setTime('2037-03-06T14:59:59.000Z')
     await close({ closeReason: 'certification', reason: 'Card expired', send: 'now', template: declineTemplate.id })
     s = await state(manager)
     const mine = s.rejectionEmails.filter(m => m.application === first.id)
     assert.deepEqual(mine.map(m => m.state), ['canceled', 'due-not-sent'], 'one live email; Lodge never calls it sent without a mailbox')
     assert.equal(mine[1].sendAt, mine[1].scheduledAt)
+    assert.equal((await request(mine[1].id)).status, 200)
+    const pending = await download(mine[1].id)
+    assert.equal(pending.status, 409)
+    assert.match(pending.text, /Only the exact approved text/)
 
     // Rejection reasons by job, for the people who run it.
     assert.equal((await send('/api/lodge/reports/rejections', undefined, ivy)).status, 403)
@@ -91,6 +106,90 @@ test('Lodge offers through native sessions and real D1', async t => {
     const receipt = await send('/api/lodge/delete-candidate', { candidate: (await state()).applications.find(a => a.id === third.id).candidate, confirm: 'Fern Ota', reason: 'Asked to be forgotten' }, owner)
     assert.equal(receipt.value.counts['rejection-email'], 1)
     assert.deepEqual((await state()).rejectionEmails.filter(m => m.application === third.id), [])
+
+    const { job: translatedJob, spanish } = await messageTemplateJob(cmd, ownerEmail, 'morgan@example.test')
+    const form = values => { const f = new FormData(); for (const [k, v] of Object.entries(values)) f.set(k, v); return f }
+    const applicant = { name: 'Lucía Cárdenas', email: 'lucia@example.test', noticeVersion: '1', consent: 'yes' }
+    const applied = await send('/jobs/' + spanish, form(applicant))
+    assert.equal(applied.status, 200, applied.text)
+    const code = applied.text.match(/LDG-[A-F0-9]{8}/)[0]
+    const application = (await state(manager)).applications.find(a => a.candidateName === applicant.name)
+    assert.equal(application.language, 'es')
+    const reject = (template, send = 'now') => cmd('move', { application: application.id, to: 'rejected', closeReason: 'skills', send, template, businessDays: 2 }, manager)
+    const currentRejection = async () => (await state(manager)).rejectionEmails.filter(m => m.application === application.id && m.state !== 'canceled').at(-1)
+    const wrongLanguage = await send('/api/lodge/command/move', { application: application.id, to: 'rejected', closeReason: 'skills', send: 'now', template: declineTemplate.id }, manager)
+    assert.equal(wrongLanguage.status, 409)
+    assert.match(wrongLanguage.text, /application language \(es\)/)
+    assert.equal((await state(manager)).applications.find(a => a.id === application.id).status, 'active')
+    assert.equal(await currentRejection(), undefined)
+    const subject = 'Decisión sobre tu solicitud para el equipo de construcción y gestión de obra – información del proceso'
+    const body = 'Hola Lucía Cárdenas:\nGracias por tu interés.\nExample Builders'
+    const spanishTemplate = await cmd('rejection-template', { name: 'Rechazo', language: 'es', subject, body: 'Hola {candidate_name}:\nGracias por tu interés.\n{business_name}' })
+    await h.setTime('2037-03-06T15:00:00.000Z')
+    await reject(spanishTemplate.id, 'delay')
+    const rejection = await currentRejection()
+    assert.equal(rejection.sendAt, '2037-03-10T14:00:00.000Z', 'Friday 10 a.m. becomes Tuesday 10 a.m. after the weekend and DST change')
+    await cmd('rejection-template', { ...spanishTemplate, subject: 'Texto nuevo', body: 'Este texto es para futuras solicitudes.' })
+    const unrelatedEmail = 'other.manager@example.test'
+    const unrelated = await h.member(unrelatedEmail, ['manager'])
+    assert.equal((await request(rejection.id, unrelated)).status, 404)
+    const ask = approver => send('/api/lodge/command/request-rejection-approval', { id: rejection.id, approver }, manager)
+    assert.deepEqual((await currentRejection()).approvers, [ownerEmail])
+    assert.equal((await ask(unrelatedEmail)).status, 409)
+    assert.equal((await ask('morgan@example.test')).status, 409, 'a non-owner cannot request their own approval')
+    assert.equal((await state()).messages.some(m => m.id === rejection.id), false, 'ineligible requests leave no draft')
+    const contactLevel = await cmd('permission-level', { name: 'Contact reviewer', permissions: ['contact'] })
+    await cmd('job-levels', { id: translatedJob.id, members: { [unrelatedEmail]: contactLevel.id } })
+    assert.ok((await currentRejection()).approvers.includes(unrelatedEmail))
+    const scoped = await ask(unrelatedEmail)
+    assert.equal(scoped.status, 200, scoped.text)
+    assert.equal((await state(unrelated)).approvals.find(a => a.id === scoped.value.id).terms.body, body)
+    await cmd('job-levels', { id: translatedJob.id, members: {} })
+    const lostAccess = await send('/api/lodge/command/decide-approval', { id: scoped.value.id, version: scoped.value.version, decision: 'approved', reason: 'Reviewed' }, unrelated)
+    assert.equal(lostAccess.status, 404, 'the named approver loses access when removed from the job')
+    assert.ok(!(await state(unrelated)).approvals.some(a => a.id === scoped.value.id))
+    const requested = await request(rejection.id)
+    assert.equal(requested.status, 200, requested.text)
+    await cmd('message', { id: rejection.id, application: application.id, purpose: 'rejection', subject, body: 'Different text' }, manager, 409)
+    const approval = (await state()).approvals.find(a => a.id === requested.value.id)
+    assert.deepEqual(approval.terms, { application: application.id, to: applicant.email, subject, body, rejection: { id: rejection.id, language: 'es' } })
+    const decide = version => send('/api/lodge/command/decide-approval', { id: approval.id, decision: 'approved', reason: 'Reviewed the exact Spanish text', version }, owner)
+    assert.equal((await decide('stale')).status, 409)
+    await h.setTime('2037-03-10T13:59:59.999Z')
+    assert.equal((await decide(approval.version)).status, 200)
+    const early = await download(rejection.id)
+    assert.equal(early.status, 409)
+    assert.match(early.text, /not due yet/)
+    await h.setTime(rejection.sendAt)
+    assert.equal((await currentRejection()).state, 'due-not-sent')
+    const exported = await download(rejection.id)
+    assert.equal(exported.status, 200, exported.text)
+    assert.equal(exported.headers.get('content-type'), 'message/rfc822')
+    assert.match(exported.headers.get('content-disposition'), /\.eml"/)
+    const [headers, encoded] = exported.text.split('\r\n\r\n')
+    assert.ok(headers.split('\r\n').includes('To: ' + applicant.email))
+    assert.ok(headers.split('\r\n').includes('X-Unsent: 1'))
+    const subjectLines = headers.match(/^Subject: [^\r\n]*(?:\r\n [^\r\n]*)*/m)[0].split('\r\n')
+    assert.ok(subjectLines.length > 1 && subjectLines.every(line => line.length <= 78), 'the Spanish subject is folded for mail clients')
+    const decodedSubject = subjectLines.map(line => Buffer.from(line.match(/=\?UTF-8\?B\?([^?]+)\?=/)[1], 'base64').toString('utf8')).join('')
+    assert.equal(decodedSubject, subject)
+    assert.equal(Buffer.from(encoded, 'base64').toString('utf8'), body.replaceAll('\n', '\r\n'))
+    assert.equal((await currentRejection()).state, 'due-not-sent', 'a download does not change the delivery state')
+    assert.equal((await download(rejection.id, unrelated)).status, 404)
+    const noContact = await cmd('permission-level', { name: 'No email access', permissions: ['reject'] })
+    await cmd('job-levels', { id: translatedJob.id, members: { 'morgan@example.test': noContact.id } })
+    const hidden = await currentRejection()
+    assert.deepEqual([hidden.to, hidden.subject, hidden.body, hidden.canReview], [undefined, undefined, undefined, false])
+    assert.ok(!(await state(manager)).messages.some(m => m.id === rejection.id))
+    assert.ok(!(await state(manager)).approvals.some(a => a.id === approval.id))
+    assert.equal((await download(rejection.id)).status, 404)
+    await cmd('job-levels', { id: translatedJob.id, members: {} })
+    const candidate = await h.member(applicant.email, ['interviewer'])
+    assert.equal((await send('/candidate/receipts/' + code + '/account/preferences', form({ preference: 'none' }), candidate)).status, 303)
+    const optedOut = await download(rejection.id)
+    assert.equal(optedOut.status, 409)
+    assert.match(optedOut.text, /withdrawn email contact permission/)
+    assert.match((await currentRejection()).blockedReason, /withdrawn email contact permission/)
   })
 
   await t.test('REVIEW-001 a review queue of new applications: the manager advances, rejects and skips; a reviewer only recommends', async () => {

@@ -17,7 +17,7 @@ import { RecordOverview } from './record'
 import { BlindIdentityValues, BlindResume, BlindReveals } from '../blind-review'
 
 /** The open application beside the board: who they are, then its record in tabs. */
-export function ApplicationPanel({ app, w, mutate, nav, close }: { app: D; close: () => void } & PageProps) {
+export function ApplicationPanel({ app, w, mutate, reload, nav, close }: { app: D; close: () => void } & PageProps) {
   const v = w.vacancies.find((x: D) => x.id === app.vacancy)
   const c = w.candidates.find((x: D) => x.id === app.candidate) ?? { name: app.candidateName }
   const tabs = ['Overview', 'Notes', 'Interviews', 'Scorecards', ...(app.manages ? ['Decisions'] : []), ...(w.references?.questionnaires.some((q: D) => q.application === app.id) && !app.manages ? ['References'] : []), 'Documents']
@@ -37,7 +37,7 @@ export function ApplicationPanel({ app, w, mutate, nav, close }: { app: D; close
         {app.blind && <BlindResume app={app} />}
         <BlindIdentityValues app={app} v={v} mutate={mutate} />
         <BlindReveals app={app} v={v} w={w} />
-        <RecordOverview app={app} v={v} c={c} w={w} mutate={mutate} />
+        <RecordOverview app={app} v={v} c={c} w={w} mutate={mutate} reload={reload} />
       </>}
       {tab === 'Notes' && <Notes app={app} w={w} mutate={mutate} />}
       {tab === 'Interviews' && <Interviews app={app} v={v} w={w} mutate={mutate} />}
