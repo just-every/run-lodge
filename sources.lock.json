@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1e77ef3902cb1e030c70ba20b5c3209576439a63cfb8e5d5da66b0a390e31901",
+      "sha256": "57dc4c0b6ba2eb5ce853b0698c700c7f4184f02756cc60777dc1761e5ef8fe66",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "58cfa4a6957bd4492a1d90783b5417c9cc9290bff32da4674b20605ad6489bcf",
+      "sha256": "57a99abe1126c46d8556d3ace5dd17b26e53bc4c65b130c5cf9226404b228d95",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "61ab1f9319786a5bfab491a87e55d79ba915e39e1345f0bbdc5350bc9df1d7af",
+      "sha256": "ad8e1618e2c3f11aac248369863745ab9b4e32a4b945a2ce593bf6d63b662a7d",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -451,7 +451,7 @@
       "executable": false
     },
     "native/android/app/src/androidTest/java/com/runeditrun/lodge/OfflineJourney.java": {
-      "sha256": "4ef88145ea2a5c78cb614d409eff45222581c2c17d04a00821696f5b076cd23a",
+      "sha256": "b70a779c087381022188fe55af3c448910857990f9ed199600c65ff4f98be986",
       "executable": false
     },
     "native/android/app/src/debug/AndroidManifest.xml": {
@@ -471,7 +471,7 @@
       "executable": false
     },
     "native/android/app/src/main/java/com/runeditrun/lodge/MainActivity.java": {
-      "sha256": "9802a571a770db6241b54aa26b2a35e641dc202c92775f648f0495d21d38c5ae",
+      "sha256": "44268c1dc3f5748c2bccd110aa8129f6cb12b09b4a477348b4e94fc191e0504e",
       "executable": false
     },
     "native/android/build.gradle": {
@@ -499,7 +499,7 @@
       "executable": false
     },
     "native/android/README.md": {
-      "sha256": "e5953a0f15a70f792fd50badeb0caa58c15214091244d2923e108e3a931fce75",
+      "sha256": "c4139af3393ed15f5eda55a53e60ec7984f4145aeecb0742306ad7c844143036",
       "executable": false
     },
     "native/android/settings.gradle": {
@@ -2039,7 +2039,7 @@
       "executable": false
     },
     "src/lodge/views/home.ts": {
-      "sha256": "bc3e6f05baa2e2610866e2e0a3948b0bc39a565c8a4a84e5ec254b83b703a7d7",
+      "sha256": "9a66649c554dc24d8d80942b77003658b8cf687261a97ca9ef747fdab9ed5901",
       "executable": false
     },
     "src/lodge/views/kits.ts": {
@@ -4395,7 +4395,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "4ebd09bcb877a77303d94af61555f60fd5a504f8b16e76b82ff9846e30a4ccf4",
+      "sha256": "e8063e93ad78ae8abf46bb12e1408823fd637fa702fa160b6e7abce686da387f",
       "executable": false
     },
     "src/ui/applications.tsx": {
@@ -4427,7 +4427,7 @@
       "executable": false
     },
     "src/ui/candidates.tsx": {
-      "sha256": "72ff4936ea4d3a36db24aadb7ddf0086c6a57c2336c3b0aa703741f0b2838867",
+      "sha256": "0c75bb26779e6262eb2b4fdf2398fbc692ac14078eb7b7d8124a3a63c573adf4",
       "executable": false
     },
     "src/ui/captures.ts": {
@@ -4459,7 +4459,7 @@
       "executable": false
     },
     "src/ui/decisions.tsx": {
-      "sha256": "1930bbaed143614f03cd81ff78670cb2ebf12723f45eb829cab5cf050fb85d8a",
+      "sha256": "ed075feb53967a8409cb4e014bba2f9439f8289daf6797462dc61cdf4017de5f",
       "executable": false
     },
     "src/ui/delay-analysis.tsx": {
@@ -4627,7 +4627,7 @@
       "executable": false
     },
     "src/ui/pipeline/panel.tsx": {
-      "sha256": "a15e9b20a58793e0aac8bdf2628badf6df93bb346812adc41d96a97a4ad61821",
+      "sha256": "632e6ec2c8f3efdba9ff907acb4da705b60c6f377e6354e1ca3e2bde6bb39d1b",
       "executable": false
     },
     "src/ui/pipeline/record.tsx": {
@@ -4687,7 +4687,7 @@
       "executable": false
     },
     "src/ui/review-queue.tsx": {
-      "sha256": "5eea2007f18a3a187bdb0b31390454095d0e421542f846da33fb510c29ea6a0a",
+      "sha256": "ef25a2836eb091b46de155f33aac92d79da0ce5cdd27c636053b84bbd64172d4",
       "executable": false
     },
     "src/ui/rules.tsx": {
@@ -4695,7 +4695,7 @@
       "executable": false
     },
     "src/ui/scorecards.tsx": {
-      "sha256": "a59728f68f5dcc6219341d9ead9850b3aa1ad7b17837528b79321f6fd8af44fd",
+      "sha256": "77acd559303378d082600f48b24807ba92a270aa4ed0155b4dad290747e3f16f",
       "executable": false
     },
     "src/ui/shared.tsx": {
@@ -4875,7 +4875,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "c2a5ae94375b0288f627d44fd992975356f0256a388a6ee40427a66efa1da73c",
+      "sha256": "4692b2caf4fa12c0ecf26deb0961aac84096a44d5fb170958f74e0ae573d141f",
       "executable": false
     },
     "tests/browser-runtime.mjs": {
@@ -5103,7 +5103,7 @@
       "executable": false
     },
     "tests/hiring-reports.test.mjs": {
-      "sha256": "7cb241ce59bdcc664212c88d18d6855409bdc533e4d331c58ed50e702b40d866",
+      "sha256": "69f64c7582dcaeb8bd43e3a66ecfe7f1d7d032ac3ac2f96c6765dc6b4e1a39aa",
       "executable": false
     },
     "tests/hiring-security.test.mjs": {
@@ -5179,7 +5179,7 @@
       "executable": false
     },
     "tests/mobile-native-journey.mjs": {
-      "sha256": "f588b3f1c43c26c541a5f5f49f71598b8dff8bd954e5fea1246465a2a52ad36e",
+      "sha256": "ffc187eae698e5ffc079eba53325a36ad9ec0456f2d172dd3e27ae9b2728e80e",
       "executable": false
     },
     "tests/mobile-offline-flow.mjs": {

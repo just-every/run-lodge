@@ -6,6 +6,7 @@ import android.test.InstrumentationTestCase;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.WebView;
 import android.widget.*;
 import org.json.JSONObject;
 import java.net.HttpURLConnection;
@@ -117,6 +118,27 @@ public final class OfflineJourney extends InstrumentationTestCase {
         getInstrumentation().waitForIdleSync();
         click("Continue to Your work");
     }
+    private WebView workspace(View view) {
+        if (view instanceof WebView) return (WebView) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                WebView found = workspace(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+    private void checkWorkspaceLink(String title, String path) throws Exception {
+        click(title);
+        String expected = data.getString("origin") + path;
+        until(() -> {
+            WebView work = workspace(activity.getWindow().getDecorView());
+            return work != null && expected.equals(work.getUrl());
+        });
+        click("Your work");
+        until(() -> has("Chase the roofing portfolio"));
+    }
     public void testWorkDashboard() throws Exception {
         signIn();
         String target = "Floor walk: synthetic-lodge-native with Tess Grout";
@@ -129,6 +151,12 @@ public final class OfflineJourney extends InstrumentationTestCase {
         assertTrue(has("Approve offer: Tiling lead"));
         assertTrue(has("Review applications: Roofing supervisor"));
         assertFalse(has("synthetic-lodge-native candidate"));
+        proof("dashboard");
+
+        checkWorkspaceLink("Scorecard for Tess Grout", "/app?application=" + data.getString("application") + "&panel=scorecards");
+        checkWorkspaceLink("Approve offer: Tiling lead", "/app?approval=" + data.getString("approval"));
+        checkWorkspaceLink("Review applications: Roofing supervisor", "/app?review=" + data.getString("review"));
+        checkWorkspaceLink(task, "/app?task=" + data.getString("task"));
 
         click(target);
         until(() -> has("Key take-aways"));
@@ -146,6 +174,7 @@ public final class OfflineJourney extends InstrumentationTestCase {
         assertFalse(has("Roofing supervisor"));
         assertTrue(has("Scorecard for Tess Grout"));
         assertTrue(has("Approve offer: Tiling lead"));
+        proof("dashboard-refreshed");
 
         control("offline");
         click("Refresh your work");
@@ -155,6 +184,12 @@ public final class OfflineJourney extends InstrumentationTestCase {
         click("Refresh your work");
         until(() -> has(target));
         assertFalse(has(task));
+
+        control("revoke");
+        click("Refresh your work");
+        until(() -> has("Access refused"));
+        assertFalse(has(target));
+        assertNull(new DraftVault(getInstrumentation().getTargetContext()).read());
     }
     public void testDraftOffline() throws Exception {
         signIn();

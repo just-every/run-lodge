@@ -97,23 +97,29 @@ test('Lodge reports through native sessions and real D1', async t => {
     // Job B: her follow-up, a draft offer not yet sent for approval, a candidate 15 days in stage and an interview still collecting times.
     const followUp = await cmd('task', { application: b1.id, note: 'Chase the portfolio', due: inDays(3).slice(0, 10), owner: 'hana@example.test' }, manager)
     await cmd('move', { application: b2.id, to: jobB.stages[1].id, reason: 'Phone screen passed' }, manager)
-    await cmd('offer', { application: b2.id, title: 'Plasterer', startDate: '2027-03-01', salary: { currency: 'USD', amount: 9500000, period: 'year' } }, manager)
+    const offerB = await cmd('offer', { application: b2.id, title: 'Plasterer', startDate: '2027-03-01', salary: { currency: 'USD', amount: 9500000, period: 'year' } }, manager)
     await cmd('interview', { application: b2.id, planItem: jobB.plan[0].id, participants: ['ivy@example.test'], slots: [inDays(5)] }, manager)
     await h.db.prepare("UPDATE l_records SET value=json_set(value,'$.at',?) WHERE kind='stage-event' AND json_extract(value,'$.application')=?").bind(inDays(-15), b1.id).run()
 
     const homeOf = async (cookie = hana) => { const r = await send('/api/lodge/home', undefined, cookie); assert.equal(r.status, 200, JSON.stringify(r.value)); return r.value }
+    assert.equal((await send('/api/lodge/home')).status, 401)
+    const otherInstallation = await harness()
+    try {
+      assert.equal((await otherInstallation.send('/api/lodge/home', undefined, hana)).status, 401, 'another installation refuses this session')
+      assert.equal((await send('/api/lodge/home', undefined, otherInstallation.owner)).status, 401, 'foreign session cannot open this home')
+    } finally { await otherInstallation.close() }
     const links = x => Object.fromEntries(['interviews', 'scorecards', 'approvals', 'reviews', 'mentions', 'tasks', 'offers', 'attention'].map(k => [k, x[k].map(i => i.link).sort()]))
     let home = await homeOf()
     assert.deepEqual(links(home), {
-      interviews: ['/app?kit=' + upcoming.id], scorecards: [a1, a2].map(a => '/app?application=' + a.id + '&panel=scorecards').sort(), approvals: ['/app?approval=' + approval.id],
-      reviews: ['/app?job=' + jobA.id, '/app?job=' + jobB.id].sort(), mentions: [], tasks: ['/app?task=' + followUp.id], offers: ['/app?application=' + b2.id], attention: ['/app?job=' + jobB.id],
+      interviews: ['/app?kit=' + upcoming.id], scorecards: ['/app?application=' + a1.id + '&panel=scorecards', '/app?kit=' + held.id], approvals: ['/app?approval=' + approval.id],
+      reviews: ['/app?review=' + jobA.id, '/app?review=' + jobB.id].sort(), mentions: [], tasks: ['/app?task=' + followUp.id], offers: ['/app?application=' + b2.id + '&offer=' + offerB.id], attention: ['/app?job=' + jobB.id],
     })
     assert.deepEqual(home.counts, { interviews: 1, scorecards: 2, approvals: 1, reviews: 2, mentions: 0, tasks: 1, offers: 1, attention: 1 })
     const late = home.scorecards.find(x => x.application === a2.id), review = home.scorecards.find(x => x.application === a1.id)
     assert.deepEqual([late.overdue, late.due, review.due], [true, new Date(Date.parse(inDays(-3)) + 3600000 + 24 * 3600000).toISOString(), null], 'due a day after the interview ends')
     assert.deepEqual([home.reviews.find(q => q.vacancy === jobB.id).remaining, home.offers[0].action, home.attention[0].stalled, home.attention[0].unscheduled, home.tasks[0].overdue], [1, 'request-approval', 1, 1, false])
     // Every link opens its exact item for her: the kit, the applications, the approval and the jobs.
-    assert.equal((await send('/api/lodge/kit/' + upcoming.id, undefined, hana)).status, 200)
+    for (const iv of [upcoming, held]) assert.equal((await send('/api/lodge/kit/' + iv.id, undefined, hana)).status, 200)
     const seen = await state(hana)
     assert.ok([a1, a2, b1, b2].every(x => seen.applications.some(a => a.id === x.id)) && seen.approvals.some(x => x.id === approval.id && x.status === 'pending'))
     assert.ok(seen.tasks.some(x => x.id === followUp.id))
@@ -125,7 +131,7 @@ test('Lodge reports through native sessions and real D1', async t => {
     for (const app of [a1, a2]) await cmd('scorecard', { application: app.id, ratings: { [safety.id]: 3 }, evidence: { [safety.id]: 'Even grout lines' }, recommendation: 'yes', takeaways: 'Careful finisher', submit: true }, hana)
     await cmd('review-recommendation', { application: a1.id, recommendation: 'yes' }, hana)
     home = await homeOf()
-    assert.deepEqual([home.counts.scorecards, links(home).reviews], [0, ['/app?job=' + jobB.id]])
+    assert.deepEqual([home.counts.scorecards, links(home).reviews], [0, ['/app?review=' + jobB.id]])
     await cmd('decide-approval', { id: approval.id, decision: 'approved', reason: 'Within range', version: (await state(hana)).approvals.find(x => x.id === approval.id).currentVersion }, hana)
     assert.equal((await homeOf()).counts.approvals, 0)
     await cmd('hiring-team', { id: jobB.id })

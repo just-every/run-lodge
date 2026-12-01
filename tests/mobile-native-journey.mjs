@@ -57,16 +57,16 @@ const other = await candidate(otherJob, 'Jo Lane')
 const alternateInterview = await book(job, alternate, 'hana', 3)
 const targetInterview = await book(job, target, 'hana', 5)
 await f.cmd('assign-reviewers', { application: target.id, reviewers: [address('hana')] }, f.manager)
-await f.cmd('task', { application: other.id, note: 'Chase the roofing portfolio', due: inDays(4).slice(0, 10), owner: address('hana') }, f.manager)
+const followUp = await f.cmd('task', { application: other.id, note: 'Chase the roofing portfolio', due: inDays(4).slice(0, 10), owner: address('hana') }, f.manager)
 const offer = await f.cmd('offer', { application: target.id, title: 'Tiling lead', startDate: inDays(60).slice(0, 10), salary: { currency: 'USD', amount: 9500000, period: 'year' } }, f.manager)
-await f.cmd('request-offer-approval', { id: offer.id, approver: address('hana') }, f.manager)
+const approval = await f.cmd('request-offer-approval', { id: offer.id, approver: address('hana') }, f.manager)
 let dashboard = true
 const server = createServer(async (req, res) => {
   try {
     const path = req.url
     let value
-    if (path === '/fixture') value = dashboard ? { origin, cookie: hana, interview: targetInterview.id } : { origin, cookie: f.ivy }
-    else if (/^\/proof-(offline|conflict|uncertain|confirmed|revoked)$/.test(path)) {
+    if (path === '/fixture') value = dashboard ? { origin, cookie: hana, interview: targetInterview.id, application: target.id, approval: approval.id, review: otherJob.id, task: followUp.id } : { origin, cookie: f.ivy }
+    else if (/^\/proof-(dashboard|dashboard-refreshed|offline|conflict|uncertain|confirmed|revoked)$/.test(path)) {
       if (evidence) {
         await mkdir(evidence, { recursive: true })
         for (const width of [1440, 390]) {
@@ -100,7 +100,7 @@ const server = createServer(async (req, res) => {
     } else if (path === '/role' || path === '/restore-role') {
       await f.cmd('member', { email: address('ivy'), name: 'Ivy Chen', roles: path === '/role' ? ['employee'] : ['interviewer'] }); value = {}
     } else if (path === '/revoke') {
-      await f.h.db.prepare('UPDATE oa_sessions SET revoked_at=1 WHERE operator_id IN (SELECT id FROM oa_operators WHERE email=?)').bind(address('ivy')).run(); value = {}
+      await f.h.db.prepare('UPDATE oa_sessions SET revoked_at=1 WHERE operator_id IN (SELECT id FROM oa_operators WHERE email=?)').bind(address(dashboard ? 'hana' : 'ivy')).run(); value = {}
     } else if (path === '/stats') {
       const rows = (await f.h.db.prepare("SELECT kind,value FROM l_records WHERE kind IN ('scorecard','audit')").all()).results
       value = { submitted: rows.filter(r => r.kind === 'scorecard' && JSON.parse(r.value).status === 'submitted').length, audits: rows.filter(r => r.kind === 'audit' && JSON.parse(r.value).action === 'scorecard-submitted').length }

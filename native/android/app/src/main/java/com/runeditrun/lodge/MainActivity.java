@@ -98,12 +98,24 @@ public final class MainActivity extends Activity {
         EditText address = input("Installation or sign-in link", api == null ? "" : api.origin, 1);
         address.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         button("Sign in", () -> {
+            String url = address.getText().toString().trim();
             try {
-                LodgeApi chosen = new LodgeApi(address.getText().toString().trim());
-                if (api == null || !api.origin.equals(chosen.origin)) { clear(); CookieManager.getInstance().removeAllCookies(null); }
-                api = chosen;
-                getPreferences(0).edit().putString("origin", api.origin).commit();
-                signIn(address.getText().toString().trim());
+                LodgeApi chosen = new LodgeApi(url);
+                if (api != null && api.origin.equals(chosen.origin)) {
+                    signIn(url);
+                    return;
+                }
+                clear();
+                busy = true;
+                CookieManager cookies = CookieManager.getInstance();
+                cookies.removeAllCookies(removed -> {
+                    cookies.flush();
+                    if (isDestroyed()) return;
+                    api = chosen;
+                    getPreferences(0).edit().putString("origin", api.origin).commit();
+                    busy = false;
+                    signIn(url);
+                });
             } catch (Exception error) { status.setText("Use a valid HTTPS installation address or its sign-in link."); }
         });
         if (api != null) {
@@ -176,12 +188,20 @@ public final class MainActivity extends Activity {
     private void loadHome() {
         if (api == null) { settings(); return; }
         showHome(null, "Loading your work…");
-        work(() -> {
-            LodgeApi.Reply reply = api.request("/api/lodge/home", null);
-            if (denied(reply)) return;
-            if (reply.code != 200) throw new IllegalStateException();
-            runOnUiThread(() -> showHome(reply.body, ""));
-        }, () -> showHome(null, "Unable to load your work. Check your connection and refresh."));
+        work(this::readHome, this::homeUnavailable);
+    }
+    private void readHome() throws Exception {
+        LodgeApi.Reply reply = api.request("/api/lodge/home", null);
+        if (denied(reply)) return;
+        if (reply.code != 200) throw new IllegalStateException();
+        String session = api.identity();
+        runOnUiThread(() -> {
+            if (saved != null && !saved.optString("session").equals(session)) clear();
+            showHome(reply.body, "");
+        });
+    }
+    private void homeUnavailable() {
+        showHome(null, "Unable to load your work. Check your connection and refresh.");
     }
     private void showHome(JSONObject home, String notice) {
         start("Your work");
@@ -252,18 +272,30 @@ public final class MainActivity extends Activity {
                 detail = item.optInt("stalled") + " stalled · " + item.optInt("unscheduled") + " unscheduled";
                 break;
         }
-        String link = item.optString("link", "");
+        String link = item.isNull("link") ? "" : item.optString("link");
         Uri target = Uri.parse(link);
-        if (target.isRelative() && target.getAuthority() == null && "/app".equals(target.getEncodedPath())) {
+        boolean workspaceLink = target.isRelative() && target.getAuthority() == null && "/app".equals(target.getEncodedPath());
+        String heading = title;
+        if ("mention".equals(item.optString("kind"))) {
+            button(title, () -> openMention(item.optString("id"), heading, workspaceLink ? link : ""));
+        } else if (workspaceLink) {
             String kit = target.getQueryParameter("kit");
-            String heading = title;
             button(title, () -> {
-                if (kit != null && kit.equals(cachedInterviewId())) checkAccess();
-                else if (kit != null && !kit.isEmpty()) selectKit(kit);
+                if (kit != null && !kit.isEmpty()) selectKit(kit);
                 else openWorkLink(heading, link);
             });
         } else label(title);
         if (!detail.isEmpty()) label(detail);
+    }
+    private void openMention(String id, String title, String link) {
+        showHome(null, "Marking the mention as read…");
+        work(() -> {
+            LodgeApi.Reply reply = api.request("/api/lodge/command/alert-read", new JSONObject().put("id", id));
+            if (reply.code == 401) { denied(reply); return; }
+            if (reply.code != 200 && reply.code != 404) throw new IllegalStateException();
+            if (reply.code == 200 && !link.isEmpty()) runOnUiThread(() -> openWorkLink(title, link));
+            else readHome();
+        }, this::homeUnavailable);
     }
     private void openWorkLink(String title, String link) {
         start(title, false);
@@ -304,6 +336,7 @@ public final class MainActivity extends Activity {
         return false;
     }
     private void selectKit(String id) {
+        if (id.equals(cachedInterviewId())) { checkAccess(); return; }
         if (saved == null) { openKit(id); return; }
         start("Replace private draft?");
         label("Discard the cached kit and its private draft before opening this kit?");
@@ -381,7 +414,7 @@ public final class MainActivity extends Activity {
                 recommendation.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
                     public void onNothingSelected(AdapterView<?> parent) {}
                     public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                        if (!values[position].equals(saved.optString("recommendation"))) saveField("recommendation", values[position], null);
+                        if (saved != null && !values[position].equals(saved.optString("recommendation"))) saveField("recommendation", values[position], null);
                     }
                 });
                 watch(input("Key take-aways", saved.optString("takeaways"), 3), "takeaways", null);

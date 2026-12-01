@@ -48,21 +48,21 @@ export function home(w: Data, now = Date.now()) {
     if (!(a.reviewers ?? []).includes(me) && !held) return []
     if (w.scorecards.some((c: Data) => c.application === a.id && c.author === me && c.status === 'submitted')) return []
     const due = held ? new Date(Date.parse(held.start) + held.durationMinutes * 60000 + dueHours * 3600000).toISOString() : null
-    return [{ kind: 'scorecard', id: a.id, interview: held?.id ?? null, title: held ? held.title : 'Application review', due, overdue: !!due && Date.parse(due) < now, ...about(a), link: link({ application: a.id, panel: 'scorecards' }) }]
+    return [{ kind: 'scorecard', id: a.id, interview: held?.id ?? null, title: held ? held.title : 'Application review', due, overdue: !!due && Date.parse(due) < now, ...about(a), link: held ? link({ kit: held.id }) : link({ application: a.id, panel: 'scorecards' }) }]
   }).sort((x: Data, y: Data) => (x.due ?? '9').localeCompare(y.due ?? '9'))
 
   const approvals = w.approvals.filter((x: Data) => x.status === 'pending' && x.approver === me && x.currentVersion === x.version)
     .map((x: Data) => ({ kind: 'approval', id: x.id, subjectKind: x.subjectKind, title: x.terms.title ?? x.terms.subject, requestedBy: x.requestedBy, at: x.requestedAt, link: link({ approval: x.id }) }))
 
   const reviews = (w.reviewQueues ?? []).filter((q: Data) => q.remaining > 0)
-    .map((q: Data) => ({ kind: 'review', id: q.vacancy, vacancy: q.vacancy, job: q.title, remaining: q.remaining, link: link({ job: q.vacancy }) }))
+    .map((q: Data) => ({ kind: 'review', id: q.vacancy, vacancy: q.vacancy, job: q.title, remaining: q.remaining, link: link({ review: q.vacancy }) }))
 
   const tasks = w.tasks.filter((t: Data) => t.owner === me && t.status === 'open')
     .map((t: Data) => ({ kind: 'task', id: t.id, title: t.note, taskKind: t.kind, due: t.due, overdue: t.due < today, ...about(t.application ? app(t.application) : undefined), link: link({ task: t.id }) }))
 
   // A draft waits on the people who run the job unless its current terms are with an approver.
   const offers = w.offers.filter((o: Data) => o.status === 'draft' && (o.approvedNow || !(o.approval?.status === 'pending' && o.approval.version === o.version)))
-    .map((o: Data) => ({ kind: 'offer', id: o.id, title: o.title, action: o.approvedNow ? 'record-outcome' : 'request-approval', ...about(app(o.application)), link: link({ application: o.application }) }))
+    .map((o: Data) => ({ kind: 'offer', id: o.id, title: o.title, action: o.approvedNow ? 'record-outcome' : 'request-approval', ...about(app(o.application)), link: link({ application: o.application, offer: o.id }) }))
 
   const mentions = (w.alerts ?? []).filter((x: Data) => x.event === 'mention' && !x.read)
     .map((x: Data) => ({ kind: 'mention', id: x.id, title: x.title, text: x.detail, by: x.by, at: x.at, textOnly: x.textOnly, ...(x.application ? about(app(x.application)) : {}), link: x.link }))

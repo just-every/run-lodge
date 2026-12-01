@@ -23,7 +23,7 @@ export function ReviewQueue({ v, w, mutate, open }: { v: D; open: (id: string) =
   const documents = app.blind ? [] : applicationDocuments(app, w)
   const resumes = documents.filter((d: D) => d.kind === 'resume')
   const reviews = q.reviews.filter((r: D) => r.application === app.id)
-  return <section className="card review-queue" aria-label="Review queue">
+  return <section id={'review-' + v.id} className="card review-queue" aria-label="Review queue">
     <h3>Review queue <Status>{count(q.remaining, 'application')} to review</Status></h3>
     <h4><button className="link" onClick={() => open(app.id)}>{app.candidateName}</button></h4>
     <p className="meta">{[app.source, `received ${when(app.submittedAt) || app.submittedAt}`].filter(Boolean).join(' · ')}</p>
