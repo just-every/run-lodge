@@ -36,6 +36,7 @@ function PostForm({ v, w, post, mutate }: { v: D; w: D; post?: D; mutate: PagePr
       <Field label="LinkedIn Company Page ID" name="linkedInCompany" defaultValue={post?.feeds?.linkedin?.companyId} required={false} hint="LinkedIn also requires a description of at least 100 characters and accepts up to seven locations." />
       <Field label="LinkedIn job poster email" name="linkedInEmail" type="email" defaultValue={post?.feeds?.linkedin?.email} required={false} />
       <Field label="Indeed account email" name="indeedEmail" type="email" defaultValue={post?.feeds?.indeed?.email} required={false} hint="Use offices named with a US city and state abbreviation, such as Denver, CO, or Remote (US)." />
+      <small>Indeed’s standard XML intake requires every public careers listing. Confirm eligibility with Indeed before submitting this opt-in feed.</small>
     </fieldset>
     {extra.length > 0 && <fieldset className="wide"><legend>Extra questions on this post</legend>
       {extra.map(q => <Check key={q.id} name={'ask-' + q.id} label={q.versions.at(-1).text} defaultChecked={post?.questions?.some((x: D) => x.question === q.id)} />)}</fieldset>}

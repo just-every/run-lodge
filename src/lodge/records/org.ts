@@ -63,7 +63,7 @@ export function office(s: State, a: Actor, b: Data) {
 /** What still uses a department or office: jobs, their openings, members and sub-departments. */
 function users(s: State, kind: 'department' | 'office', id: string) {
   const key = kind === 'department' ? 'departmentId' : 'officeId'
-  const jobs = s.scan('vacancy').filter(v => v[key] === id || (kind === 'office' && (v.openings ?? []).some((o: Data) => o.officeId === id)))
+  const jobs = s.scan('vacancy').filter(v => v[key] === id || (kind === 'office' && (v.locations?.includes(id) || (v.openings ?? []).some((o: Data) => o.officeId === id))))
   const grantKey = kind === 'department' ? 'grantDepartments' : 'grantOffices'
   const members = s.scan('member').filter(m => m[key] === id || (m[grantKey] ?? []).includes(id))
   const children = kind === 'department' ? s.scan('department').filter(d => d.parent === id) : []

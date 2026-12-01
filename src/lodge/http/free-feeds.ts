@@ -1,4 +1,5 @@
 import type { State } from '../core/state'
+import { EMPLOYMENT_TYPES } from '../core/labels'
 import { taggedJobPath, type FreeBoard } from '../careers/free-feeds'
 import { freeFeedListings, indeedLocation, type Listing } from '../records/posts'
 import { publicPay } from '../records/pay-transparency'
@@ -16,6 +17,7 @@ function descriptionHtml(text: string) {
 type Range = ReturnType<typeof publicPay>['ranges'][number]
 const LINKEDIN_PERIOD: Record<string, string> = { year: 'YEARLY', month: 'MONTHLY', hour: 'HOURLY' }
 const LINKEDIN_TYPE: Record<string, string> = { 'full-time': 'FULL_TIME', 'part-time': 'PART_TIME', contract: 'CONTRACT' }
+const INDEED_TYPE: Record<string, string> = { 'full-time': 'fulltime', 'part-time': 'parttime' }
 const LINKEDIN_MODE: Record<string, string> = { onsite: 'On-site', hybrid: 'Hybrid', remote: 'Remote' }
 const INDEED_MODE: Record<string, string> = { onsite: '', hybrid: 'Hybrid remote', remote: 'Fully remote' }
 
@@ -46,7 +48,8 @@ function linkedInJob(l: Listing, company: string, url: string, pay: ReturnType<t
 
 function indeedJobs(l: Listing, company: string, url: string, pay: ReturnType<typeof publicPay>) {
   const date = l.post!.history.find((event: { status: string }) => event.status === 'live').at
-  const description = descriptionHtml([pay.text, l.description].filter(Boolean).join('\n\n'))
+  const employment = INDEED_TYPE[l.v.employmentType]
+  const description = descriptionHtml([!employment && `Employment type: ${EMPLOYMENT_TYPES[l.v.employmentType]}`, pay.text, l.description].filter(Boolean).join('\n\n'))
   return pay.ranges.map((r, i) => {
     const { city, state } = indeedLocation(r.location, l.v.workMode)!
     const salary = `$${(r.min / 100).toFixed(2)} - $${(r.max / 100).toFixed(2)} per ${r.period}`
@@ -54,7 +57,7 @@ function indeedJobs(l: Listing, company: string, url: string, pay: ReturnType<ty
       xml('referencenumber', [l.v.id, l.id, l.offices[i]].join('-')) + xml('requisitionid', l.v.id) + xml('url', url) +
       xml('company', company) + xml('sourcename', company) + xml('city', city) + xml('state', state) + xml('country', 'US') +
       xml('email', l.post!.feeds.indeed.email) + xml('description', description) + xml('salary', salary) +
-      xml('jobtype', l.v.employmentType.replace('-', '')) + xml('remotetype', INDEED_MODE[l.v.workMode]) + '</job>'
+      xml('jobtype', employment ?? '') + xml('remotetype', INDEED_MODE[l.v.workMode]) + '</job>'
   }).join('')
 }
 

@@ -58,6 +58,12 @@ test('ATTR-003 opted-in posts serve LinkedIn and Indeed XML and receive attribut
   await status(primary, 'live')
   await status(secondary, 'live')
   assert.deepEqual(await counts(), [2, 3], 'LinkedIn lists each post, and Indeed lists each post and location')
+  await cmd('delete-org', { kind: 'office', id: sparks.id }, h.owner, 409)
+  for (const board of boards) {
+    const foreign = await h.mf.dispatchFetch('https://other-employer.example.test/jobs/feeds/' + board + '.xml')
+    assert.equal(foreign.status, 404, 'unknown hostnames cannot read the installation feed')
+    assert.ok(!(await foreign.text()).includes(job.title))
+  }
 
   const linkedin = await feed('linkedin'), indeed = await feed('indeed')
   const linked = linkedin.find(node => get(node, 'title') === primary.title)
@@ -81,16 +87,19 @@ test('ATTR-003 opted-in posts serve LinkedIn and Indeed XML and receive attribut
   const sparksListing = indeed.find(node => get(node, 'city') === 'Sparks')
   assert.equal(get(sparksListing, 'salary'), '$24.50 - $28.75 per hour')
   assert.equal((await send('/jobs/' + primary.slug)).status, 404, 'board-only posts stay off the hosted board')
-  assert.equal((await send('/jobs/' + hosted.slug + '?source=Indeed')).status, 404, 'a tag cannot opt a post in')
+  const tagged = (post, source) => '/jobs/' + post.slug + '?source=' + source + '&feed=free'
+  assert.equal((await send('/jobs/' + hosted.slug + '?source=Indeed')).status, 200, 'ordinary campaign URLs still open the hosted post')
+  assert.equal((await send(tagged(hosted, 'Indeed'))).status, 404, 'a tag cannot opt a post in')
 
   const sources = ['LinkedIn Limited Listing', 'Indeed (organic)']
   for (const [i, url] of [get(linked, 'applyUrl'), get(organic, 'url')].entries()) {
     const applyUrl = new URL(url), path = applyUrl.pathname + applyUrl.search
     assert.equal(applyUrl.origin, h.origin)
-    assert.equal(path, '/jobs/' + primary.slug + '?source=' + ['LinkedIn', 'Indeed'][i])
+    assert.equal(path, tagged(primary, ['LinkedIn', 'Indeed'][i]))
+    const action = 'action="' + path.replace('&', '&amp;') + '"'
     const page = await send(path)
     assert.equal(page.status, 200)
-    assert.ok(page.text.includes('action="' + path + '"'))
+    assert.ok(page.text.includes(action))
     const data = new FormData()
     for (const [key, value] of Object.entries({
       name: 'Feed applicant ' + i, email: 'feed-applicant-' + i + '@example.test',
@@ -99,7 +108,7 @@ test('ATTR-003 opted-in posts serve LinkedIn and Indeed XML and receive attribut
     })) data.set(key, value)
     const refused = await send(path, data)
     assert.equal(refused.status, 400)
-    assert.ok(refused.text.includes('action="' + path + '"'), 'a form refusal preserves the board tag')
+    assert.ok(refused.text.includes(action), 'a form refusal preserves the board tag')
     data.set('consent', 'yes')
     assert.equal((await send(path, data)).status, 200)
   }
@@ -115,7 +124,7 @@ test('ATTR-003 opted-in posts serve LinkedIn and Indeed XML and receive attribut
   assert.equal(get((await feed('indeed')).find(node => get(node, 'title') === 'Packing lead'), 'referencenumber'), get(organic, 'referencenumber'))
   await status(secondary, 'paused')
   assert.deepEqual(await counts(), [1, 1])
-  assert.equal((await send('/jobs/' + secondary.slug + '?source=Indeed')).status, 404)
+  assert.equal((await send(tagged(secondary, 'Indeed'))).status, 404)
   await status(secondary, 'live')
   assert.deepEqual(await counts(), [2, 3], 'reopening the paused post restores its entries')
   await status(secondary, 'closed')
@@ -132,6 +141,7 @@ test('ATTR-003 opted-in posts serve LinkedIn and Indeed XML and receive attribut
 
   await cmd('vacancy-privacy', { id: job.id, confidential: true, publicTitle: 'Neutral public title' })
   assert.deepEqual(await counts(), [0, 0], 'confidential jobs stay off both feeds even with a neutral title')
+  assert.equal((await send(tagged(primary, 'Indeed'))).status, 404)
   await cmd('vacancy-privacy', { id: job.id, confidential: false })
   await cmd('vacancy-internal', { id: job.id, internalOnly: true }, manager)
   assert.deepEqual(await counts(), [0, 0], 'internal-only jobs stay off both feeds')
@@ -147,7 +157,11 @@ test('ATTR-003 opted-in posts serve LinkedIn and Indeed XML and receive attribut
   const pending = (await state()).approvals.find(a => a.subjectId === job.id && a.status === 'pending')
   assert.ok(pending)
   assert.deepEqual(await counts(), [0, 0], 'an open job with changed, unapproved terms leaves both feeds')
+  await status(primary, 'paused')
+  await cmd('post-status', { vacancy: job.id, post: primary.id, status: 'live' }, manager, 409)
   await approve(pending.id)
+  assert.deepEqual(await counts(), [0, 0], 'approval does not undo the pause')
+  await status(primary, 'live')
   assert.deepEqual(await counts(), [1, 1], 'approval restores both entries')
 
   await cmd('unpublish', { id: job.id, reason: 'Review the opening' }, manager)
@@ -156,7 +170,7 @@ test('ATTR-003 opted-in posts serve LinkedIn and Indeed XML and receive attribut
   assert.deepEqual(await counts(), [1, 1])
   await cmd('close-vacancy', { id: job.id, reason: 'Filled' }, manager)
   assert.deepEqual(await counts(), [0, 0])
-  assert.equal((await send('/jobs/' + primary.slug + '?source=LinkedIn')).status, 404)
+  assert.equal((await send(tagged(primary, 'LinkedIn'))).status, 404)
 })
 
 test('Lodge hiring flows through native sessions and real D1', async t => {

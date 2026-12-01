@@ -6,5 +6,6 @@ export const FREE_FEEDS = {
   indeed: { label: 'Indeed (organic)', tag: 'Indeed', path: '/jobs/feeds/indeed.xml' },
 } as const
 
-export const boardFromTag = (tag: string | undefined) => FREE_BOARDS.find(board => FREE_FEEDS[board].tag === tag)
-export const taggedJobPath = (slug: string, board: FreeBoard) => '/jobs/' + slug + '?source=' + FREE_FEEDS[board].tag
+export const boardFromTag = (tag: string | undefined, feed: string | undefined) =>
+  feed === 'free' ? FREE_BOARDS.find(board => FREE_FEEDS[board].tag === tag) : undefined
+export const taggedJobPath = (slug: string, board: FreeBoard) => '/jobs/' + slug + '?source=' + FREE_FEEDS[board].tag + '&feed=free'

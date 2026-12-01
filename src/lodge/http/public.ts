@@ -207,15 +207,17 @@ publicPages.post('/jobs/receipt', async c => recoverPage(c, await load(c.env.DB)
 publicPages.get('/jobs/:slug', async c => {
   const s = await load(c.env.DB)
   const slug = c.req.param('slug')
-  const board = boardFromTag(c.req.query('source'))
+  const board = boardFromTag(c.req.query('source'), c.req.query('feed'))
   const l = board ? (await freeFeedListings(s, board, undefined, slug))[0] : listingBySlug(s, 'careers', slug)
   if (!l) return notFound()
   const shown = shownJob(s, l)
   const reviewed = await currentJobPosting(s, l)
   const structured = reviewed ? `<script type="application/ld+json">${safeStructuredJson(jobPostingData(s, l, reviewed, runtimeBindings(c.env).AUTH_ORIGIN))}</script>` : ''
   const details = reviewed ? `<section aria-label="Reviewed listing details"><h2>Listing details</h2><p>${esc(reviewed.employerName)} · <a href="${esc(reviewed.employerUrl)}">Employer website</a></p><p>Posted ${esc(reviewed.datePosted)} · Listing expires ${esc(reviewed.validThrough)}</p>${reviewed.addresses.map((x: Data) => `<p>${esc(s.get('office', x.officeId).name)}: ${esc([x.streetAddress, x.addressLocality, x.addressRegion, x.postalCode, x.addressCountry].join(', '))}</p>`).join('')}${l.v.workMode === 'remote' ? `<p>Remote applicant countries: ${esc(reviewed.applicantCountries.join(', '))}</p>` : ''}</section>` : ''
-  const alternatives = listings(s, 'careers').filter(x => x.v.id === l.v.id)
-  const languages = alternatives.length > 1 ? `<nav aria-label="${esc(shown.language && shown.language !== 'en' ? uiCopy(l.post!).language : 'Language')}">${alternatives.map(x => `<a href="/jobs/${esc(x.slug)}" lang="${esc(x.post?.language ?? 'en')}">${esc(new Intl.DisplayNames([x.post?.language ?? 'en'], { type: 'language' }).of(x.post?.language ?? 'en'))}</a>`).join(' · ')}</nav>` : ''
+  const alternatives = board
+    ? (await freeFeedListings(s, board, [l.v])).filter(x => x.id === l.id || x.post!.language !== l.post!.language)
+    : listings(s, 'careers', [l.v])
+  const languages = alternatives.length > 1 ? `<nav aria-label="${esc(shown.language && shown.language !== 'en' ? uiCopy(l.post!).language : 'Language')}">${alternatives.map(x => `<a href="${esc(board ? taggedJobPath(x.slug, board) : '/jobs/' + x.slug)}" lang="${esc(x.post?.language ?? 'en')}">${esc(new Intl.DisplayNames([x.post?.language ?? 'en'], { type: 'language' }).of(x.post?.language ?? 'en'))}</a>`).join(' · ')}</nav>` : ''
   return page(shown.title, structured + languages + form({ ...shown, customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), board ? taggedJobPath(l.slug, board) : undefined, undefined, cpraFor(s, l)) + details, 200, undefined, shown.language ?? 'en')
 })
 
@@ -237,7 +239,7 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
   const s = await load(c.env.DB)
   // ATTR-012: the slug names the job's own page or one of its live posts on this destination.
   const slug = c.req.param('slug') ?? ''
-  const board = embed ? undefined : boardFromTag(c.req.query('source'))
+  const board = embed ? undefined : boardFromTag(c.req.query('source'), c.req.query('feed'))
   const l = board ? (await freeFeedListings(s, board, undefined, slug))[0] : listingBySlug(s, embed ? 'embed' : 'careers', slug)
   if (!l) return embed ? page('Not found', '<h1>This role is not available</h1>', 404, embed) : notFound()
   if (board) door = { ...door, source: FREE_FEEDS[board].label, entry: FREE_FEEDS[board].label, sourceType: 'job-board' }

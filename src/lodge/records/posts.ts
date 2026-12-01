@@ -109,7 +109,7 @@ export function jobPost(s: State, a: Actor, b: Data) {
 }
 
 /** A post goes live, pauses or closes on its own; going live needs the job published on its approved terms. */
-export function postStatus(s: State, a: Actor, b: Data) {
+export async function postStatus(s: State, a: Actor, b: Data) {
   const v = live(s, a, b.vacancy)
   const post = (v.posts ?? []).find((p: Data) => p.id === b.post)
   requireThat(post, 'Post not found', 404)
@@ -117,6 +117,9 @@ export function postStatus(s: State, a: Actor, b: Data) {
   const status = oneOf(b.status, ['live', 'paused', 'closed'] as const, 'Post status')
   if (status === 'live') {
     requireThat(v.status === 'open', 'Publish the job first; its posts go live on its approved terms', 409)
+    requireThat(await approvedNow(s, 'vacancy', v), 'Going live needs a current approval of this job’s terms', 409)
+    const problems = payProblems(s, v)
+    requireThat(!problems.length, problems.join('; '), 409)
     locations(s, v, post.locations)
     feedSettings(s, v, post, post.feeds ?? {})
     requireTranslation(s, v, post)
@@ -167,7 +170,7 @@ export const listingById = (s: State, destination: Destination, id: string) => l
 
 /** A board reads only explicitly opted-in posts whose current terms remain approved. */
 export async function freeFeedListings(s: State, board: FreeBoard, vacancies?: Data[], slug?: string) {
-  const selected = listings(s, board, vacancies).filter(l => l.post?.feeds?.[board] && (!slug || slug === l.slug))
+  const selected = listings(s, board, vacancies).filter(l => l.post?.feeds?.[board] && (slug === undefined || slug === l.slug))
   const eligible = await Promise.all(selected.map(async l => {
     if (board === 'indeed' && !l.offices.every(id => indeedLocation(s.get('office', id).name, l.v.workMode))) return false
     return approvedNow(s, 'vacancy', l.v)
