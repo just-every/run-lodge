@@ -19,7 +19,9 @@ you exported and found empty. Download the resumes while you have access
 and put each file at `resumes/<attachment ID>/<filename>`, using the exact
 `id` and `filename` from its attachment row. You can omit the temporary
 `url` values after downloading. Lodge reads the ZIP locally and matches
-files by attachment ID and name. The journal retains unchanged originals
+files by attachment ID and name. A resume with an application ID stays on
+that application, and its candidate ID must match. A resume with only a
+candidate ID stays on the candidate profile. The journal retains unchanged originals
 for supported files. When the import kit removes credentials or signed URL
 parameters from a JSON file, the journal records its hash and marks the
 original bytes unavailable. Resume downloads always use the file bytes from
@@ -35,7 +37,8 @@ The application history preserves the source status, but all jobs and
 applications stay inert. Recruiter and interviewer IDs are attribution only.
 Lodge applies the business's retention period from the candidate's last
 source activity or creation date. The preview flags undated candidates for
-retention review.
+retention review. Replaying the same ZIP returns its existing batch and
+preserves the original retention decisions and any later edits.
 
 The API uses the same `/api/lodge/import/preview` and `/api/lodge/import/commit`
 routes as Workable. Send `source: "greenhouse"`, `filename` and `base64`,

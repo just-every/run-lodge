@@ -1,16 +1,30 @@
-# Move in from Workable
+# Move in from Workable or Greenhouse
 
-Bring your Workable history. Preview the full export first; nothing is written
-until you commit that exact preview.
+Bring your hiring history into Lodge. The owner previews the package and
+commits the exact review.
 
-## Get the export
+## Prepare a Greenhouse snapshot
+
+From an authorized Harvest V3 snapshot, combine the pages for each collection
+into one JSON array. Put `jobs.json`, `candidates.json` and `applications.json`
+at the ZIP root. Add `scorecards.json` and `attachments.json` when available.
+Put each downloaded resume at `resumes/<attachment ID>/<filename>` using the
+ID and filename from its attachment record.
+
+On **Move in**, select **Greenhouse** and upload the snapshot ZIP. The preview
+reports missing resumes and rows that need correction. A committed import
+keeps jobs and applications as history. Resumes stay on their source
+application or candidate profile, and only the owner can read the imported
+scorecards. Lodge reads the ZIP offline.
+
+## Get the Workable export
 
 Ask Workable support for the **full data export** ZIP. The candidate CSV report
 is not enough: it leaves out resumes and files.
 
 ## Preview, then commit
 
-Open **Move in**, choose the **Workable export ZIP** and press **Preview
+Open **Move in**, select the source, upload its ZIP and press **Preview
 package**. The preview writes nothing. It shows how many records it read, how
 many it will import and how many it set aside, with the reason for each row set
 aside, resumes named but missing, files that match no candidate and what is not
@@ -20,7 +34,7 @@ Press **Commit this exact preview** to import exactly what you saw. Committing
 the same package again creates nothing new. A batch that stops part way can be
 resumed from **Import batches**.
 
-## What comes across
+## What comes across from Workable
 
 | Workable | Lodge |
 |---|---|
@@ -32,7 +46,7 @@ resumed from **Import batches**.
 
 Imported records never grant access, send anything or reopen a job.
 
-## Move open applications into a live job
+## Move open Workable applications into a live job
 
 Imported applications are history until you move them. On this screen the
 owner prepares the live job first (stages, rubric, interview plan and terms),

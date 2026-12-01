@@ -46,7 +46,11 @@ async function planFor(db: D1Database, a: Actor, b: Data, state: State) {
     ? await buildGreenhouse(filename, bytes, timestamp => retentionUntil(state, undefined, timestamp))
     : await buildWorkable(filename, bytes, retentionUntil(state), new Date().toISOString().slice(0, 10), template)
   const ctx = context(db, a, source, fence)
-  return { report: built.report, ctx, plan: await planD1Import(built.source, built.mapping, ctx) }
+  const plan = await planD1Import(built.source, built.mapping, ctx)
+  // A new retention policy changes the preview, while the same ZIP still
+  // belongs to the first reviewed job and its original retention decisions.
+  const packageKey = 'packageSha256' in built.source ? `${ctx.mappingVersion}:${built.source.packageSha256}` : null
+  return { report: built.report, ctx, plan, packageKey }
 }
 
 const kitError = (error: unknown) => {
@@ -64,9 +68,12 @@ export async function imports(db: D1Database, a: Actor, op: string, b: Data, sta
       return { plan: summary(plan), report }
     }
     if (op === 'commit') {
-      const { plan, report, ctx } = await planFor(db, a, b, state)
-      requireThat(b.fingerprint === plan.fingerprint, 'The package or mapping changed since your preview; preview it again', 409)
-      const job = await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: b.fingerprint, operationKey: b.fingerprint })
+      const { plan, report, ctx, packageKey } = await planFor(db, a, b, state)
+      // The fingerprint key also recognizes exact replays of earlier batches.
+      const prior = packageKey && await db.prepare('SELECT id,fingerprint FROM ik_jobs WHERE destination=? AND principal_id=? AND namespace=? AND mapping_version=? AND operation_key IN (?,?) ORDER BY rowid LIMIT 1')
+        .bind(ctx.destination, a.id, ctx.namespace, ctx.mappingVersion, packageKey, plan.fingerprint).first<{ id: string; fingerprint: string }>()
+      requireThat(b.fingerprint === plan.fingerprint || (prior && b.fingerprint === prior.fingerprint), 'The package or mapping changed since your preview; preview it again', 409)
+      const job = prior || await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: plan.fingerprint, operationKey: packageKey ?? plan.fingerprint })
       return { job: await applyD1ImportBatches(job.id, ctx), report }
     }
     requireThat(typeof b.id === 'string', 'Choose an import batch')

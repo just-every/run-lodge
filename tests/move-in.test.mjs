@@ -247,8 +247,13 @@ test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, rep
     }
     await cmd('correct-candidate', { id: lee.id, name: 'Lee Moreno', email: 'lee.updated@example.test', reason: 'Corrected address' })
     await h.setTime('2026-10-13T00:02:00Z')
+    await cmd('business', { ...BUSINESS, retentionDays: 400 })
+    const updatedPreview = await importAt('preview', pkg)
+    assert.equal(updatedPreview.status, 200)
+    assert.notEqual(updatedPreview.value.plan.fingerprint, plan.fingerprint, 'the new default is reflected in a fresh review')
     const afterEdit = (await recordSnapshot(h)).filter(r => r.kind !== 'audit'), journalAfter = await jobs()
     assert.equal((await importAt('commit', { ...pkg, fingerprint: plan.fingerprint })).value.job.id, id)
+    assert.equal((await importAt('commit', { ...pkg, fingerprint: updatedPreview.value.plan.fingerprint })).value.job.id, id)
     assert.deepEqual((await recordSnapshot(h)).filter(r => r.kind !== 'audit'), afterEdit, 'replay preserves the already edited record')
     assert.deepEqual(await jobs(), journalAfter)
 

@@ -14,14 +14,18 @@ export async function greenhousePage(browser, { root, origin }) {
       const at = '2026-10-05T13:00:00.000Z'
       const pkg = zip([
         json('jobs', [{ id, name: title, status: 'closed' }]),
-        json('candidates', [{ id, first_name: 'Lee', last_name: `Moreno ${width}`, created_at: at }]),
+        json('candidates', [{ id, first_name: 'Lee', last_name: `Moreno ${width}`, created_at: at }, { id: id + 1, first_name: 'Pat', last_name: `Vale ${width}`, created_at: at }]),
         json('applications', [{ id, job_id: id, candidate_id: id, stage_id: 1, stage_name: 'Onsite', status: 'rejected' }]),
         json('attachments', [
           { id, application_id: id, candidate_id: id, filename: 'resume.txt', type: 'resume' },
           { id: id + 1, application_id: id, candidate_id: id, filename: 'missing.txt', type: 'resume' },
+          { id: id + 2, application_id: null, candidate_id: id, filename: 'profile-resume.txt', type: 'resume' },
+          { id: id + 3, application_id: null, candidate_id: id + 1, filename: 'pat-resume.txt', type: 'resume' },
         ]),
         json('scorecards', [{ id, application_id: id, status: 'complete', candidate_rating: 'yes', notes: 'Source interview feedback' }]),
         { name: `resumes/${id}/resume.txt`, bytes: Buffer.from('Original resume bytes\r\n') },
+        { name: `resumes/${id + 2}/profile-resume.txt`, bytes: Buffer.from('Original profile resume bytes\r\n') },
+        { name: `resumes/${id + 3}/pat-resume.txt`, bytes: Buffer.from('Original candidate-only resume bytes\r\n') },
       ])
       const tab = name => page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name, exact: true }).click()
       await tab('Move in')
@@ -38,6 +42,10 @@ export async function greenhousePage(browser, { root, origin }) {
       await page.getByRole('button', { name: 'Commit this exact preview' }).click()
       await page.getByText(/Import completed/).waitFor()
       await tab('Candidates')
+      const candidateHref = await page.getByRole('row').filter({ hasText: `Pat Vale ${width}` }).getByRole('link', { name: 'pat-resume.txt' }).getAttribute('href')
+      const candidateDownload = await context.request.get(origin + candidateHref)
+      assert.equal(candidateDownload.status(), 200)
+      assert.equal(await candidateDownload.text(), 'Original candidate-only resume bytes\r\n')
       await page.getByRole('button', { name: title, exact: true }).click()
       await page.getByText(/Imported from Greenhouse at “Onsite” with status rejected/).waitFor()
       await page.getByRole('tab', { name: 'Scorecards' }).click()
@@ -47,6 +55,10 @@ export async function greenhousePage(browser, { root, origin }) {
       const download = await context.request.get(origin + href)
       assert.equal(download.status(), 200)
       assert.equal(await download.text(), 'Original resume bytes\r\n')
+      const profileHref = await page.getByRole('link', { name: 'profile-resume.txt', exact: true }).getAttribute('href')
+      const profileDownload = await context.request.get(origin + profileHref)
+      assert.equal(profileDownload.status(), 200)
+      assert.equal(await profileDownload.text(), 'Original profile resume bytes\r\n')
     } finally { await context.close() }
   }
 }
