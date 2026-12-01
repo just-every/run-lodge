@@ -6,6 +6,7 @@ import android.test.InstrumentationTestCase;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.WebView;
 import android.widget.*;
 import org.json.JSONObject;
 import java.net.HttpURLConnection;
@@ -61,10 +62,11 @@ public final class OfflineJourney extends InstrumentationTestCase {
         return false;
     }
     private void click(String text) throws Exception {
-        until(() -> has(text));
-        getInstrumentation().runOnMainSync(() -> {
-            for (TextView v : texts()) if (v instanceof Button && v.getText().toString().equals(text)) { v.performClick(); return; }
-            fail("Missing button: " + text);
+        until(() -> {
+            for (TextView v : texts()) {
+                if (v instanceof Button && v.getText().toString().equals(text)) return v.performClick();
+            }
+            return false;
         });
         SystemClock.sleep(500);
     }
@@ -110,12 +112,90 @@ public final class OfflineJourney extends InstrumentationTestCase {
         control("proof-" + state);
         getInstrumentation().runOnMainSync(() -> activity.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE));
     }
-    public void testDraftOffline() throws Exception {
+    private void signIn() throws Exception {
         edit("Installation or sign-in link", data.getString("origin"));
         click("Sign in");
+        until(() -> has("Continue to Your work"));
         getInstrumentation().runOnMainSync(() -> CookieManager.getInstance().setCookie(data.optString("origin"), data.optString("cookie")));
         getInstrumentation().waitForIdleSync();
-        click("Continue to assigned kits");
+        click("Continue to Your work");
+    }
+    private WebView workspace(View view) {
+        if (view instanceof WebView) return (WebView) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                WebView found = workspace(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+    private void checkWorkspaceLink(String title, String path) throws Exception {
+        click(title);
+        String expected = data.getString("origin") + path;
+        until(() -> {
+            WebView work = workspace(activity.getWindow().getDecorView());
+            return work != null && expected.equals(work.getUrl());
+        });
+        click("Your work");
+        until(() -> has("Chase the roofing portfolio"));
+    }
+    public void testWorkDashboard() throws Exception {
+        signIn();
+        String target = "Floor walk: synthetic-lodge-native with Tess Grout";
+        String alternate = "Floor walk: synthetic-lodge-native with Marin Vale";
+        String task = "Chase the roofing portfolio";
+        until(() -> has(task));
+        assertTrue(has(target));
+        assertTrue(has(alternate));
+        assertTrue(has("Scorecard for Tess Grout"));
+        assertTrue(has("Approve offer: Tiling lead"));
+        assertTrue(has("Review applications: Roofing supervisor"));
+        assertFalse(has("synthetic-lodge-native candidate"));
+        proof("dashboard");
+
+        checkWorkspaceLink("Scorecard for Tess Grout", "/app?application=" + data.getString("application") + "&panel=scorecards");
+        checkWorkspaceLink("Approve offer: Tiling lead", "/app?approval=" + data.getString("approval"));
+        checkWorkspaceLink("Review applications: Roofing supervisor", "/app?review=" + data.getString("review"));
+        checkWorkspaceLink(task, "/app?task=" + data.getString("task"));
+
+        click(target);
+        until(() -> has("Key take-aways"));
+        assertTrue(has("Tess Grout · synthetic-lodge-native"));
+        assertFalse(has("Marin Vale"));
+        JSONObject kit = new DraftVault(getInstrumentation().getTargetContext()).read().getJSONObject("kit");
+        assertEquals(data.getString("interview"), kit.getJSONObject("interview").getString("id"));
+
+        click("Your work");
+        until(() -> has(task));
+        control("remove-home-work");
+        click("Refresh your work");
+        until(() -> has(target) && !has(task));
+        assertFalse(has(alternate));
+        assertFalse(has("Roofing supervisor"));
+        assertTrue(has("Scorecard for Tess Grout"));
+        assertTrue(has("Approve offer: Tiling lead"));
+        proof("dashboard-refreshed");
+
+        control("offline");
+        click("Refresh your work");
+        until(() -> has("Unable to load your work"));
+        assertFalse(has(target));
+        control("online");
+        click("Refresh your work");
+        until(() -> has(target));
+        assertFalse(has(task));
+
+        control("revoke");
+        click("Refresh your work");
+        until(() -> has("Access refused"));
+        assertFalse(has(target));
+        assertNull(new DraftVault(getInstrumentation().getTargetContext()).read());
+    }
+    public void testDraftOffline() throws Exception {
+        signIn();
+        click("Assigned kits");
         until(() -> has("synthetic-lodge-native"));
         click("Floor walk: synthetic-lodge-native");
         until(() -> has("Key take-aways"));

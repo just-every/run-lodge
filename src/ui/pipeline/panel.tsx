@@ -17,11 +17,11 @@ import { RecordOverview } from './record'
 import { BlindIdentityValues, BlindResume, BlindReveals } from '../blind-review'
 
 /** The open application beside the board: who they are, then its record in tabs. */
-export function ApplicationPanel({ app, w, mutate, close, nav }: { app: D; close: () => void } & PageProps) {
+export function ApplicationPanel({ app, w, mutate, nav, close }: { app: D; close: () => void } & PageProps) {
   const v = w.vacancies.find((x: D) => x.id === app.vacancy)
   const c = w.candidates.find((x: D) => x.id === app.candidate) ?? { name: app.candidateName }
   const tabs = ['Overview', 'Notes', 'Interviews', 'Scorecards', ...(app.manages ? ['Decisions'] : []), ...(w.references?.questionnaires.some((q: D) => q.application === app.id) && !app.manages ? ['References'] : []), 'Documents']
-  const [tab, setTab] = useState(nav.panel ?? 'Overview')
+  const [tab, setTab] = useState(nav.panel && tabs.includes(nav.panel) ? nav.panel : 'Overview')
   const id = (t: string) => `panel-${t.toLowerCase()}`
   return <section className="app-panel" aria-label={`Application of ${c.name}`}>
     <header className="app-head">

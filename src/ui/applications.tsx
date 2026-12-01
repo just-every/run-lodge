@@ -47,6 +47,6 @@ export function Applications(props: PageProps) {
       <BulkActions v={job} w={w} reload={props.reload} selection={selection} setSelection={setSelection} />
       <Activity v={job} apps={apps} w={w} open={open} />
     </div>
-    {app && <ApplicationPanel key={app.id} app={app} {...props} close={() => go('Applications', { job: job.id, app: '' })} />}
+    {app && <ApplicationPanel key={app.id + (nav.panel ?? '')} app={app} {...props} close={() => go('Applications', { job: job.id, app: '' })} />}
   </div>
 }

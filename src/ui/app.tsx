@@ -36,7 +36,7 @@ import { businessZone } from '../lodge/core/time'
 import { AgencyPortal } from './agency-portal'
 
 /** Where the workspace is: the screen, and on it the open application, the job on the board and the open vacancy. */
-export interface Nav { tab: string; app: string | null; job: string | null; vacancy: string | null; panel?: 'Scorecards' }
+export interface Nav { tab: string; app: string | null; job: string | null; vacancy: string | null; panel?: 'Scorecards' | 'Decisions' }
 export type Target = Partial<Omit<Nav, 'tab'>>
 
 export function App() {
@@ -50,18 +50,27 @@ export function App() {
     try { setW(await call('state')); setError('') }
     catch (e) { setW(undefined); setError((e as Error).message); throw e }
   }
-  // HOME-001 links name the exact work item: ?application=, ?job=, ?approval= or ?task= (a kit keeps its own URL).
+  // HOME-001 links select the workspace screen and scroll to the work item.
   const [focus, setFocus] = useState<string | null>(null)
   function follow(href: string) {
     const q = new URLSearchParams(new URL(href, location.origin).search), at = (k: string) => q.get(k)
+    const application = at('application'), offer = at('offer'), review = at('review'), job = at('job')
     setKit(at('kit')); setNotice(''); scrollTo({ top: 0 })
     history.replaceState(null, '', at('kit') ? '/app?kit=' + encodeURIComponent(at('kit')!) : at('report') === 'cohort' ? '/app?report=cohort' : '/app')
     if (at('report') === 'cohort') setNav(n => ({ ...n, tab: 'Cohort report' }))
     if (at('settings')) setNav(n => ({ ...n, tab: 'Settings', app: at('application'), job: null, panel: undefined }))
-    else if (at('application')) setNav(n => ({ ...n, tab: 'Applications', app: at('application'), job: null, panel: at('panel') === 'scorecards' ? 'Scorecards' : undefined }))
-    else if (at('job')) setNav(n => ({ ...n, tab: 'Applications', job: at('job'), app: '' }))
+    else if (application) {
+      const panel = offer ? 'Decisions' : at('panel') === 'scorecards' ? 'Scorecards' : undefined
+      setNav(n => ({ ...n, tab: 'Applications', app: application, job: null, panel }))
+      if (offer) setFocus('offer-' + offer)
+      else if (panel === 'Scorecards') setFocus('your-scorecard-' + application)
+    }
+    else if (review || job) {
+      setNav(n => ({ ...n, tab: 'Applications', job: review ?? job, app: '', panel: undefined }))
+      if (review) setFocus('review-' + review)
+    }
     else if (at('approval')) { setNav(n => ({ ...n, tab: 'Approvals' })); setFocus('approval-' + at('approval')) }
-    else if (at('candidate')) setNav(n => ({ ...n, tab: 'Candidates' }))
+    else if (at('candidate')) { setNav(n => ({ ...n, tab: 'Candidates' })); setFocus('candidate-' + at('candidate')) }
     else if (at('task')) { setNav(n => ({ ...n, tab: 'Overview' })); setFocus('task-' + at('task')) }
   }
   useEffect(() => {

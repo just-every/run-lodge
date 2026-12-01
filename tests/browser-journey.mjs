@@ -141,6 +141,11 @@ export async function journey(browser, root, origin, width, evidence) {
     const title = `Site supervisor ${width}`, person = `Dana Whitfield ${width}`
     // Keep scheduled interviews ahead of the live browser clock so the calendar door remains visible.
     const futureDate = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
+    const homeOf = async ({ context }) => {
+      const response = await context.request.get(origin + '/api/lodge/home')
+      assert.equal(response.status(), 200)
+      return response.json()
+    }
 
     // Manager: the vacancy, its rubric and plan, then an approval request.
     await tab(manager.page, 'Vacancies')
@@ -214,12 +219,28 @@ export async function journey(browser, root, origin, width, evidence) {
     await manager.page.getByRole('button', { name: 'Schedule', exact: true }).click()
     await manager.page.getByRole('link', { name: 'Download calendar invitation (.ics)' }).waitFor()
 
-    // HOME-001: the interviewer's home lists the interview (its kit) and the scorecard due, each linking to its exact item.
+    // HOME-001: follow the exact task and scorecard from the interviewer's work.
+    const application = (await current(manager.context, origin)).applications.find(a => a.candidateName === person)
+    const followUp = await api(manager.context, origin, 'task', { application: application.id, note: 'Bring the site notes', due: futureDate(7), owner: 'interviewer@dev.localhost' })
+    const work = await homeOf(interviewer)
+    await interviewer.page.goto(origin + work.tasks.find(t => t.id === followUp.id).link)
+    const task = interviewer.page.locator('#task-' + followUp.id)
+    await task.getByText('Bring the site notes').waitFor()
+    await task.getByRole('button', { name: 'Done', exact: true }).click()
+    await task.waitFor({ state: 'detached' })
+
+    await interviewer.page.goto(origin + work.reviews.find(q => q.id === application.vacancy).link)
+    const queue = interviewer.page.getByRole('region', { name: 'Review queue' })
+    await queue.getByRole('button', { name: person }).waitFor()
+    assert.equal(await queue.evaluate(el => el.getBoundingClientRect().top < innerHeight), true, 'the review link shows the queue in the viewport')
+
     await interviewer.page.reload(); await tab(interviewer.page, 'Overview')
     await interviewer.page.getByRole('link', { name: `Site walk with ${person}`, exact: false }).waitFor()
     await shot(interviewer.page, evidence, 'home', width)
     await interviewer.page.getByRole('link', { name: 'Scorecard for ' + person, exact: false }).click()
     await interviewer.page.getByRole('button', { name: 'Open ' + person, pressed: true }).waitFor()
+    await interviewer.page.getByRole('tab', { name: 'Scorecards', selected: true }).waitFor()
+    await interviewer.page.getByRole('heading', { name: 'Your scorecard', exact: false }).waitFor()
 
     // Interviewer: sees only this application and submits an independent scorecard.
     await interviewer.page.reload(); await tab(interviewer.page, 'Applications')
@@ -235,8 +256,8 @@ export async function journey(browser, root, origin, width, evidence) {
     await shot(interviewer.page, evidence, 'scorecard', width)
     // KIT-001: the interviewer opens the interview's kit from its invitation link at this width.
     const interviewerState = await current(interviewer.context, origin)
-    const application = interviewerState.applications.find(a => a.candidateName === person)
-    const kitFor = interviewerState.interviews.find(i => i.application === application?.id && i.status === 'scheduled')
+    const assignedApplication = interviewerState.applications.find(a => a.candidateName === person)
+    const kitFor = interviewerState.interviews.find(i => i.application === assignedApplication?.id && i.status === 'scheduled')
     assert.ok(kitFor, 'the scheduled interview belongs to this application')
     await interviewer.page.goto(origin + '/app?kit=' + kitFor.id)
     await interviewer.page.getByRole('heading', { name: 'Interview kit: Site walk' }).waitFor()
@@ -302,18 +323,21 @@ export async function journey(browser, root, origin, width, evidence) {
     await manager.page.getByLabel('Approver').selectOption('approver@dev.localhost')
     await manager.page.getByRole('button', { name: 'Request offer approval' }).click(); await saved(manager.page)
 
-    await approver.page.reload(); await tab(approver.page, 'Approvals')
-    await approver.page.getByLabel('Decision').selectOption('approved')
-    await approver.page.getByLabel('Reason').fill('Within the approved range')
-    await approver.page.getByRole('button', { name: 'Record decision' }).click()
+    const requested = (await homeOf(approver)).approvals.find(a => a.subjectKind === 'offer')
+    await approver.page.goto(origin + requested.link)
+    const approval = approver.page.locator('#approval-' + requested.id)
+    await approval.getByLabel('Decision').selectOption('approved')
+    await approval.getByLabel('Reason').fill('Within the approved range')
+    await approval.getByRole('button', { name: 'Record decision' }).click()
     await approver.page.getByText('Nothing is waiting for you.').waitFor()
 
-    await manager.page.reload(); await tab(manager.page, 'Applications')
-    await manager.page.getByRole('button', { name: 'Open ' + person }).click()
-    await record(manager.page, 'Decisions')
-    await manager.page.getByLabel('Outcome').selectOption('accepted')
-    await manager.page.getByLabel('Note', { exact: true }).fill('Accepted by phone')
-    await manager.page.getByRole('button', { name: 'Record outcome' }).click()
+    const offerWork = (await homeOf(manager)).offers.find(o => o.application === application.id)
+    await manager.page.goto(origin + offerWork.link)
+    const offer = manager.page.locator('#offer-' + offerWork.id)
+    await manager.page.getByRole('tab', { name: 'Decisions', selected: true }).waitFor()
+    await offer.getByLabel('Outcome').selectOption('accepted')
+    await offer.getByLabel('Note', { exact: true }).fill('Accepted by phone')
+    await offer.getByRole('button', { name: 'Record outcome' }).click()
     await manager.page.getByRole('link', { name: 'Recorded acceptance (JSON)' }).waitFor()
     await shot(manager.page, evidence, 'offer-accepted', width)
 

@@ -74,7 +74,7 @@ export function ScorecardForm(props: Props) {
   const { rubric, mine, writing } = scoring(props)
   if (!writing) return null
   const notes = w.notes.filter((n: D) => n.application === app.id)
-  return <section className="scoring">
+  return <section id={'your-scorecard-' + app.id} className="scoring">
     <h3>Your scorecard <span className="nowrap">(rubric version {rubric.version})</span></h3>
     <Form label="Save scorecard" onSubmit={x => mutate('scorecard', { application: app.id, interview: mine?.interview ?? undefined, submit: x.submit === true, recommendation: x.recommendation || undefined, takeaways: x.takeaways, notes: x.notes, ratings: Object.fromEntries(rubric.criteria.map((k: D) => [k.id, x['rating-' + k.id] || null])), evidence: Object.fromEntries(rubric.criteria.map((k: D) => [k.id, x['evidence-' + k.id]])) })}>
       {rubric.criteria.map((k: D) => <fieldset key={k.id} className="wide"><legend>{k.name}</legend><p className="hint">{k.description}</p>
