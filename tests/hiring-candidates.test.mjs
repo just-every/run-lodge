@@ -13,7 +13,7 @@ import { checkMessageTemplates } from './message-template-flow.mjs'
 
 async function expectSubmissionThrottle(submitInvalid) {
   assert.equal((await submitInvalid()).status, 400, 'an invalid submission is initially refused as invalid')
-  // Bound the work if throttling breaks without pinning the configured limit.
+  // Bound the work if throttling breaks and leave room for an hour to roll over.
   for (let attempt = 0; attempt < 200; attempt++) {
     const { status } = await submitInvalid()
     if (status === 429) return
@@ -379,9 +379,7 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
 })
 
 test('Candidate intake, job setup and reviewed bulk flows through real HTTP and D1', async t => {
-  // Keep the board and form bursts within one rate-limit window.
-  const clock = new Date().toISOString()
-  const { h, cmd, send, state, owner, manager, approver, ivy, ian, approve, openJob } = await hiringScenario(t, { clock })
+  const { h, cmd, send, state, owner, manager, approver, ivy, ian, approve, openJob } = await hiringScenario(t)
   const vacancy = await openJob('Closed site supervisor', 'Brooklyn, NY')
   await cmd('candidate', { name: 'Dana Whitfield', email: 'dana@example.test', source: 'Application page', consentBasis: 'application', vacancy: vacancy.id }, manager)
   await cmd('close-vacancy', { id: vacancy.id, reason: 'Role filled before the event journey' }, manager)

@@ -5,8 +5,8 @@ import { businessHarness } from './harness.mjs'
 export const RANGE = { currency: 'USD', min: 9000000, max: 11000000, period: 'year' }
 export const RUBRIC = [{ name: 'Site safety', description: 'Describes how they ran safety on a past site' }, { name: 'Scheduling', description: 'Explains a schedule they recovered' }]
 
-export async function hiringScenario(t, options) {
-  const h = await businessHarness(options)
+export async function hiringScenario(t) {
+  const h = await businessHarness()
   t.after(() => h.close())
   const { command: cmd, state, owner } = h
   const manager = await h.member('morgan@example.test', ['manager'], 'Morgan Lee')

@@ -5099,11 +5099,11 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "8d40a918731c77ddfac0a2fdafdb4dc74053ca305e99f30da3c87d5f55884f76",
+      "sha256": "748e9ec4d9672e5007114b067c719772dbd61d6cb2a4ae0bd81426309cfa484b",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {
-      "sha256": "da34387099e266d879530801499b0589f2c5b973693d45d7262c37abca27bf92",
+      "sha256": "7683c76cd19bd00ee6ff6578e80adc490661660110a2d847f53bd160d64efb49",
       "executable": false
     },
     "tests/hiring-offers.test.mjs": {
