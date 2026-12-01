@@ -15,7 +15,7 @@ import { connectorSummary } from '../connectors/views'
 import { referralsView, employerReferrals } from '../referrals/views'
 import { employerAgencies } from '../agency/views'
 import { fieldProjection, fieldResult } from './fields'
-import { blindResult } from '../core/blind'
+import { blindFor, blindResult } from '../core/blind'
 import { blindProjection } from './blind-review'
 import { canSeeProposal, sourceRecord } from './proposals'
 import type { State } from '../core/state'
@@ -23,6 +23,7 @@ import { isCompliance, isComplianceOnly, canSeeCompliance, isAgency, cleared, te
 import { requireThat, scope, type Actor, type Data } from '../core/types'
 import { latestApproval, versionOf } from '../records/approvals'
 import { duplicateSuggestions, transferredFrom } from '../records/candidates'
+import { canCaptureProspect } from '../records/prospect-capture'
 import { panel, summary, versioned } from '../records/scorecards'
 import { funnel, history } from '../records/pipeline'
 import { rangeCheck } from '../records/offers'
@@ -162,6 +163,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     const vacancy = s.all('vacancy').find(v => v.id === app.vacancy)
     const manages = !!vacancy && managesVacancy(a, vacancy)
     const cards = s.all('scorecard').filter(c => c.application === app.id)
+    const capture = !a.agent && vacancy && manages && can(s, a, vacancy, 'contact') && !blindFor(s, a, app) ? s.find('prospect-capture', app.id) : undefined
     return {
       ...app, candidateItinerary: undefined, manages, candidateName: s.all('candidate').find(c => c.id === app.candidate)?.name ?? 'Unknown', history: history(s, app.id),
       // The source applications' stage histories travel with a transfer; their scorecards stay with their own job's panel.
@@ -170,6 +172,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
       scorecardSummary: summary(s, app, visibleCards),
       // CRM-008: the list entry the source text resolves to (null while unmapped).
       sourceEntry: sourceOf(s, app.source),
+      ...(capture ? { prospectCapture: { pageUrl: capture.pageUrl, selectedText: capture.selectedText, consentNote: capture.consentNote } } : {}),
     }
   })
   const interviews = s.all('interview').filter(i => appIds.has(i.application)).map((i): Data => {
@@ -193,6 +196,7 @@ export async function workspaceRecords(s: State, a: Actor, env?: Bindings) {
     members: s.all('member').map(m => admin ? m : { email: m.email, name: m.name, roles: m.roles, active: m.active }),
     referrals: !a.agent && s.find('business', 'main') ? referralsView(s, a, env ?? ({} as Bindings)) : null, referralReviews: employerReferrals(s, a),
     vacancies, agencies: employerAgencies(s, a),
+    prospectCaptureJobs: vacancies.filter(v => canCaptureProspect(s, a, s.get('vacancy', v.id))).map(({ id, title }) => ({ id, title })),
     // Kickoffs: admins see all; a manager sees their own and those behind the jobs they run.
     kickoffs: s.all('kickoff').filter(k => admin || k.author === scope(a) || managed.some(v => v.id === k.vacancy)),
     candidateItineraries: (await Promise.all(applications.map(app => itinerarySettings(s, a, app)))).filter(Boolean),

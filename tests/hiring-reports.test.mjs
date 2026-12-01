@@ -198,6 +198,22 @@ test('Lodge reports through native sessions and real D1', async t => {
     assert.deepEqual([r.rule, r.hires.filter(x => x.candidateName === 'Ada Stone').map(x => [x.name, x.credit.kind, x.attributedTo])], ['first-touch', [['Spring job fair', 'sourcer', early.id], ['Spring job fair', 'sourcer', early.id]]])
     assert.deepEqual([hiresOf(r), credits(r)], [{ 'Spring job fair': 2, 'Employee referral': 1 }, [['sourcer', 'suki@example.test', 2], ['employee', 'kim.lee@example.test', 1]]])
     await cmd('source-settings', { onMerge: 'own' })
+
+    const browserJob = await openJob('Browser sourcing role')
+    await cmd('hiring-team', { id: browserJob.id, sourcers: ['suki@example.test'] })
+    const draft = { vacancy: browserJob.id, pageUrl: 'https://profiles.example.test/capture', selectedText: 'Stone and tile installer', name: 'Browser Prospect', consentNote: 'Asked to be considered' }
+    const preview = await send('/api/lodge/prospect-capture/preview', draft, suki)
+    assert.equal(preview.status, 200)
+    const saved = await send('/api/lodge/prospect-capture/save', { ...draft, stamp: preview.value.stamp }, suki)
+    assert.equal(saved.status, 201)
+    assert.equal(saved.value.application, null, 'a sourcer cannot open the saved application')
+    const [captured] = (await state(manager)).applications.filter(x => x.vacancy === browserJob.id)
+    await hire(captured, browserJob.title)
+    r = await report()
+    const browserHire = r.hires.find(x => x.application === captured.id)
+    assert.deepEqual([browserHire.name, browserHire.credit.kind, browserHire.credit.who], ['Sourced: extension', 'sourcer', 'suki@example.test'])
+    assert.equal(r.bySource.find(x => x.name === 'Sourced: extension').hires, 1)
+    assert.ok(credits(r).some(([kind, who, hires]) => kind === 'sourcer' && who === 'suki@example.test' && hires === 2))
   })
 
   await t.test('OPS-001 the complete audit: every event in a period, searched and exported whole by admins; corrections are new events; erasure leaves no personal text', async () => {

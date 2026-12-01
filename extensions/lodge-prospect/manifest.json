@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Lodge Prospect Capture",
+  "version": "1.0.0",
+  "description": "Review selected text from the active tab and add a prospect to Lodge.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": { "default_title": "Capture prospect for Lodge" },
+  "background": { "service_worker": "capture.js" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+J" } }
+  }
+}

@@ -61,6 +61,12 @@ export function RecordOverview({ app, v, c, w, mutate }: { app: D; v?: D; c: D; 
     <p className="meta">{[c.email, c.phone, c.location].filter(Boolean).join(' · ') || 'Contact details are visible to the hiring team only.'}</p>
     {c.headline && <p>{c.headline}</p>}
     <SourceCredit app={app} w={w} mutate={mutate} />
+    {app.prospectCapture && <details><summary>Browser capture</summary>
+      <p><a href={app.prospectCapture.pageUrl} target="_blank" rel="noreferrer">{app.prospectCapture.pageUrl}</a></p>
+      {/(^|\.)linkedin\.com$/.test(new URL(app.prospectCapture.pageUrl).hostname) && <p className="meta">Not synchronized with LinkedIn</p>}
+      {app.prospectCapture.selectedText && <p className="pre">{app.prospectCapture.selectedText}</p>}
+      <p>Basis for keeping their details: {app.prospectCapture.consentNote}</p>
+    </details>}
     <Answers app={app} />
     {!app.imported && app.status !== 'imported' && app.manages && (w.actor.owner || w.actor.roles.includes('admin')) && <p><a href={`/candidate/employer/${app.id}`}>Publish candidate progress and request information</a></p>}
     <ApplicationFields app={app} v={v} c={c} mutate={mutate} />

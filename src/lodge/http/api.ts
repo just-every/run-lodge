@@ -50,6 +50,7 @@ import { auditQuery, auditTrail } from '../views/audit'
 import { deleteCandidate } from '../records/retention'
 import { erasureTransfers } from '../records/erasure-transfers'
 import { retentionUntil } from '../records/candidates'
+import { previewProspect, saveProspect } from '../records/prospect-capture'
 import { importJobs, importOriginal, imports } from '../move-in/imports'
 import { deploymentHealth } from '../../base/deployment-health'
 import { requireIntake } from '../resumes/intake'
@@ -63,6 +64,7 @@ import { flushNotices } from '../esign/mail'
 
 type C = Context<{ Bindings: Bindings }>
 export const api = new Hono<{ Bindings: Bindings }>()
+const prospectPreviewPath = '/api/lodge/prospect-capture/preview'
 
 // The readiness check rer, setup and deploy use.
 api.get('/health', c => c.json({ status: 'ok', ...deploymentHealth(c.env) }))
@@ -74,7 +76,7 @@ api.use('/api/lodge/*', async (c, next) => {
 // OFFER-005: terms-free void and completion notices queued by this request's own transaction go out after it commits.
 api.use('/api/lodge/*', async (c, next) => {
   await next()
-  if (c.req.method !== 'GET' && c.res.status < 400) await flushNotices(c.env)
+  if (c.req.method !== 'GET' && c.req.path !== prospectPreviewPath && c.res.status < 400) await flushNotices(c.env)
 })
 // ATTR-009: the public job board answers under /api/board with its own errors and CORS.
 api.route('/api/board', boardApi)
@@ -109,6 +111,19 @@ async function body(c: C, limit = 1_600_000): Promise<Data> {
 
 const attachment = (content: BodyInit, type: string, name: string) => new Response(content, { headers: { 'content-type': type, 'content-disposition': `attachment; filename="${name.replace(/[^\w.-]+/g, '_')}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } })
 const json = (value: unknown, name: string) => attachment(JSON.stringify(value, null, 2), 'application/json; charset=utf-8', name)
+
+api.post(prospectPreviewPath, async c => {
+  const { state, actor } = await context(c)
+  person(actor)
+  return c.json(await previewProspect(state, actor, await body(c, 50000)))
+})
+api.post('/api/lodge/prospect-capture/save', async c => {
+  const { state, actor } = await context(c)
+  person(actor)
+  const result = await saveProspect(state, actor, await body(c, 50000))
+  await save(c.env.DB, state, actor)
+  return c.json(result, 201)
+})
 
 api.post('/api/lodge/capture/address', async c => {
   const { state, actor } = await context(c)

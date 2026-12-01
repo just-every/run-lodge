@@ -74,6 +74,15 @@ export async function validateStaged({ read }) {
    refuse(['pending', 'sending', 'handed', 'delivered', 'failed', 'withheld', 'uncertain', 'canceled', 'suppressed', 'bounced'].includes(value.status));
   }
   if (row.kind === 'application-submission') refuse(reference('receipt', value.receipt).application === value.application);
+  if (row.kind === 'prospect-capture') {
+   const app = reference('application', value.application);
+   refuse(row.id === app.id && !reference('candidate', app.candidate).deleted);
+   refuse(typeof value.pageUrl === 'string' && typeof value.selectedText === 'string' && value.selectedText.length <= 4000);
+   const url = URL.parse(value.pageUrl);
+   refuse(url && ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password);
+   refuse(typeof value.consentNote === 'string' && value.consentNote.trim().length > 0 && value.consentNote.length <= 1000);
+   refuse(typeof value.by === 'string' && typeof value.at === 'string' && Number.isFinite(Date.parse(value.at)));
+  }
   if (row.kind === 'application-email-policy' || row.kind === 'application-email-template') reference('vacancy', value.vacancy);
   if (['imported-note', 'imported-rating', 'imported-message'].includes(row.kind)) { reference('candidate', value.candidate); if (value.application) reference('application', value.application); }
   if (row.kind === 'resume-extraction') {

@@ -13,6 +13,7 @@ import { notifyApplication } from '../notify/emit'
 // person to decide, never merged automatically.
 
 export const CONSENT_BASES = ['application', 'talent-pool', 'referral', 'imported', 'manual', 'event-capture'] as const
+export const sourcesVacancy = (a: Actor, vacancy: Data) => teamOf(vacancy, 'sourcers').includes(scope(a))
 
 export function retentionUntil(s: State, days?: number, from = Date.now()) {
   const keep = days ?? s.find('business', 'main')?.retentionDays ?? 365
@@ -46,7 +47,7 @@ export function startApplication(s: State, actor: Actor | null, candidate: Data,
 export async function candidate(s: State, a: Actor, b: Data) {
   const vacancy = b.vacancy ? s.get('vacancy', b.vacancy) : null
   // REQ-003: a sourcer on the job adds candidates to it without running it.
-  if (!vacancy || !teamOf(vacancy, 'sourcers').includes(scope(a))) {
+  if (!vacancy || !sourcesVacancy(a, vacancy)) {
     requireRole(a, 'admin', 'manager')
     if (vacancy) requireManages(a, vacancy)
     else requireAdmin(a)
@@ -131,7 +132,15 @@ export function transferredFrom(s: State, app: Data) {
 }
 
 const digits = (v: string) => (v ?? '').replace(/\D/g, '')
-const plainName = (v: string) => (v ?? '').toLowerCase().replace(/[^a-z]+/g, ' ').trim()
+const plainName = (v: string) => (v ?? '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
+
+export function duplicateReasons(x: Data, y: Data) {
+  const reasons: string[] = []
+  if (x.email && x.email === y.email) reasons.push('same email')
+  if (digits(x.phone).length >= 7 && digits(x.phone) === digits(y.phone)) reasons.push('same phone')
+  if (plainName(x.name) && plainName(x.name) === plainName(y.name)) reasons.push('same name')
+  return reasons
+}
 
 /** Factual reasons two candidate records may be one person. */
 export function duplicateSuggestions(s: State) {
@@ -139,10 +148,7 @@ export function duplicateSuggestions(s: State) {
   const reviewed = new Set(s.all('duplicate-review').map(r => [r.first, r.second].sort().join(':')))
   const result: Data[] = []
   for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
-    const x = people[i], y = people[j], reasons: string[] = []
-    if (x.email && x.email === y.email) reasons.push('same email')
-    if (digits(x.phone).length >= 7 && digits(x.phone) === digits(y.phone)) reasons.push('same phone')
-    if (plainName(x.name) && plainName(x.name) === plainName(y.name)) reasons.push('same name')
+    const x = people[i], y = people[j], reasons = duplicateReasons(x, y)
     if (reasons.length && !reviewed.has([x.id, y.id].sort().join(':'))) result.push({ first: x.id, second: y.id, reasons })
   }
   return result

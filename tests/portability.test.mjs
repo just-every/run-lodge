@@ -24,6 +24,13 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await src.command('decide-approval', { id: approval.id, decision: 'approved', version: approval.version, reason: 'Approved' })
   await src.command('publish', { id: vacancy.id })
   const application = await src.command('apply', { candidate: candidate.id, vacancy: vacancy.id, source: 'Archive test' })
+  const capture = { pageUrl: 'https://profiles.example.test/archive', selectedText: 'Synthetic archived experience', consentNote: 'Candidate agreed to be considered' }
+  const draft = { ...capture, name: 'Archived browser prospect', email: 'browser-prospect@example.test', vacancy: vacancy.id }
+  const preview = await src.send('/api/lodge/prospect-capture/preview', draft, src.owner)
+  assert.equal(preview.status, 200)
+  const saved = await src.send('/api/lodge/prospect-capture/save', { ...draft, stamp: preview.value.stamp }, src.owner)
+  assert.equal(saved.status, 201)
+  const prospectApplication = saved.value.application
   await src.command('interview', { application: application.id, planItem: vacancy.plan[0].id, participants: ['owner@example.test'], slots: ['2026-12-15T15:00:00Z'] })
   await src.command('note', { application: application.id, text: 'Archive interview evidence' })
   await src.command('scorecard', { application: application.id, ratings: {}, evidence: {} })
@@ -117,6 +124,8 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   }
   const removeAgency = (items, kind, id) => items.splice(items.findIndex(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === kind && i.row.id === id), 1)
   const mutations = [
+   ['detached browser capture', (_d,_b,items) => changeAgency(items, 'prospect-capture', prospectApplication, { application: 'missing-application' })],
+   ['unsafe captured URL', (_d,_b,items) => changeAgency(items, 'prospect-capture', prospectApplication, { pageUrl: 'data:text/html,invalid' })],
    ['missing listing post', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { post: 'missing-post' })],
    ['missing listing reviewer', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { reviewedBy: 'missing-reviewer' })],
    ['active restored listing review', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { enabled: true })],
@@ -215,6 +224,10 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal((await target.imports.status(id)).phase, 'complete')
   // The restored owner is the same person and signs in with an ordinary emailed link.
   const owner = await dst.signIn('owner@example.test')
+  const restoredProspect = (await dst.state(owner)).applications.find(app => app.id === prospectApplication)
+  assert.deepEqual(restoredProspect.prospectCapture, capture)
+  assert.equal(restoredProspect.source, 'Sourced: extension')
+  assert.equal(restoredProspect.credit.who, 'owner@example.test')
   const restoredListing = (await dst.state(owner)).vacancies.find(v => v.id === vacancy.id).jobPostingSettings.find(x => x.post === listingPost.id)
   assert.equal(restoredListing.review.enabled, false, 'restored metadata is historical until fresh human review')
   assert.equal(restoredListing.review.metadata.addresses[0].streetAddress, '100 Synthetic Street')
