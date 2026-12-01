@@ -135,7 +135,7 @@ export function assignedTo(s: State, a: Actor, application: Data) {
   return (application.reviewers ?? []).includes(scope(a)) || s.all('interview').some(i => i.application === application.id && i.status !== 'cancelled' && onPanel(a, i) && !!s.get('interview', i.id))
 }
 
-export function canSeeApplication(s: State, a: Actor, application: Data) {
+export function canSeeApplication(s: State, a: Actor, application: Data, proposedPanel: string[] = []) {
   if (isAgency(a) || isComplianceOnly(a)) return false
   // A deactivated member keeps their history but loses every view at once.
   if (!a.owner && !a.roles.length) return false
@@ -145,7 +145,7 @@ export function canSeeApplication(s: State, a: Actor, application: Data) {
   if (!cleared(a, s.find('candidate', application.candidate), 'private') && !(vacancy && managesVacancy(a, vacancy) && can(s, a, vacancy, 'private'))) return false
   // ATTR-005: an internal application reaches only the owner, admins and the job's hiring team.
   if (application.internal && !(vacancy && ((isAdmin(a) && cleared(a, vacancy, 'confidential')) || onTeam(scope(a), vacancy)))) return false
-  return (vacancy && managesVacancy(a, vacancy)) || assignedTo(s, a, application)
+  return (vacancy && managesVacancy(a, vacancy)) || (canReview(a) && proposedPanel.includes(scope(a))) || assignedTo(s, a, application)
 }
 
 export function requireApplication(s: State, a: Actor, id: unknown): Data {

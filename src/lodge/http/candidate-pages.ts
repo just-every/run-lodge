@@ -10,7 +10,7 @@ import { actorFor } from '../core/store'
 import { requireAdmin, requireApplication } from '../core/access'
 import { Hono, type Context } from 'hono'
 import { operatorAuth, runtimeBindings, type Bindings } from '../../auth.server'
-import { candidateActor, ownReceipt, ownReceipts } from '../candidate/access'
+import { applicationCandidate, candidateActor, ownReceipt, ownReceipts } from '../candidate/access'
 import { recoveryUi } from '../careers/recovery-copy'
 import { load, save, signedIn } from '../core/store'
 import { businessZone } from '../core/time'
@@ -31,7 +31,7 @@ const base = (receipt: string) => '/candidate/receipts/' + encodeURIComponent(re
 
 candidatePages.onError(async error => {
   if (error instanceof Fault) {
-    if (error.status === 401) return page('Sign in required', '<h1>Sign in required</h1><p>Your session has ended or you have not signed in.</p><p><a href="/signin?returnTo=%2Fcandidate">Sign in to your receipts</a></p>', 401)
+    if (error.status === 401) return page('Sign in required', '<h1>Sign in required</h1><p>Your session has ended or you have not signed in.</p><p><a href="/signin?returnTo=%2Fcandidate">Sign in to your candidate account</a></p>', 401)
     if (error.status === 404) return page('Not available', '<h1>This page is not available</h1>', 404)
     return page('Not accepted', `<h1>That did not go through</h1><p role="alert">${esc(error.message)}</p>`, error.status)
   }
@@ -59,7 +59,12 @@ candidatePages.post('/candidate/signout', async c => {
 candidatePages.get('/candidate', async c => {
   const { state, actor } = await context(c)
   const receipts = ownReceipts(state, actor.email)
-  return signedPage('Your application receipts', `<h1>Your application receipts</h1><p>Signed in as ${esc(actor.email)}. Open your application to see updates the employer has shared. Internal employer records stay private.</p>${receipts.length ? `<ul>${receipts.map(r => `<li><a href="${base(r.id)}">${esc(r.vacancyTitle)} · ${esc(r.id)}</a></li>`).join('')}</ul>` : '<p>No application receipts are available for this email.</p>'}<p>You can also <a href="/jobs/receipt">recover a receipt with its private recovery code</a>.</p>`)
+  const interviews = state.all('interview').filter(iv => iv.rebooking && iv.selfScheduling?.enabled).flatMap(iv => {
+    const app = state.find('application', iv.application), candidate = app && applicationCandidate(state, app)
+    return app?.status === 'active' && iv.status !== 'cancelled' && candidate?.email?.toLowerCase() === actor.email.toLowerCase()
+      ? [`<li><a href="/candidate/interviews/${encodeURIComponent(iv.id)}">${esc(iv.title)}</a>${iv.rebooking.pending ? ' · Choose a new time' : ''}</li>`] : []
+  })
+  return signedPage('Your application receipts', `<h1>Your application receipts</h1><p>Signed in as ${esc(actor.email)}. Open your application to see updates the employer has shared. Internal employer records stay private.</p>${interviews.length ? `<h2>Interviews</h2><ul>${interviews.join('')}</ul>` : ''}${receipts.length ? `<ul>${receipts.map(r => `<li><a href="${base(r.id)}">${esc(r.vacancyTitle)} · ${esc(r.id)}</a></li>`).join('')}</ul>` : '<p>No application receipts are available for this email.</p>'}<p>You can also <a href="/jobs/receipt">recover a receipt with its private recovery code</a>.</p>`)
 })
 
 candidatePages.get('/candidate/receipts/:receipt', async c => {
@@ -164,23 +169,31 @@ candidatePages.post('/candidate/employer/:application', async c => {
 })
 
 
-candidatePages.get('/candidate/receipts/:receipt/interviews/:interview', async c => {
-  const { state, actor } = await context(c)
-  const { receipt, app } = ownApplication(state, actor, c.req.param('receipt') ?? '')
-  const iv = ownInterview(state, app, c.req.param('interview'))
-  const choices = bookableSlots(state, app, iv), clock = times(iv.timezone)
-  const current = iv.status === 'scheduled' ? `<p role="status">Booked: ${esc(clock.stamped(iv.start))}</p>` : `<p role="status">${iv.status === 'cancelled' ? 'Canceled' : 'Choose an interview time'}</p>`
-  const form = choices.length ? `<form method="post"><input type="hidden" name="previousStart" value="${esc(iv.start)}"><label for="candidate-interview-time">Interview time</label><select id="candidate-interview-time" name="start" required>${choices.map((x: Record<string, any>) => `<option value="${esc(x.start)}"${iv.start === x.start ? ' selected' : ''}>${esc(clock.stamped(x.start))}</option>`).join('')}</select><button type="submit">${iv.status === 'scheduled' ? 'Reschedule interview' : 'Book interview'}</button></form>` : '<p>No available times right now. Please contact the employer.</p>'
-  return signedPage('Your interview', `<h1>Your interview</h1><p>${esc(iv.title)}</p><p>${iv.durationMinutes} minutes · ${esc(iv.timezone)}</p><p>${esc(iv.location || 'Location to be confirmed')}</p>${current}${form}<p>Times are the employer’s proposed times with panel availability recorded in Lodge. This does not check connected calendars or send a calendar invitation.</p><p><a href="${accountPath(receipt.id)}">Your application</a></p>`)
-})
-candidatePages.post('/candidate/receipts/:receipt/interviews/:interview', async c => {
-  const { state, actor } = await context(c)
-  const { receipt, app } = ownApplication(state, actor, c.req.param('receipt') ?? '')
-  const iv = ownInterview(state, app, c.req.param('interview')), data = await formBody(c)
-  candidateBook(state, actor, app, iv, { start: data.get('start'), previousStart: data.get('previousStart') })
-  await save(c.env.DB, state, actor)
-  return c.redirect(base(receipt.id) + '/interviews/' + encodeURIComponent(iv.id), 303)
-})
+for (const path of ['/candidate/receipts/:receipt/interviews/:interview', '/candidate/interviews/:interview']) {
+  async function bookingContext(c: C) {
+    const { state, actor } = await context(c), receiptId = c.req.param('receipt')
+    const own = receiptId ? ownApplication(state, actor, receiptId) : null
+    return { state, actor, receipt: own?.receipt, ...ownInterview(state, actor, c.req.param('interview') ?? '', own?.app) }
+  }
+  candidatePages.get(path, async c => {
+    const { state, receipt, app, iv } = await bookingContext(c)
+    const zone = iv.rebooking?.request.candidateTimezone ?? iv.timezone
+    const choices = bookableSlots(state, app, iv), clock = times(zone)
+    const rebook = iv.status !== 'cancelled' && iv.rebooking?.pending
+    const current = iv.status === 'scheduled' ? 'Booked: ' + clock.stamped(iv.start)
+      : iv.status === 'cancelled' ? 'Canceled' : rebook ? 'Your previous time is no longer booked. Choose a new interview time.' : 'Choose an interview time'
+    const action = rebook ? 'Rebook interview' : iv.status === 'scheduled' ? 'Reschedule interview' : 'Book interview'
+    const generation = iv.rebooking ? `<input type="hidden" name="rebooking" value="${esc(state.revisionOf('interview', iv.id))}">` : ''
+    const form = choices.length ? `<form method="post"><input type="hidden" name="previousStart" value="${esc(iv.start)}">${generation}<label for="candidate-interview-time">Interview time</label><select id="candidate-interview-time" name="start" required>${choices.map(x => `<option value="${esc(x.start)}"${iv.start === x.start ? ' selected' : ''}>${esc(clock.stamped(x.start))}</option>`).join('')}</select><button type="submit">${action}</button></form>` : '<p>No available times right now. Please contact the employer.</p>'
+    return signedPage('Your interview', `<h1>Your interview</h1><p>${esc(iv.title)}</p><p>${iv.durationMinutes} minutes · ${esc(zone)}</p><p>${esc(iv.location || 'Location to be confirmed')}</p><p role="status">${esc(current)}</p>${form}<p>Times use availability recorded in Lodge. Connected calendars and invitations are handled separately.</p><p><a href="${receipt ? accountPath(receipt.id) : '/candidate'}">${receipt ? 'Your application' : 'Your interviews'}</a></p>`)
+  })
+  candidatePages.post(path, async c => {
+    const { state, actor, receipt, app, iv } = await bookingContext(c), data = await formBody(c)
+    candidateBook(state, actor, app, iv, { start: data.get('start'), previousStart: data.get('previousStart'), rebooking: data.get('rebooking') })
+    await save(c.env.DB, state, actor)
+    return c.redirect((receipt ? base(receipt.id) : '/candidate') + '/interviews/' + encodeURIComponent(iv.id), 303)
+  })
+}
 
 
 for (const calendar of [false, true]) candidatePages.get('/candidate/receipts/:receipt/itinerary' + (calendar ? '/calendar.ics' : ''), async c => {
