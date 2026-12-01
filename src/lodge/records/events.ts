@@ -5,7 +5,7 @@ import { candidateFields, retentionUntil, startApplication } from './candidates'
 import { storeDocument } from './documents'
 import { ensureSource, initialCredit } from './sources'
 import { cpraNotice, inCalifornia, requireCpraNotice } from './privacy'
-import { retentionIsSet } from './people'
+import { applicantTextIsSet, retentionIsSet } from './people'
 
 // CRM-009: recruiting events. Recruiters create an event with its date, place,
 // owner, linked jobs and USD budget, and record its costs. People join the
@@ -89,7 +89,7 @@ export interface Capture { name: unknown; email?: unknown; phone?: unknown; inte
 
 export function eventCaptureBusiness(s: State) {
   const business = s.find('business', 'main')
-  return business?.notices?.at(-1)?.text?.trim() && retentionIsSet(business.retentionDays) ? business : undefined
+  return business && applicantTextIsSet(business.notices?.at(-1)?.text) && retentionIsSet(business.retentionDays) ? business : undefined
 }
 
 /**

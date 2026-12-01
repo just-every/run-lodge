@@ -53,7 +53,8 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
     const invalid = await cmd('business', { ...BUSINESS, retentionDays: 29 }, owner, 400)
     assert.match(invalid.error, /Applicant data retention period.*whole number from 30 to 3650/)
     await refusedForSettings('applicant privacy notice, accommodation contact, applicant data retention period')
-    await cmd('business', { ...BUSINESS, privacyNotice: '', accommodationContact: '' })
+    // The zero-setup start's local placeholder contact is not a setting: publishing still names it as missing.
+    await cmd('business', { ...BUSINESS, privacyNotice: '', accommodationContact: 'Local development placeholder. Replace this with the email or phone applicants use to ask for adjustments.' })
     await refusedForSettings('applicant privacy notice, accommodation contact')
     await cmd('business', { ...BUSINESS, privacyNotice: '' })
     await refusedForSettings('applicant privacy notice')

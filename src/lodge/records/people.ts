@@ -9,13 +9,17 @@ import { suspendOwnedWork } from '../enterprise/work'
 const MIN_RETENTION_DAYS = 30
 const MAX_RETENTION_DAYS = 3650
 export const retentionIsSet = (days: number) => Number.isSafeInteger(days) && days >= MIN_RETENTION_DAYS && days <= MAX_RETENTION_DAYS
+// The zero-setup `rer dev` fills the notice and the contact with rer-setup.json's localDefault, which starts with
+// these words. That text only pre-fills the owner's form; it is never a setting applicants may rely on.
+const LOCAL_PLACEHOLDER = /^Local development placeholder\b/
+export const applicantTextIsSet = (value: unknown) => typeof value === 'string' && Boolean(value.trim()) && !LOCAL_PLACEHOLDER.test(value.trim())
 
 export function requireApplicantSettings(s: State) {
   const business = s.find('business', 'main')
   const notice = business?.notices?.at(-1)
   const missing: string[] = []
-  if (!notice?.text?.trim()) missing.push('applicant privacy notice')
-  if (!business?.accommodationContact?.trim()) missing.push('accommodation contact')
+  if (!applicantTextIsSet(notice?.text)) missing.push('applicant privacy notice')
+  if (!applicantTextIsSet(business?.accommodationContact)) missing.push('accommodation contact')
   if (!retentionIsSet(business?.retentionDays)) missing.push('applicant data retention period')
   requireThat(business && notice && !missing.length, `Ask the owner to set the following under People → Business before publishing: ${missing.join(', ')}.`, 409)
   return notice
