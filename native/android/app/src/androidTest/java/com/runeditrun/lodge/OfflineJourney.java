@@ -114,6 +114,7 @@ public final class OfflineJourney extends InstrumentationTestCase {
     private void signIn() throws Exception {
         edit("Installation or sign-in link", data.getString("origin"));
         click("Sign in");
+        until(() -> has("Continue to Your work"));
         getInstrumentation().runOnMainSync(() -> CookieManager.getInstance().setCookie(data.optString("origin"), data.optString("cookie")));
         getInstrumentation().waitForIdleSync();
         click("Continue to Your work");

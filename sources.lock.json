@@ -451,7 +451,7 @@
       "executable": false
     },
     "native/android/app/src/androidTest/java/com/runeditrun/lodge/OfflineJourney.java": {
-      "sha256": "b70a779c087381022188fe55af3c448910857990f9ed199600c65ff4f98be986",
+      "sha256": "6a62d200aab9e3a01048898c19843d9f9749fd7cac9c4b1d455a97083293395f",
       "executable": false
     },
     "native/android/app/src/debug/AndroidManifest.xml": {
