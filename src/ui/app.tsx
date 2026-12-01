@@ -110,7 +110,7 @@ export function App() {
       <TopBar w={w} go={go} manager={manager} />
       <main>
         <p aria-live="polite" className="notice">{notice}</p>
-        {kit && <Kit id={kit} w={w} mutate={mutate} close={closeKit} />}
+        {kit && <Kit key={kit} id={kit} w={w} mutate={mutate} close={closeKit} />}
         {!kit && tab === 'Cohort report' && <CohortReport {...props} />}
         {!kit && tab === 'Overview' && <Overview {...props} />}
         {!kit && tab === 'Vacancies' && <Vacancies {...props} />}
