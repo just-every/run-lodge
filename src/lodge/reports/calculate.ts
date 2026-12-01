@@ -1,5 +1,5 @@
 import { now } from '../core/types'
-import { bounds, METRICS, type Query } from '../analysis/query'
+import { bounds, type Query } from '../analysis/query'
 import { execute } from '../analysis/execute'
 import type { AnalysisScope } from '../analysis/scope'
 
@@ -18,5 +18,5 @@ export function calculate(scope: AnalysisScope, jobs: string[], period: { from: 
       return { stage: stage.name, numerator, denominator: apps.length, percent: apps.length ? numerator / apps.length * 100 : null }
     }) }
   })
-  return { period, start, endExclusive, zone: scope.dates.zone, computedAt: now(), source: { definition: METRICS.source_conversion.definition + ' For this weekly report follow-up stops at the exclusive period end.', total: source.total, groups: source.groups, missing: source.missing }, funnel: { definition: FUNNEL, jobs: funnel }, limitations: ['Currently retained authorized records only. Imported history can lack original event timestamps; missing and erased history cannot be reconstructed. Current stage alone is not evidence of historical progression. No private notes, answers, candidate names or contact details are included.'] }
+  return { period, start, endExclusive, zone: scope.dates.zone, computedAt: now(), source: { definition: 'Applications submitted in the period with a retained move to a later job stage or hire before the exclusive period end, divided by all authorized non-spam applications submitted in the period. Each application counts once under its recorded source.', total: source.total, groups: source.groups, missing: source.missing }, funnel: { definition: FUNNEL, jobs: funnel }, limitations: ['Currently retained authorized records only. Imported history can lack original event timestamps; missing and erased history cannot be reconstructed. Current stage alone is not evidence of historical progression. No private notes, answers, candidate names or contact details are included.'] }
 }

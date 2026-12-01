@@ -11,7 +11,7 @@ export async function checkMonthlyReports(t) {
   const manager = 'monthly-manager@example.test', revoked = 'monthly-revoked@example.test'
   await h.member(manager, ['manager'])
   await h.member(revoked, ['manager'])
-  const admin = await h.member('monthly-admin@example.test', ['admin'])
+  const admin = await h.member('monthly-admin@example.test', ['admin'], 'Recruiting admin', { seePrivate: true })
   await h.command('hiring-team', { id: h.job.id, recruiters: [manager, revoked], coordinators: [], hiringManagers: ['owner@example.test'] })
   const read = async (path, cookie) => {
     const r = await h.send(path, undefined, cookie)
@@ -28,6 +28,20 @@ export async function checkMonthlyReports(t) {
   assert.equal(draft.status, 200, draft.text)
   assert.equal(draft.value.preview.dueAt, '2026-12-01T05:00:00.000Z')
   assert.deepEqual(draft.value.samples[0].report.period, { from: '2026-11-01', to: '2026-11-30' })
+  const leap = await h.send(api + '/preview', { ...spec, firstDate: '2028-03-01' }, admin)
+  assert.deepEqual(leap.value.samples[0].report.period, { from: '2028-02-01', to: '2028-02-29' })
+
+  const form = new FormData()
+  for (const [key, value] of Object.entries({ jobs: h.job.id, recipientText: spec.recipients.join(', '), firstMonth: '2026-12', clock: '00:00' })) form.set(key, value)
+  const previewPage = await h.send('/reports/monthly/preview', form, admin)
+  assert.equal(previewPage.status, 200)
+  assert.match(previewPage.text, /Review monthly report/)
+  const confirm = new FormData()
+  for (const input of previewPage.text.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)) confirm.append(input[1], input[2])
+  confirm.set('reviewed', 'yes'); confirm.set('enabled', 'yes')
+  const installed = await h.send('/reports/monthly', confirm, admin)
+  assert.equal(installed.status, 303)
+  assert.equal(installed.headers.get('location'), '/reports/monthly')
   const approval = { ...spec, reviewKey: draft.value.reviewKey, enabled: true, reviewed: true }
   assert.equal((await h.send(api, { ...approval, recipients: [manager] }, admin)).status, 409)
   const enabled = await h.send(api, approval, admin)
@@ -37,6 +51,8 @@ export async function checkMonthlyReports(t) {
   await add('before-november', h.owner)
   await h.setTime('2026-11-01T04:00:00.000Z')
   const included = await add('start-of-november', h.owner)
+  const privatePerson = await h.command('candidate', { name: 'Private applicant', email: 'private.monthly@example.test', source: 'Referral', consentBasis: 'application', vacancy: h.job.id })
+  await h.command('candidate-privacy', { id: privatePerson.candidate.id, private: true })
   await h.command('move', { application: included.id, to: h.job.stages[1].id, reason: 'Reviewed' })
   await h.setTime('2026-12-01T04:59:59.999Z')
   let owner = await h.signIn('owner@example.test'), managerCookie = await h.signIn(manager)
@@ -50,6 +66,8 @@ export async function checkMonthlyReports(t) {
   await add('start-of-december', owner)
   await h.command('move', { application: included.id, to: h.job.stages[2].id, reason: 'December review' }, owner)
   await Promise.all([tick('2026-12-01T05:00:00Z'), tick('2026-12-01T05:00:00Z')])
+  const atCutoff = (await read(inbox, managerCookie)).reports
+  assert.equal(atCutoff.length, 1)
   await h.restart()
   await h.setTime('2026-12-02T15:00:00Z')
   await tick('2026-12-02T15:00:00Z')
@@ -57,10 +75,14 @@ export async function checkMonthlyReports(t) {
   assert.equal(h.edge.checks, 0, 'no outbound sender checks')
   owner = await h.signIn('owner@example.test'); managerCookie = await h.signIn(manager)
   const entries = (await read(inbox, managerCookie)).reports, owners = (await read(inbox, owner)).reports
-  assert.equal(entries.length, 1); assert.equal(owners.length, 1); assert.notEqual(entries[0].id, owners[0].id)
+  assert.deepEqual(entries, atCutoff, 'replay preserves the original inbox entry'); assert.equal(owners.length, 1); assert.notEqual(entries[0].id, owners[0].id)
   const path = '/reports/inbox/' + entries[0].id
   assert.ok((await read('/reports/inbox', managerCookie)).includes('href="' + path + '"'))
+  const privatePage = await read(path, managerCookie)
+  assert.match(privatePage, /Source conversion/); assert.match(privatePage, /Recruiting funnel/)
   const report = await read(path + '?download=1', managerCookie)
+  assert.equal((await read(inbox + '/' + owners[0].id, owner)).source.total.denominator, 3)
+  assert.ok(!JSON.stringify(report).includes(privatePerson.candidate.id))
   assert.deepEqual([report.start, report.endExclusive, report.zone], ['2026-11-01T04:00:00.000Z', '2026-12-01T05:00:00.000Z', 'America/New_York'])
   assert.deepEqual([report.source.total.numerator, report.source.total.denominator], [1, 2])
   assert.deepEqual(report.funnel.jobs[0].stages.slice(0, 3).map(s => s.numerator), [2, 1, 0])
