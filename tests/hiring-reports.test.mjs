@@ -325,3 +325,181 @@ test('Weekly reports recompute private recipient scopes and claim each period on
 test('Submission cohorts preserve original timing, current close reasons, USD costs and live read and export scope', async t => {
   await (await import('./cohort-report-flow.mjs')).checkCohortReport(t)
 })
+
+test('REPORT-002 reviewed voluntary forms and applicant flow through the public and restricted doors', async t => {
+  const { h, cmd, send, state, owner, manager, ivy, openJob } = await hiringScenario(t)
+  const admin = await h.member('report-admin@example.test', ['admin'])
+  const complianceEmail = 'report-compliance@example.test'
+  const compliance = await h.member(complianceEmail, ['compliance'])
+  const agent = await h.member('report-agent@example.test', [], 'Synthetic report agent', { agent: true, actsFor: 'report-admin@example.test' })
+  const job = await openJob('Synthetic field technician', 'Albany, NY')
+  const other = await openJob('Synthetic lab technician', 'Albany, NY')
+  const adminPage = '/enterprise/applicant-flow'
+  const reportRoute = '/api/lodge/reports/applicant-flow'
+  const download = '/api/lodge/download/applicant-flow'
+  const jobFilter = '?job=' + job.id
+  const publicForm = '/jobs/' + job.slug
+  const embeddedForm = '/embed/jobs/' + job.slug
+  const syntheticAnswer = 'Synthetic response alpha'
+  const fields = values => {
+    const f = new FormData()
+    for (const [key, value] of Object.entries(values)) f.set(key, value)
+    return f
+  }
+  const publish = (version, overrides = {}, who = admin) => send(adminPage, fields({
+    vacancy: job.id, language: 'en', intent: 'publish', version: String(version),
+    title: 'Voluntary applicant questions', notice: 'The employer collects these optional responses for equal opportunity reporting. Answers remain separate from selection.',
+    consentLabel: 'I agree to submit these voluntary answers', declineLabel: 'I prefer to decline',
+    'eeo-0-text': 'Employer-reviewed EEO question', 'eeo-0-choices': syntheticAnswer + '\nSynthetic response beta',
+    'ofccp-disability-0-text': 'Employer-reviewed disability question', 'ofccp-disability-0-choices': 'Yes\nNo',
+    'ofccp-veteran-0-text': 'Employer-reviewed veteran question', 'ofccp-veteran-0-choices': 'Yes\nNo',
+    reviewed: 'yes', ...overrides,
+  }), who)
+  const apply = (route, key, choices = {}) => send(route, fields({
+    name: 'Synthetic applicant ' + key, email: key + '@example.test', consent: 'yes', noticeVersion: '1',
+    submissionKey: 'report-002-' + key, selfIdentificationVersion: '1', ...choices,
+  }))
+  const read = async (route, who = owner) => {
+    const response = await send(route, undefined, who)
+    assert.equal(response.status, 200, response.text)
+    return response.value
+  }
+
+  assert.match((await read(adminPage + jobFilter, admin)), /Publish questionnaire/)
+  assert.equal((await publish(0, {}, manager)).status, 403)
+  assert.equal((await publish(0, {}, agent)).status, 403)
+  assert.equal((await publish(0, { reviewed: '' })).status, 409)
+  assert.equal((await publish(0, { 'eeo-0-choices': 'Yes\nYes' })).status, 400)
+  assert.equal((await publish(0)).status, 303)
+  assert.equal((await publish(0)).status, 409, 'a concurrent editor must reload')
+  for (const label of ['Employer-reviewed EEO question', 'Employer-reviewed disability question', 'Employer-reviewed veteran question']) {
+    assert.ok((await read(publicForm, '')).includes(label))
+  }
+  assert.match(await read(publicForm, ''), /<fieldset data-draft-private>.*Voluntary applicant questions/)
+  assert.doesNotMatch(await read('/jobs/' + other.slug, ''), /Employer-reviewed EEO question/)
+
+  await cmd('job-board', { token: 'report-board', allowedOrigins: ['https://careers.example.test'] })
+  const boardJob = '/api/board/v1/report-board/jobs/' + job.id
+  const boardOrigin = { origin: 'https://careers.example.test' }
+  const board = await send(boardJob, undefined, '', boardOrigin)
+  assert.equal(board.status, 200, board.text)
+  assert.equal(board.value.selfIdentification.version, 1)
+  assert.equal(board.value.voluntaryQuestions[0].id, 'monitoring', 'older board clients keep their existing field')
+  assert.deepEqual(board.value.selfIdentification.questions[0].options.at(-1), { value: 'declined', label: 'I prefer to decline' })
+  assert.match(await read(embeddedForm, ''), /name="selfIdentificationVersion" value="1"/)
+  const missingConsent = await apply(publicForm, 'missing-consent', { 'self-id-1': '1' })
+  assert.equal(missingConsent.status, 400)
+  assert.match(missingConsent.text, /<option value="1" selected>Synthetic response alpha/, 'a correctable error preserves the choice for the same questionnaire')
+  assert.equal((await apply(publicForm, 'unknown-choice', { 'self-id-1': '3', selfIdentificationConsent: 'yes' })).status, 400)
+  const accepted = { 'self-id-1': '1', 'self-id-2': 'declined', selfIdentificationConsent: 'yes' }
+  const actual = await apply(publicForm, 'answer', accepted)
+  assert.equal(actual.status, 200, actual.text)
+  assert.doesNotMatch(actual.text, /Synthetic response alpha/)
+  assert.equal((await apply(publicForm, 'answer', accepted)).status, 200, 'replaying the same request keeps one record')
+  assert.equal((await apply(publicForm, 'decline', { 'self-id-1': 'declined' })).status, 200)
+  assert.equal((await apply(embeddedForm, 'blank')).status, 200)
+  assert.equal((await apply(publicForm, 'spam')).status, 200)
+  const apiInput = { name: 'Synthetic applicant board', email: 'board@example.test', consent: true, noticeVersion: 1, source: 'Unrelated custom source', selfIdentificationVersion: 1, selfIdentificationConsent: true, selfIdentificationAnswers: { 3: '2' } }
+  const apiApply = body => send(boardJob + '/applications', body, '', boardOrigin)
+  assert.equal((await apiApply(apiInput)).status, 201)
+  assert.equal((await apiApply({ ...apiInput, selfIdentificationAnswers: { 3: '1' } })).status, 201, 'a board repeat is a receipt, not another application or answer')
+  const legacyInput = { name: 'Synthetic applicant legacy-board', email: 'legacy-board@example.test', consent: true, noticeVersion: 1, monitoring: 'Woman' }
+  assert.equal((await apiApply({ ...legacyInput, selfIdentificationAnswers: { 1: '1' } })).status, 409, 'sending answers requires the reviewed version')
+  assert.equal((await apiApply(legacyInput)).status, 201, 'legacy clients can still submit after publication')
+  assert.equal((await apply('/jobs/' + other.slug, 'outside', { selfIdentificationVersion: '' })).status, 200)
+  assert.equal((await publish(0, { vacancy: other.id, 'eeo-0-choices': 'Other protected choice\nOther option' })).status, 303)
+  assert.equal((await apply('/jobs/' + other.slug, 'outside-answer', { 'self-id-1': '1', selfIdentificationConsent: 'yes' })).status, 200)
+  const staff = (await cmd('candidate', { vacancy: job.id, source: 'Application page', name: 'Synthetic staff entry', email: 'staff@example.test', consentBasis: 'application' }, manager)).application
+  const ownerView = await state()
+  const app = key => ownerView.applications.find(a => a.candidateName === 'Synthetic applicant ' + key)
+  await cmd('move', { application: app('blank').id, to: 'withdrawn', closeReason: 'other-offer' }, manager)
+  await cmd('assign-reviewers', { application: app('answer').id, reviewers: ['ivy@example.test'] }, manager)
+  await cmd('move', { application: app('answer').id, to: 'rejected', closeReason: 'skills', reason: 'Synthetic private close note' }, manager)
+  await cmd('mark-spam', { application: app('spam').id, reason: 'Synthetic spam' }, manager)
+  await cmd('vacancy-compliance', { id: job.id, people: [complianceEmail] }, admin)
+
+  assert.equal((await publish(1, { 'eeo-0-choices': 'Version two alpha\nVersion two beta' })).status, 303)
+  const stale = await apply(publicForm, 'old-page', accepted)
+  assert.equal(stale.status, 409)
+  assert.doesNotMatch(stale.text, /value="1" selected|name="selfIdentificationConsent" value="yes" checked/)
+  assert.equal((await apply(publicForm, 'answer', accepted)).status, 200, 'an accepted submission can be replayed after publishing a new version')
+  assert.equal((await apply(publicForm, 'version-two', { selfIdentificationVersion: '2', 'self-id-1': '2', selfIdentificationConsent: 'yes' })).status, 200)
+  const report = await read(reportRoute + jobFilter, compliance)
+  assert.deepEqual(report.totals, { applicants: 7, answered: 3, declined: 1, noResponse: 1, notOffered: 2 })
+  assert.deepEqual(report.jobs.map(j => j.id), [job.id])
+  const hosted = report.groups.find(g => g.path === 'Careers page')
+  assert.deepEqual(hosted.counts, { applicants: 3, answered: 2, declined: 1, noResponse: 0, notOffered: 0 })
+  assert.deepEqual(hosted.questions.filter(q => q.group === 'eeo').map(q => [q.version, q.answered, q.declined]), [[1, 1, 1], [2, 1, 0]])
+  assert.deepEqual(hosted.questions.find(q => q.group === 'ofccp-disability' && q.version === 1).choices.map(x => x.count), [0, 0])
+  assert.equal(hosted.questions.find(q => q.group === 'ofccp-disability' && q.version === 1).declined, 1, 'a mixed response counts as answered overall and as declined on the disability question')
+  assert.equal(report.groups.find(g => g.path === 'Careers page (API)').counts.answered, 1)
+  assert.equal(report.groups.find(g => g.path === 'Careers page (embedded)').counts.noResponse, 1)
+  assert.deepEqual(report.groups.find(g => g.path === 'Careers page (embedded)').dispositions, [
+    { status: 'withdrawn', reason: 'other-offer', label: 'Accepted another offer', count: 1 },
+  ])
+  assert.ok(hosted.dispositions.some(d => d.reason === 'skills' && d.status === 'rejected' && d.label))
+  assert.equal((await send(reportRoute + '?job=' + other.id, undefined, compliance)).status, 404)
+  assert.equal((await send(download + '?job=' + other.id + '&detail=1', undefined, compliance)).status, 404)
+  assert.doesNotMatch(JSON.stringify(await read(download + '?detail=1', compliance)), /Other protected choice/)
+  assert.match(await read(adminPage + jobFilter, compliance), /7 applicants · 3 answered · 1 declined · 1 no response · 2 not offered/)
+  assert.doesNotMatch(await read(adminPage + jobFilter, compliance), /Publish questionnaire/)
+  assert.equal((await read(download + jobFilter, compliance)).rows, undefined, 'the aggregate download omits individual records')
+
+  const filtered = await send(download + jobFilter + '&path=Careers+page&detail=1', undefined, compliance)
+  assert.equal(filtered.status, 200, filtered.text)
+  assert.match(filtered.headers.get('content-disposition'), /lodge-restricted-applicant-flow\.json/)
+  assert.match(filtered.headers.get('cache-control'), /no-store/)
+  assert.equal(filtered.value.rows.length, hosted.counts.applicants)
+  const answered = filtered.value.rows.find(r => r.application === app('answer').id)
+  assert.equal(answered.selfIdentification.questionnaire.version, 1)
+  assert.equal(answered.selfIdentification.noticeVersion, 1)
+  assert.equal(answered.selfIdentification.consent, true)
+  assert.deepEqual(answered.selfIdentification.responses, [
+    { question: '1', status: 'answered', answer: syntheticAnswer }, { question: '2', status: 'declined' },
+  ])
+  const declined = filtered.value.rows.find(r => r.application === app('decline').id)
+  assert.equal(declined.selfIdentification.consent, false)
+  assert.deepEqual(declined.selfIdentification.responses, [{ question: '1', status: 'declined' }])
+  assert.doesNotMatch(filtered.text, /answer@example\.test|Synthetic applicant answer|Synthetic private close note/)
+  const all = await read(download + jobFilter + '&detail=1', compliance)
+  assert.deepEqual(all.rows.find(r => r.application === staff.id).selfIdentification, null)
+  assert.deepEqual(all.rows.find(r => r.application === app('blank').id).selfIdentification.responses, [])
+  const boardRow = all.rows.find(r => r.application === app('board').id)
+  assert.deepEqual(boardRow.selfIdentification.responses, [{ question: '3', status: 'answered', answer: 'No' }])
+  assert.equal(all.rows.find(r => r.application === app('legacy-board').id).selfIdentification, null)
+  assert.equal((await state(admin)).restricted.find(r => r.application === app('legacy-board').id).answer, 'Woman')
+  const sourceRows = (await state(admin)).restricted.filter(r => r.type === 'self-identification' && all.rows.some(row => row.application === r.application))
+  assert.equal(sourceRows.length, 5)
+  for (const row of sourceRows) assert.deepEqual(all.rows.find(r => r.application === row.application).selfIdentification.responses, row.responses)
+
+  for (const user of [manager, ivy, agent]) {
+    assert.equal((await send(reportRoute + jobFilter, undefined, user)).status, 403)
+    assert.equal((await send(download + jobFilter + '&detail=1', undefined, user)).status, 403)
+    assert.equal((await send(adminPage + jobFilter, undefined, user)).status, 403)
+    assert.deepEqual((await state(user)).restricted, [])
+    assert.deepEqual((await read('/api/lodge/search?q=' + encodeURIComponent(syntheticAnswer), user)).results, [])
+    assert.doesNotMatch((await send('/api/lodge/download/vacancy/' + job.id, undefined, user)).text, /Synthetic response alpha/)
+  }
+  assert.ok((await state()).audit.some(e => e.action === 'applicant-flow-exported' && e.email === complianceEmail))
+  await cmd('vacancy-compliance', { id: job.id, people: [] }, admin)
+  assert.equal((await send(download + jobFilter + '&detail=1', undefined, compliance)).status, 404)
+  assert.deepEqual((await read(reportRoute, compliance)).jobs, [])
+  const unpublished = await send(adminPage, fields({ vacancy: job.id, language: 'en', version: '2', intent: 'unpublish' }), admin)
+  assert.equal(unpublished.status, 303, unpublished.text)
+  assert.doesNotMatch(await read(publicForm, ''), /Employer-reviewed EEO question/)
+  assert.equal((await apply(publicForm, 'unpublished-stale', { selfIdentificationVersion: '2' })).status, 409)
+  assert.equal((await apply(publicForm, 'answer', accepted)).status, 200, 'unpublishing preserves existing receipts')
+  assert.equal((await read(download + jobFilter + '&detail=1', admin)).rows.find(r => r.application === app('answer').id).selfIdentification.questionnaire.version, 1)
+
+  const candidate = app('answer').candidate
+  const hold = await cmd('hold', { candidate, reason: 'Synthetic legal hold' })
+  const erasure = { candidate, confirm: 'Synthetic applicant answer', reason: 'Synthetic erasure request' }
+  assert.equal((await send('/api/lodge/delete-candidate', erasure, owner)).status, 409)
+  await cmd('release-hold', { id: hold.id, reason: 'Synthetic matter resolved' })
+  const erased = await send('/api/lodge/delete-candidate', erasure, owner)
+  assert.equal(erased.status, 200, erased.text)
+  assert.equal(erased.value.counts.monitoring, 1)
+  const afterErasure = await read(download + jobFilter + '&detail=1', admin)
+  assert.equal(afterErasure.totals.answered, 2)
+  assert.ok(!afterErasure.rows.some(r => r.application === app('answer').id))
+})

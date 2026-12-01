@@ -57,8 +57,9 @@ export function preferences(s: State, a: Actor, candidate: Data, b: Data) {
 export function withdraw(s: State, a: Actor, app: Data, confirmed: unknown) {
   requireThat(confirmed === 'yes', 'Confirm that you want to withdraw')
   requireThat(app.status === 'active', 'This application is closed', 409)
-  s.put('application', app.id, { ...app, status: 'withdrawn', closedAt: now(), candidateWithdrawnAt: now() })
-  s.put('stage-event', uid(), { application: app.id, from: app.stage, to: 'withdrawn', reason: 'Withdrawn by candidate', actor: a.email, at: now() })
+  const at = now()
+  s.put('application', app.id, { ...app, status: 'withdrawn', closedAt: at, candidateWithdrawnAt: at })
+  s.put('stage-event', uid(), { application: app.id, from: app.stage, to: 'withdrawn', reason: 'Withdrawn by candidate', actor: a.email, at })
   cancelTasks(s, app.id, 'Candidate withdrew')
   cancelRejectionEmails(s, app.id, 'Candidate withdrew')
   for (const m of s.scan('message').filter(m => m.application === app.id && !m.cancelled)) s.put('message', m.id, { ...m, cancelled: true, cancelledAt: now(), cancelledReason: 'Candidate withdrew' })

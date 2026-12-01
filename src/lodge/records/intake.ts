@@ -8,6 +8,7 @@ import { inCalifornia, requireCpraNotice } from './privacy'
 import { answers, type Answer } from './questions'
 import { evaluate } from './rules'
 import { ensureSource } from './sources'
+import { questionnaireResponse, questionnaireSettings } from './self-identification'
 
 // Flow 3: the public application page. The applicant sees the privacy notice
 // and accommodation contact; each submission records the notice version and
@@ -23,10 +24,10 @@ export const APPLICATIONS_PER_HOUR = 60
  * SCREEN-002 rules name, the CRM-008 entry the door keeps, and for the board API
  * (ATTR-009) its campaign and the rule that one email applies to a job once.
  */
-export interface Door { source: string; path: string; entry: string; sourceType?: 'job-board'; campaign?: Data; oncePerJob?: boolean }
+export interface Door { source: string; path: string; entry: string; sourceType?: 'job-board'; campaign?: Data; oncePerJob?: boolean; questionnaireOptional?: boolean }
 export const APPLICATION_PAGE: Door = { source: 'Application page', path: 'Careers page', entry: 'Application page' }
 
-export interface Submission { submissionKey?: unknown; name: unknown; email: unknown; phone?: unknown; location?: unknown; coverNote?: unknown; noticeVersion: unknown; cpraNoticeVersion?: unknown; consent: unknown; talentPool?: unknown; accommodation?: unknown; monitoring?: unknown; customValues?: Data; resume?: { name: string; mediaType: string; base64: string } | null; answers?: Record<string, Answer> }
+export interface Submission { submissionKey?: unknown; name: unknown; email: unknown; phone?: unknown; location?: unknown; coverNote?: unknown; noticeVersion: unknown; cpraNoticeVersion?: unknown; consent: unknown; talentPool?: unknown; accommodation?: unknown; monitoring?: unknown; selfIdentificationVersion?: unknown; selfIdentificationConsent?: unknown; selfIdentificationAnswers?: unknown; customValues?: Data; resume?: { name: string; mediaType: string; base64: string } | null; answers?: Record<string, Answer> }
 
 /** What the careers page shows of a job: a confidential one appears only under its neutral title, without its department; an internal-only one (ATTR-005) never. */
 export function publicPosting(v: Data): Data | null {
@@ -76,6 +77,11 @@ export async function submit(s: State, vacancy: Data, input: Submission, door: D
   const fields = candidateFields({ name: about('name', () => text(input.name, 'Full name', 160)), email: address, phone: about('phone', () => optionalText(input.phone, 'Phone', 40)), location: about('location', () => optionalText(input.location, 'Location', 160)) })
   // SCREEN-001: each answer keeps the question version the applicant was shown.
   const answered = answers(s, vacancy, input.answers ?? {}, post)
+  // Older board clients may submit an application without having shown the new questionnaire.
+  const omittedQuestionnaire = door.questionnaireOptional && input.selfIdentificationVersion == null &&
+    input.selfIdentificationAnswers == null && input.selfIdentificationConsent == null
+  const questionnaire = omittedQuestionnaire ? null : questionnaireSettings(s, vacancy.id, post?.language ?? 'en').questionnaire
+  const voluntary = about('selfIdentification', () => questionnaireResponse(questionnaire, input.selfIdentificationVersion, input.selfIdentificationConsent, input.selfIdentificationAnswers))
   const talentPool = input.talentPool === 'yes'
   ensureSource(s, door.entry, door.sourceType ?? 'careers-site')
   // ATTR-009: one email applies to a job once through the board API. A repeat adds
@@ -90,7 +96,7 @@ export async function submit(s: State, vacancy: Data, input: Submission, door: D
   const coverNote = optionalText(input.coverNote, 'Cover note', 8000)
   const fingerprint = await sha256(canonical({ name: fields.name.toLowerCase().replace(/\s+/g, ' '), phone: fields.phone.replace(/\D/g, ''), coverNote, resume: input.resume?.base64 ?? null }))
   const likelySpam = likelySpamReasons(s, vacancy, fields.email, fingerprint)
-  const application = startApplication(s, null, candidate, vacancy, door.source, { language: post?.language ?? 'en', ...(post?.translation?.ui ? { languageUi: post.translation.ui } : {}), coverNote, fingerprint, customValues: input.customValues ?? {}, ...(cpra ? { cpraNoticeVersion: cpra.version } : {}), ...(post ? { post: post.id, postTitle: post.title } : {}), ...(door.campaign ? { campaign: door.campaign } : {}), ...(likelySpam.length ? { likelySpam: { reasons: likelySpam, at: now() } } : {}) })
+  const application = startApplication(s, null, candidate, vacancy, door.source, { language: post?.language ?? 'en', ...(post?.translation?.ui ? { languageUi: post.translation.ui } : {}), coverNote, fingerprint, intakePath: door.path, customValues: input.customValues ?? {}, ...(cpra ? { cpraNoticeVersion: cpra.version } : {}), ...(post ? { post: post.id, postTitle: post.title } : {}), ...(door.campaign ? { campaign: door.campaign } : {}), ...(likelySpam.length ? { likelySpam: { reasons: likelySpam, at: now() } } : {}) })
   if (input.resume) await stored('resume', () => storeDocument(s, { candidate: candidate.id, application: application.id, name: input.resume!.name, mediaType: input.resume!.mediaType, base64: input.resume!.base64, kind: 'resume', source: door.source }))
   if (answered.length) {
     for (const x of answered) if (x.type === 'file') {
@@ -105,7 +111,12 @@ export async function submit(s: State, vacancy: Data, input: Submission, door: D
   const accommodation = optionalText(input.accommodation, 'Accommodation request', 4000)
   const monitoring = typeof input.monitoring === 'string' && MONITORING_OPTIONS.includes(input.monitoring) && input.monitoring !== 'Prefer not to say' ? input.monitoring : ''
   if (accommodation) s.put('monitoring', uid(), { application: application.id, type: 'accommodation', answer: accommodation, at: now() })
-  if (monitoring) s.put('monitoring', uid(), { application: application.id, type: 'voluntary-monitoring', answer: monitoring, at: now() })
+  if (questionnaire) s.put('monitoring', uid(), {
+    application: application.id, type: 'self-identification', questionnaire, responses: voluntary,
+    consent: input.selfIdentificationConsent === true || input.selfIdentificationConsent === 'yes',
+    noticeVersion: notice.version, cpraNoticeVersion: cpra?.version ?? null, at: now(),
+  })
+  else if (monitoring) s.put('monitoring', uid(), { application: application.id, type: 'voluntary-monitoring', answer: monitoring, at: now() })
   const code = 'LDG-' + uid().slice(0, 8).toUpperCase()
   const receipt = s.put('receipt', code, {
     language: post?.language ?? 'en', application: application.id, vacancy: vacancy.id, vacancyTitle: post?.title ?? publicPosting(vacancy)!.title, noticeVersion: notice.version, ...(cpra ? { cpraNoticeVersion: cpra.version } : {}), submittedAt: application.submittedAt,

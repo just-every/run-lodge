@@ -55,12 +55,12 @@ export async function commitResume(s: State, a: Actor, b: Data) {
     const target = field.record === 'candidate' ? person : active
     requireThat(canonical(target.customValues?.[id] ?? null) === canonical(value), 'This existing application already has its own custom fields; update it separately', 409)
    }
-   application = active ?? apply(s, a, { candidate: person.id, vacancy: row.vacancy, source: fields.source, customValues: fields.customValues })
+   application = active ?? apply(s, a, { candidate: person.id, vacancy: row.vacancy, source: fields.source, customValues: fields.customValues }, 'Resume intake')
   }
   result = { candidate: person, application }
   for (const decision of decisions.filter(d => d.decision === 'distinct')) reviewDuplicate(s, a, { keep: person.id, other: decision.candidate, decision: 'distinct', reason: decision.reason })
  } else {
-  result = await candidate(s, a, { ...fields, vacancy: row.vacancy || undefined })
+  result = await candidate(s, a, { ...fields, vacancy: row.vacancy || undefined }, 'Resume intake')
   for (const decision of decisions) reviewDuplicate(s, a, { keep: decision.candidate, other: result.candidate.id, decision: 'distinct', reason: decision.reason })
  }
  const application = result.application?.id ?? null

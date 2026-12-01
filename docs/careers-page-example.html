@@ -88,12 +88,27 @@
     const question = q => q.type === 'yes-no' || q.type === 'single-choice'
       ? el('label', {}, q.text, el('select', { name: 'q-' + q.id, required: q.required }, el('option', { value: '', textContent: 'Choose…' }), ...(q.type === 'yes-no' ? [['yes', 'Yes'], ['no', 'No']] : q.options.map(o => [o, o])).map(([v, t]) => el('option', { value: v, textContent: t }))))
       : el('label', {}, q.text, el('input', { name: 'q-' + q.id, type: q.type === 'number' ? 'number' : q.type === 'date' ? 'date' : 'text', required: q.required }))
+    const voluntary = job.selfIdentification
+    const legacyMonitoring = job.voluntaryQuestions[0]
+    const selfIdentification = voluntary
+      ? el('fieldset', {},
+          el('legend', { textContent: voluntary.title }),
+          el('p', { textContent: voluntary.notice }),
+          ...voluntary.questions.map(q => el('label', {}, q.text,
+            el('select', { name: 'self-id-' + q.id },
+              el('option', { value: '', textContent: 'Choose…' }),
+              ...q.options.map(o => el('option', { value: o.value, textContent: o.label }))))),
+          el('label', { className: 'check' }, el('input', { type: 'checkbox', name: 'selfIdentificationConsent' }), voluntary.consentLabel))
+      : legacyMonitoring && el('fieldset', {},
+          el('legend', { textContent: 'Voluntary equal-opportunity question (optional)' }),
+          el('label', {}, legacyMonitoring.text, el('select', { name: 'monitoring' },
+            ...legacyMonitoring.options.map(o => el('option', { textContent: o })))))
     const notice = el('details', {}, el('summary', { textContent: `Privacy notice (version ${job.privacyNotice.version})` }), el('p', { textContent: job.privacyNotice.text }))
     const error = el('p', { role: 'alert' })
     const form = el('form', { noValidate: false },
       ...job.fields.filter(f => f.name !== 'talentPool').map(field),
       job.questions.length ? el('fieldset', {}, el('legend', { textContent: 'Questions from the employer' }), ...job.questions.map(question)) : null,
-      el('fieldset', {}, el('legend', { textContent: 'Voluntary equal-opportunity question (optional)' }), el('label', {}, job.voluntaryQuestions[0].text, el('select', { name: 'monitoring' }, ...job.voluntaryQuestions[0].options.map(o => el('option', { textContent: o }))))),
+      selfIdentification,
       notice,
       el('label', { className: 'check' }, el('input', { type: 'checkbox', name: 'consent', required: true }), `I have read privacy notice version ${job.privacyNotice.version}.`),
       field(job.fields.find(f => f.name === 'talentPool')),
@@ -106,6 +121,11 @@
       const answers = Object.fromEntries(job.questions.map(q => [q.id, data.get('q-' + q.id) || undefined]))
       const resume = file && file.size ? { name: file.name, mediaType: file.type, base64: await toBase64(file) } : null
       const body = { name: data.get('name'), email: data.get('email'), phone: data.get('phone'), location: data.get('location'), coverNote: data.get('coverNote'), accommodation: data.get('accommodation'), monitoring: data.get('monitoring'), talentPool: data.get('talentPool') === 'on', consent: data.get('consent') === 'on', website: data.get('website'), noticeVersion: job.privacyNotice.version, resume, answers, campaign }
+      if (voluntary) {
+        body.selfIdentificationVersion = voluntary.version
+        body.selfIdentificationConsent = data.get('selfIdentificationConsent') === 'on'
+        body.selfIdentificationAnswers = Object.fromEntries(voluntary.questions.map(q => [q.id, data.get('self-id-' + q.id) || undefined]))
+      }
       const response = await fetch(`${API}/jobs/${job.id}/applications`, { method: 'POST', headers: { 'content-type': 'application/json', 'idempotency-key': idempotency }, body: JSON.stringify(body) })
       const answer = await response.json().catch(() => ({ error: 'The job board did not answer' }))
       if (!response.ok) { error.textContent = answer.error + (answer.field ? ` (${answer.field})` : ''); return }

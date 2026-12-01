@@ -42,9 +42,25 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await src.command('message', { application: application.id, purpose: 'other', subject: 'Archive message', body: 'Interview details' })
   await src.command('offer', { application: application.id, title: 'Archive role', salary: { currency: 'USD', amount: 150, period: 'year' }, startDate: '2026-12-20' })
   const publicVacancy = (await src.state()).vacancies.find(v => v.id === vacancy.id)
+  const questionnaire = new FormData()
+  for (const [key, value] of Object.entries({
+   vacancy: vacancy.id, language: 'en', version: '0', intent: 'publish', reviewed: 'yes',
+   title: 'Synthetic archive questionnaire', notice: 'Synthetic reviewed notice', consentLabel: 'Agree to submit', declineLabel: 'Decline',
+   'eeo-0-text': 'Synthetic EEO question', 'eeo-0-choices': 'Synthetic archived choice\nAnother choice',
+   'ofccp-veteran-0-text': 'Synthetic veteran question', 'ofccp-veteran-0-choices': 'Yes\nNo',
+  })) questionnaire.set(key, value)
+  assert.equal((await src.send('/enterprise/applicant-flow', questionnaire, src.owner)).status, 303)
   const form = new FormData()
-  for (const [key,value] of Object.entries({ name: 'Public archive applicant', email: 'public@example.test', consent: 'yes', noticeVersion: '1', accommodation: 'Accessible room', monitoring: 'Prefer not to say' })) form.append(key,value)
+  for (const [key,value] of Object.entries({ name: 'Public archive applicant', email: 'public@example.test', consent: 'yes', noticeVersion: '1', accommodation: 'Accessible room', selfIdentificationVersion: '1', selfIdentificationConsent: 'yes', 'self-id-1': '1', 'self-id-2': 'declined' })) form.append(key,value)
   assert.equal((await src.send('/jobs/' + publicVacancy.slug, form)).status, 200)
+  const applicantFlow = '/api/lodge/download/applicant-flow?detail=1&job=' + vacancy.id
+  const sourceIdentification = (await src.state()).restricted.find(row => row.type === 'self-identification')
+  assert.deepEqual(sourceIdentification.responses, [
+   { question: '1', status: 'answered', answer: 'Synthetic archived choice' }, { question: '2', status: 'declined' },
+  ])
+  questionnaire.set('version', '1')
+  questionnaire.set('title', 'Synthetic current questionnaire')
+  assert.equal((await src.send('/enterprise/applicant-flow', questionnaire, src.owner)).status, 303)
   const doc = await src.command('document', { candidate: candidate.id, name: 'resume.txt', kind: 'resume', mediaType: 'text/plain', base64: Buffer.from('ORIGINAL-ARCHIVE-DOCUMENT').toString('base64') })
   // CRM-005: both pending originals and accepted, subsequently merged people travel.
   const agency = await src.command('agency', { name: 'Archive Recruiting', email: 'archive-agency@example.test' })
@@ -132,6 +148,8 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal(delivered.attempts[0].httpStatus, 204)
   await src.command('business', { ...BUSINESS, retentionDays: 180, privacyNotice: 'https://archive-employer.example.test/applicant-privacy' })
   const sourceBusiness = (await src.state()).business
+  const sourceFlow = await src.send(applicantFlow, undefined, src.owner)
+  assert.equal(sourceFlow.status, 200, sourceFlow.text)
   // OPS-001: the complete audit round-trips through the archive unchanged, with no erased person's text in it.
   const audit = (await src.send('/api/lodge/audit', undefined, src.owner)).value
   assert.ok(audit.total > 20 && audit.events.some(e => e.action === 'candidate-deleted' && e.record === 'candidate:' + deleted.id) && !JSON.stringify(audit).includes('Deleted person'))
@@ -206,6 +224,11 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
    ['reference request linked to another candidate', (_d,_b,items) => changeAgency(items, 'reference-request', referenceApp, { candidate: candidate.id })],
    ['response detached from its nomination', (_d,_b,items) => changeAgency(items, 'reference-request', referenceApp, { referees: archivedRequest.referees.slice(1) })],
    ['restored reference link credential', (_d,_b,items) => changeAgency(items, 'reference-request', referenceApp, { referees: archivedRequest.referees.map(r => ({ ...r, invite: { ...r.invite, hash: 'a'.repeat(64) } })) })],
+   ['missing questionnaire job', (_d,_b,items) => changeAgency(items, 'self-identification-form', vacancy.id + ':en', { vacancy: 'missing-job' })],
+   ['missing questionnaire settings', (_d,_b,items) => removeAgency(items, 'self-identification-form', vacancy.id + ':en')],
+   ['malformed response snapshot', (_d,_b,items) => changeAgency(items, 'monitoring', sourceIdentification.id, { questionnaire: null })],
+   ['unlisted questionnaire answer', (_d,_b,items) => changeAgency(items, 'monitoring', sourceIdentification.id, { responses: [{ question: '1', status: 'answered', answer: 'Unlisted' }] })],
+   ['questionnaire answer without consent', (_d,_b,items) => changeAgency(items, 'monitoring', sourceIdentification.id, { consent: false })],
    ['missing listing post', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { post: 'missing-post' })],
    ['missing listing reviewer', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { reviewedBy: 'missing-reviewer' })],
    ['active restored listing review', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { enabled: true })],
@@ -375,6 +398,11 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal((await dst.send('/api/lodge/download/handoff/' + signing.draft.id, undefined, owner)).status, 409)
   const reissued = await dst.command('reference-link', { application: referenceApp, referee: pendingReferee.id }, owner)
   assert.equal((await dst.send(reissued.path)).status, 200)
+  const restoredFlow = await dst.send(applicantFlow, undefined, owner)
+  assert.equal(restoredFlow.status, 200, restoredFlow.text)
+  assert.deepEqual(restoredFlow.value, sourceFlow.value, 'the complete restricted report survives restore')
+  assert.deepEqual((await dst.state(owner)).restricted.find(row => row.id === sourceIdentification.id), sourceIdentification)
+  assert.match(restoredListingPage.text, /Synthetic current questionnaire/, 'the published version also survives restore')
   const download = await dst.send('/api/lodge/download/document/' + doc.id, undefined, owner)
   assert.equal(download.status, 200)
   assert.equal(download.text, 'ORIGINAL-ARCHIVE-DOCUMENT')
