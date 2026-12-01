@@ -159,7 +159,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "6432f57540e872bd6360162cd23ee02d2c8065d65ed4eaaabcbf125c70607484",
+      "sha256": "eeebe16765efa8fd5f595021606b56b4609bd3b36a361caf5550362ea2604286",
       "executable": false
     },
     "base-copies.json": {
@@ -207,7 +207,7 @@
       "executable": false
     },
     "docs/careers-page-example.html": {
-      "sha256": "a0884f66506336461b211614d1e5b71f65e5b9f658ed35524839fe74e1f966f1",
+      "sha256": "35f54fd7b608fe2f7e7197ee31edaa1689960080340e23b3b40eccfae61229c3",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -1619,7 +1619,7 @@
       "executable": false
     },
     "src/lodge/http/public.ts": {
-      "sha256": "f8284146aee34f03fd9fdf73338ee2a485ff6c0e32fb12913178161b6147caf4",
+      "sha256": "5f76a13ce8ec67d1ac9a3e982de26110f22703f684f0f30631d1300c11b39c6e",
       "executable": false
     },
     "src/lodge/http/sign-pages.ts": {
@@ -4607,7 +4607,7 @@
       "executable": false
     },
     "src/ui/people.tsx": {
-      "sha256": "5a41a1cf4c4489035fb187616f2e20dbfef0c36500d74ae376a60650cc4747c2",
+      "sha256": "7f664316013d86ec10a6cfbd42a1819d58012197b1b0ca032c15edf45dea9372",
       "executable": false
     },
     "src/ui/pipeline/activity.tsx": {
@@ -5115,7 +5115,7 @@
       "executable": false
     },
     "tests/hiring-reports.test.mjs": {
-      "sha256": "fc39bb4f001627376c4e1edfea708624dcb95614b1cfaf7db8dfb0e77ab53e9f",
+      "sha256": "1ba4f4886297f56f0dcdff4b76cd23dcd9e429b2d3aec382befefb05b76ca6fc",
       "executable": false
     },
     "tests/hiring-security.test.mjs": {

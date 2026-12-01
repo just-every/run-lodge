@@ -41,7 +41,7 @@ export function People({ w, mutate, setNotice }: PageProps) {
     <h2>Hiring team</h2>
     <Table heads={['Name', 'Email', 'Roles', 'Status', '']} empty="No members yet.">{w.members.map((m: D) => <tr key={m.email}><td>{m.name}</td><td>{m.email}</td><td>{m.owner ? 'owner (all roles)' : m.roles.join(', ')}</td><td><Status tone={m.active ? 'good' : 'neutral'}>{m.active ? 'active' : 'inactive'}</Status></td>
       <td>{w.actor.owner && !m.owner && m.active && <button onClick={async () => { await call('invite', { email: m.email }); setNotice(`Sign-in invitation accepted for ${m.email}.`) }}>Invite to sign in</button>}</td></tr>)}</Table>
-    <p><a href="/enterprise/settings">Enterprise identity settings</a></p><p><a href="/enterprise/invitations">Invite people in bulk</a></p><p><a href="/enterprise/applicant-flow">Applicant flow and voluntary self-identification</a></p>
+    <p><a href="/enterprise/settings">Enterprise identity settings</a></p><p><a href="/enterprise/invitations">Invite people in bulk</a></p>{!w.actor.agent && <p><a href="/enterprise/applicant-flow">Applicant flow and voluntary self-identification</a></p>}
     <h3>Add or change a member</h3>
     <Form label="Save member" reset onSubmit={v => mutate('member', { email: v.email, name: v.name, roles: ROLES.filter(([r]) => v['role-' + r]).map(([r]) => r), active: !v.inactive, seePrivate: v.seePrivate === true })}>
       <Field label="Email" name="email" type="email" />

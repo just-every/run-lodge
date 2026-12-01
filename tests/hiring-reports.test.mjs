@@ -395,6 +395,7 @@ test('REPORT-002 reviewed voluntary forms and applicant flow through the public 
 
   assert.equal((await publish(1, { 'eeo-0-choices': 'Version two alpha\nVersion two beta' })).status, 303)
   assert.equal((await apply(publicForm, 'old-page')).status, 409)
+  assert.equal((await apply(publicForm, 'answer', accepted)).status, 200, 'an accepted submission can be replayed after publishing a new version')
   assert.equal((await apply(publicForm, 'version-two', { selfIdentificationVersion: '2', 'self-id-1': '2', selfIdentificationConsent: 'yes' })).status, 200)
   const report = await read(reportRoute + jobFilter, compliance)
   assert.deepEqual(report.totals, { applicants: 6, answered: 3, declined: 1, noResponse: 1, notOffered: 1 })
@@ -454,5 +455,18 @@ test('REPORT-002 reviewed voluntary forms and applicant flow through the public 
   assert.equal(unpublished.status, 303, unpublished.text)
   assert.doesNotMatch(await read(publicForm, ''), /Employer-reviewed EEO question/)
   assert.equal((await apply(publicForm, 'unpublished-stale', { selfIdentificationVersion: '2' })).status, 409)
+  assert.equal((await apply(publicForm, 'answer', accepted)).status, 200, 'unpublishing preserves existing receipts')
   assert.equal((await read(download + jobFilter + '&detail=1', admin)).rows.find(r => r.application === app('answer').id).selfIdentification.questionnaire.version, 1)
+
+  const candidate = app('answer').candidate
+  const hold = await cmd('hold', { candidate, reason: 'Synthetic legal hold' })
+  const erasure = { candidate, confirm: 'Synthetic applicant answer', reason: 'Synthetic erasure request' }
+  assert.equal((await send('/api/lodge/delete-candidate', erasure, owner)).status, 409)
+  await cmd('release-hold', { id: hold.id, reason: 'Synthetic matter resolved' })
+  const erased = await send('/api/lodge/delete-candidate', erasure, owner)
+  assert.equal(erased.status, 200, erased.text)
+  assert.equal(erased.value.counts.monitoring, 1)
+  const afterErasure = await read(download + jobFilter + '&detail=1', admin)
+  assert.equal(afterErasure.totals.answered, 2)
+  assert.ok(!afterErasure.rows.some(r => r.application === app('answer').id))
 })

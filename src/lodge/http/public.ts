@@ -251,7 +251,7 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
     const resume = await upload(data.get('resume'))
     // A resume restored from a saved draft is held to the same type and size rules as one chosen just now.
     if (resume) requireThat(RESUME_TYPES[resume.name.split('.').pop()?.toLowerCase() ?? ''] !== undefined, `Resumes may be ${Object.keys(RESUME_TYPES).join(', ')} files`)
-    const { receipt, accommodationContact } = await submit(s, v, { ...values, noticeVersion: values.noticeVersion, cpraNoticeVersion: values.cpraNoticeVersion, consent: values.consent, resume, answers: given, selfIdentificationAnswers, customValues: submittedCustomFields(v, values) } as any, door, l.post)
+    const { receipt, accommodationContact } = await submit(s, v, { ...values, noticeVersion: values.noticeVersion, cpraNoticeVersion: values.cpraNoticeVersion, consent: values.consent, resume, answers: given, selfIdentificationAnswers: values.selfIdentificationVersion ? selfIdentificationAnswers : undefined, customValues: submittedCustomFields(v, values) } as any, door, l.post)
     const copy = receipt.language !== 'en' ? uiCopy(l.post!) : SOURCE_UI
     const code = await receiptRecoveryCode(s, receipt, copy)
     await save(c.env.DB, s, null)

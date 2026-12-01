@@ -22,6 +22,13 @@ cookie or sign-in URL in a task, log or source file.
   fill in whole days from its own open date, and the summed applications funnel.
 - `GET /api/lodge/reports/rejections`: admins and hiring managers: per job they run, closed applications
   counted by the DISP-001 reason of their current close, grouped as rejected and withdrew.
+- `GET /api/lodge/reports/applicant-flow?job=&path=` (REPORT-002) returns response and
+  disposition counts by job and intake path, plus question counts by language and version.
+  The owner and hiring admins see jobs they have access to. Human compliance reviewers
+  see jobs with an explicit grant. `GET /api/lodge/download/applicant-flow` takes the
+  same filters and audits the JSON download. Add `detail=1` for restricted application
+  records with the reviewed questionnaire, privacy notice versions, consent and responses.
+  Hiring admins publish questionnaires at `/enterprise/applicant-flow`.
 - `GET /api/lodge/audit?from=&to=&q=&action=&actor=`: owner and hiring admins: every audit event of the period
   (whole days in the business's time zone, both ends included), oldest first, never capped, without events
   about a confidential job or private candidate they are not cleared for (OPS-001).
@@ -244,6 +251,15 @@ under a neutral title, and only the fields below.
   the same key or origin within 24 hours returns the first receipt with
   `replayed: true` and changes nothing.
 
+When job detail includes `selfIdentification`, show its notice and optional
+questions separately from screening. Send the displayed `version` as
+`selfIdentificationVersion`, even if every answer is blank. Map question IDs
+to the selected option's `value` in `selfIdentificationAnswers`. Use
+`declined` only for an explicit decline and omit unanswered questions. Set
+`selfIdentificationConsent` to `true` when the applicant checks the supplied
+consent statement. Lodge rejects stale versions with 409. Fetch the job again
+and let the applicant review the current questionnaire before resubmitting.
+
 ```json
 {
   "$id": "Job",
@@ -275,7 +291,13 @@ under a neutral title, and only the fields below.
     "applyUrl": { "type": "string", "format": "uri" },
     "fields": { "type": "array", "items": { "type": "object", "properties": { "name": { "enum": ["name", "email", "phone", "location", "resume", "coverNote", "accommodation", "talentPool"] }, "label": { "type": "string" }, "type": { "type": "string" }, "required": { "type": "boolean" }, "maxBytes": { "type": "integer" }, "fileTypes": { "type": "array", "items": { "type": "string" } } } } },
     "questions": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "text": { "type": "string" }, "type": { "enum": ["yes-no", "single-choice", "multiple-choice", "number", "date", "file", "short-text", "long-text"] }, "required": { "type": "boolean" }, "options": { "type": "array", "items": { "type": "string" } }, "help": { "type": ["string", "null"] } } } },
-    "voluntaryQuestions": { "type": "array", "description": "The voluntary equal-opportunity set; answers are restricted and never reach assessors" },
+    "voluntaryQuestions": { "type": "array", "description": "The legacy voluntary monitoring question. Empty when selfIdentification is present." },
+    "selfIdentification": { "type": "object", "description": "Current employer-reviewed questionnaire for the job and language, when published",
+      "properties": {
+        "version": { "type": "integer" }, "language": { "type": "string" }, "title": { "type": "string" }, "notice": { "type": "string" }, "consentLabel": { "type": "string" }, "declineLabel": { "type": "string" }, "publishedAt": { "type": "string", "format": "date-time" },
+        "questions": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "group": { "enum": ["eeo", "ofccp-disability", "ofccp-veteran"] }, "text": { "type": "string" }, "required": { "const": false }, "options": { "type": "array", "items": { "type": "object", "properties": { "value": { "type": "string" }, "label": { "type": "string" } } } } } } }
+      }
+    },
     "privacyNotice": { "type": "object", "properties": { "version": { "type": "integer" }, "text": { "type": "string" } } },
     "accommodationContact": { "type": "string" }
   }
@@ -292,6 +314,9 @@ under a neutral title, and only the fields below.
     "phone": { "type": "string" }, "location": { "type": "string" }, "coverNote": { "type": "string", "maxLength": 8000 },
     "noticeVersion": { "type": "integer", "description": "The privacy notice version the applicant was shown; a stale one is refused" },
     "consent": { "const": true }, "talentPool": { "type": "boolean" }, "accommodation": { "type": "string" }, "monitoring": { "type": "string" },
+    "selfIdentificationVersion": { "type": "integer" },
+    "selfIdentificationConsent": { "type": "boolean" },
+    "selfIdentificationAnswers": { "type": "object", "additionalProperties": { "type": "string" } },
     "resume": { "type": "object", "properties": { "name": { "type": "string" }, "mediaType": { "type": "string" }, "base64": { "type": "string" } }, "description": "pdf, doc, docx, txt, rtf or odt, at most 1 MB" },
     "answers": { "type": "object", "additionalProperties": true, "description": "By question id: \"yes\"/\"no\", a choice, a list of choices, a number or date as text, text, or a file object" },
     "source": { "type": "string", "description": "Defaults to \"Careers page (API)\"" },
@@ -303,7 +328,7 @@ under a neutral title, and only the fields below.
 
 Errors are JSON `{ error, field }`, `field` naming what to fix: `name`,
 `email`, `noticeVersion` (409), `consent`, `resume` (413 when too large),
-`answers.<question id>`, `campaign`, `website`, `authorization` (401 for a
+`answers.<question id>`, `selfIdentification`, `campaign`, `website`, `authorization` (401 for a
 missing, unknown or revoked key, 403 for a website not on the list) or `rate`
 (429). Spam checks: at most ten attempts per client IP per clock hour (UTC),
 kept only as a keyed digest deleted after the hour; a filled `website` field
