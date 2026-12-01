@@ -1,5 +1,8 @@
 name: Verify
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -62,6 +65,7 @@ jobs:
           node-version: 22.20.0
       - run: corepack enable
       - run: pnpm install --frozen-lockfile && pnpm exec rer install
+      - run: node scripts/check-test-budget.mjs
       - run: pnpm exec rer check --profile first-party
       # rer verify's hydration check launches the Chromium the seed's Playwright pins.
       - run: node scripts/ci-chromium.mjs

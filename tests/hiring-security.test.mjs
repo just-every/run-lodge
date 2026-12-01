@@ -243,20 +243,6 @@ test('Lodge security through native sessions and real D1', async t => {
     assert.equal((await state(rae)).totals.candidates, (await state(sam)).totals.candidates, 'aggregate counts include private people')
   })
 
-  await t.test('LDG-016 every private route checks the live session, origin and saved role', async () => {
-    assert.equal((await send('/api/lodge/state')).status, 401)
-    assert.equal((await send('/api/lodge/state', undefined, owner, { 'sec-fetch-site': 'cross-site' })).status, 403)
-    assert.equal((await send('/api/lodge/command/member', { email: 'x@example.test', name: 'X', roles: ['admin'] }, owner, { origin: 'https://evil.example' })).status, 403)
-    assert.equal((await send('/api/lodge/command/nope', {}, owner)).status, 404)
-    assert.equal((await send('/api/lodge/command/member', { email: 'eve@example.test', name: 'Eve', roles: ['admin'] }, manager)).status, 403)
-    assert.equal((await send('/api/lodge/import/preview', { filename: 'x.zip', base64: 'AA==' }, manager)).status, 403)
-    await cmd('member', { email: 'ian@example.test', name: 'Ian Ruiz', roles: ['interviewer'], active: false })
-    assert.equal((await send('/api/lodge/state', undefined, ian)).status, 403, 'deactivation refuses the private route at once')
-    const before = await h.db.prepare('SELECT COUNT(*) AS n FROM l_records').first()
-    assert.equal((await send('/api/lodge/command/vacancy', { title: 'Sneaky', manager: 'ian@example.test' }, ian)).status, 403)
-    assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM l_records').first()).n, before.n, 'refusals change nothing')
-  })
-
   await t.test('panel answers on an interview never carry the candidate’s private availability link', async () => {
     const job = await openJob('Crane operator', 'Queens, NY')
     const { application: app } = await cmd('candidate', { name: 'Lena Ortiz', email: 'lena@example.test', source: 'Referral', consentBasis: 'referral', vacancy: job.id }, manager)

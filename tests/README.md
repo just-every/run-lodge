@@ -22,8 +22,12 @@ once. Four lightweight matrix jobs run every HTTP/D1 area in parallel. The
 workflow succeeds only when the core, all four areas and both browser widths
 succeed. An ordinary local `rer verify` retains the complete suite.
 Evidence paths in CONTRACT.md and ACCEPTANCE.md name the entrypoint and driver
-that own each public-door assertion. Keep tests within the default 200
-registrations; selectors and setup helpers do not register extra tests.
+that own each public-door assertion.
+
+Run `node scripts/check-test-budget.mjs` to count `test` and `t.test`
+registrations in the Node suites under `tests/`, including the site suite.
+Verify checks that the total matches `test-budget.json` and stays within the
+200-registration cap. Browser journeys run through their own drivers.
 
 Hosted browser jobs first check disk headroom and launch the pinned Chromium.
 They reclaim SDK space or install missing system libraries only when needed;
