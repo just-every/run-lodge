@@ -511,7 +511,7 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
   await t.test('NOTE-001 the interview kit gates transcript review on consent and keeps rubric citations private', async () => {
     const { application: app } = await cmd('candidate', { name: 'Synthetic transcript candidate', source: 'Referral', consentBasis: 'referral', vacancy: vacancy.id }, manager)
     const v = (await state(manager)).vacancies.find(x => x.id === vacancy.id)
-    const iv = await cmd('interview', { application: app.id, planItem: v.plan[0].id, participants: ['ivy@example.test', 'ian@example.test'], slots: ['2026-11-04T15:00:00.000Z'] }, manager)
+    const iv = await cmd('interview', { application: app.id, planItem: v.plan[0].id, participants: ['ivy@example.test', 'ian@example.test'], slots: ['2026-11-06T15:00:00.000Z'] }, manager)
     await cmd('schedule', { interview: iv.id, slot: 0 }, manager)
     const path = '/api/lodge/kit/' + iv.id
     const kit = async who => {

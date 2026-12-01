@@ -5303,7 +5303,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "ce802727a4f08c53dc2cf93ce2bd7a7aaccbbef4887f338558386f424e65bdc9",
+      "sha256": "37073ec8e76802a92089d9c4ce4dbdddbca6ae79abf4aedc63bfbcef407f5a7b",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {
@@ -5435,7 +5435,7 @@
       "executable": false
     },
     "tests/portability-cli.mjs": {
-      "sha256": "37ceb7f05538233c910e282ff4dfbb0d1d62d49cf051fe20e1dd136d3fd40772",
+      "sha256": "f3e1d7e6e30890e844425c3aea741eea2327dea0899777a9382d4fe5dbda139d",
       "executable": false
     },
     "tests/portability.test.mjs": {

@@ -40,7 +40,7 @@ export async function checkCliPolicy(valid, invalid, documentId) {
    await writeFile(join(root,'invalid.rer'),bytes(archive),{mode:0o600})
    const result=await restore('invalid.rer')
    assert.notEqual(result.code,0,name)
-   assert.match(result.output + '\n' + result.details,/lodge_staged_validation/,name+': '+result.output)
+   assert.ok(/lodge_staged_validation/.test(result.output + '\n' + result.details), name + ': ' + result.output)
    await inspect(async db => {
     assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM l_records').first()).n,0,name)
     assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM ik_jobs').first()).n,0,name)
