@@ -68,7 +68,7 @@ export async function settleEnvelopes(s: State) {
     const app = s.all('application').find(x => x.id === e.application), person = s.all('candidate').find(c => c.id === e.candidate)
     const reason = offer.status !== 'draft' ? 'offer-outcome-recorded'
       : !app || !signableOffer(s, offer, app) ? (offer.replaces ? 'replacement-no-longer-current' : 'application-closed')
-      : !person || person.deleted || person.email?.toLowerCase() !== e.recipient ? 'candidate-email-changed'
+      : app.candidate !== e.candidate || !person || person.deleted || person.email?.toLowerCase() !== e.recipient ? 'candidate-email-changed'
       : (await versionOf(s, 'offer', offer)) !== e.termsVersion ? 'offer-edited' : ''
     if (reason) voidEnvelope(s, e, reason)
   }
@@ -106,9 +106,9 @@ export async function createEnvelope(s: State, a: Actor, b: SendInput, grants: (
   requireThat(signableOffer(s, offer, app), offer.replaces ? 'The offer this replaces is no longer current' : 'This application is closed', 409)
   requireThat(offer.document?.signing?.native === true, 'This offer’s template version does not use Lodge-native signature', 409)
   requireThat(await approvedNow(s, 'offer', offer), 'Only an offer whose exact document and terms are approved now can be sent for signature', 409)
-  const envelopes = s.scan('esign-envelope').filter(e => e.offer === offer.id)
-  for (const e of envelopes) if (lapsed(e)) expire(s, e)
-  requireThat(!envelopes.some(e => IN_FLIGHT.has(e.status) && !lapsed(e)), 'This offer already has an active signing request; void it first', 409)
+  const envelopes = s.scan('esign-envelope').filter(e => e.offer === offer.id), at = Date.now()
+  for (const e of envelopes) if (lapsed(e, at)) expire(s, e)
+  requireThat(!envelopes.some(e => IN_FLIGHT.has(e.status) && !lapsed(e, at)), 'This offer already has an active signing request; void it first', 409)
   const disclosure = disclosureHistory(s).at(-1)
   requireThat(disclosure, 'Review the electronic signature disclosure first', 409)
   const candidate = s.get('candidate', app.candidate)

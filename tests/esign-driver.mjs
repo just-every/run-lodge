@@ -60,6 +60,39 @@ async function scenario(h, { native = true } = {}) {
  return { manager, normal, signer, other, interviewer, agent, template, job, live, person, offerFor, approve, cmd }
 }
 
+export async function seedReplacementArchive(h) {
+ const t = await scenario(h)
+ const email = 'archive.signer@example.test', name = 'Archive Signer'
+ const applied = await t.person(name)
+ await t.cmd('esign-disclosure', { reviewed: true })
+ const send = async offer => {
+  await t.approve(offer)
+  const sent = await h.send('/api/lodge/esign/send', { offer: offer.id }, t.manager)
+  assert.equal(sent.status, 200)
+  const path = '/sign/' + await linkOf(h, email, 'sign')
+  assert.equal((await h.send(path + '/code', form({}))).status, 200)
+  return { sent: sent.value, path }
+ }
+ const complete = async offer => {
+  const { sent, path } = await send(offer)
+  const verified = await h.send(path + '/verify', form({ code: await codeOf(h, email) }))
+  assert.equal(verified.status, 303)
+  assert.equal((await h.send(path + '/agree', form({ version: '1', box: 'yes' }), verified.cookie)).status, 303)
+  assert.equal((await h.send(path + '/sign', form({ name, hash: offer.document.sha256 }), verified.cookie)).status, 303)
+  const done = await h.send('/api/lodge/esign/countersign', { id: sent.id, name: 'Dana Signer', hash: offer.document.sha256 }, t.signer)
+  assert.equal(done.status, 200)
+  return { path, copyPath: '/copy/' + await linkOf(h, email, 'copy') }
+ }
+ const initial = await t.offerFor(applied, 0)
+ const original = await complete(initial)
+ const replacement = await t.cmd('offer-revise-start-date', { id: initial.id, startDate: '2026-12-14' }, t.manager)
+ const revised = await complete(replacement)
+ const draft = await t.cmd('offer-revise-start-date', { id: replacement.id, startDate: '2026-12-28' }, t.manager)
+ const pending = await send(draft)
+ const signed = (await h.state(t.manager)).offers.filter(o => [initial.id, replacement.id].includes(o.id))
+ return { initial, replacement, draft, signed, original, revised, pending }
+}
+
 export async function checkEsign() {
  const h = await harness()
  try {
@@ -334,6 +367,8 @@ export async function checkEsign() {
   assert.deepEqual([original.status, original.supersededBy, original.startDate], ['superseded', replacement.id, raised.startDate])
   assert.deepEqual(original.signature, hired.signature)
   assert.equal(current.esign.status, 'completed')
+  assert.equal(current.outcomeAt, current.signature.completedAt)
+  assert.ok(current.outcomeAt >= current.createdAt)
   const newHandoff = await handoffFor(replacement.id)
   assert.equal(newHandoff.status, 200)
   assert.equal(newHandoff.value.startDate, startDate)
@@ -346,11 +381,14 @@ export async function checkEsign() {
   const originalCopy = await h.mf.dispatchFetch(h.origin + copyPath + '/sealed.pdf', { headers: { cookie: opened.cookie } })
   assert.equal(sha(Buffer.from(await originalCopy.arrayBuffer())), complete.sealed.sha256)
   for (const signedOffer of [original, current]) {
-   const response = await h.mf.dispatchFetch(h.origin + '/api/lodge/download/document/' + signedOffer.signature.document, { headers: { cookie: manager, origin: h.origin } })
-   assert.equal(response.status, 200)
-   const bytes = Buffer.from(await response.arrayBuffer())
-   assert.equal(sha(bytes), signedOffer.signature.sha256)
-   assert.ok(bytes.toString('latin1').includes(signedOffer.startDate), 'each signed PDF keeps its own date')
+   const sig = signedOffer.signature
+   for (const [id, digest] of [[sig.document, sig.sha256], [sig.certificate, sig.certificateSha256]]) {
+    const response = await h.mf.dispatchFetch(h.origin + '/api/lodge/download/document/' + id, { headers: { cookie: manager, origin: h.origin } })
+    assert.equal(response.status, 200)
+    const bytes = Buffer.from(await response.arrayBuffer())
+    assert.equal(sha(bytes), digest)
+    if (id === sig.document) assert.ok(bytes.toString('latin1').includes(signedOffer.startDate), 'each signed PDF keeps its own date')
+   }
   }
   const beforeJob = state.vacancies.find(v => v.id === t.job.id), afterJob = afterReplacement.vacancies.find(v => v.id === t.job.id)
   assert.equal(afterJob.hires, 1)

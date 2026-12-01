@@ -98,7 +98,8 @@ export function acceptReplacement(s: State, a: Actor | null, offer: Data, app: D
   s.put('offer', previous.id, { ...previous, status: 'superseded', supersededBy: offer.id })
   const record = s.put('offer', offer.id, {
     ...offer, status: 'accepted', signature, outcomeReason: 'Re-signed in Lodge after a start-date change',
-    outcomeBy: a?.email ?? 'candidate (native e-signature)', outcomeAt: previous.outcomeAt,
+    outcomeBy: a?.email ?? 'candidate (native e-signature)', outcomeAt: signature.completedAt,
+    originalAcceptedAt: previous.originalAcceptedAt ?? previous.outcomeAt,
   })
   notifyOffer(s, record, a?.email ?? null, 're-signed')
   s.audit(a, 'offer-replaced', 'offer:' + record.id, { previous: previous.id, sha256: signature.sha256 })

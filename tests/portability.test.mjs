@@ -9,6 +9,7 @@ import { createPortability, readArchive, makePart } from '@runeditrun/rer/module
 import { ArchiveVerifier, ContentVerifier } from '@runeditrun/rer/modules/portability/format'
 import policy from '../scripts/installer/portability-policy.mjs'
 import { checkCliPolicy } from './portability-cli.mjs'
+import { seedReplacementArchive } from './esign-driver.mjs'
 
 test('LDG-015 actual seed restore policy rejects broken records and lineage before publication', async () => {
  const src = await harness()
@@ -81,6 +82,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await src.command('review-duplicate',{keep:b.id,other:c.id,decision:'merge',reason:'Same person'})
   await src.command('review-duplicate',{keep:a.id,other:b.id,decision:'merge',reason:'Same person'})
   assert.equal((await src.send('/api/lodge/delete-candidate',{candidate:deleted.id,confirm:deleted.name,reason:'Erase'},src.owner)).status,200)
+  const signing = await seedReplacementArchive(src)
   const appCredential = await src.send('/api/lodge/integrations', { name: 'Synthetic archive app', jobs: [vacancy.id], fields: ['identity'] }, src.owner)
   assert.equal(appCredential.status, 200, appCredential.text)
   const appToken = appCredential.value.token
@@ -94,6 +96,14 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   const records = []
   for await (const record of readArchive(await service.exports.download(exportId))) records.push(record)
   const originalItems = records.filter(r => r.kind === 'part').flatMap(p => p.items)
+  const signingRows = originalItems.filter(i => i.kind === 'row' && i.row.kind === 'esign-envelope').map(i => JSON.parse(i.row.value))
+  assert.deepEqual(signingRows.map(e => e.status).sort(), ['completed', 'completed', 'voided'])
+  for (const envelope of signingRows) {
+   assert.equal(envelope.linkHash, null)
+   assert.equal(envelope.gate.current, null)
+   assert.equal(envelope.gate.sessions.length, 0)
+   if (envelope.copy) assert.equal(envelope.copy.linkHash, null)
+  }
   assert.equal(records[0].tables.some(t => t.name === 'l_app_credentials'), false)
   assert.equal(JSON.stringify(records).includes(appToken), false)
   assert.equal(JSON.stringify(records).includes(appHash), false)
@@ -117,6 +127,9 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   }
   const removeAgency = (items, kind, id) => items.splice(items.findIndex(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === kind && i.row.id === id), 1)
   const mutations = [
+   ['replacement points to another application', (_d,_b,items) => changeAgency(items, 'offer', signing.replacement.id, { application: application.id })],
+   ['missing signed replacement', (_d,_b,items) => removeAgency(items, 'offer', signing.replacement.id)],
+   ['live restored signing request', (_d,_b,items) => changeAgency(items, 'esign-envelope', signing.pending.sent.id, { status: 'active' })],
    ['missing listing post', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { post: 'missing-post' })],
    ['missing listing reviewer', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { reviewedBy: 'missing-reviewer' })],
    ['active restored listing review', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { enabled: true })],
@@ -215,6 +228,24 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal((await target.imports.status(id)).phase, 'complete')
   // The restored owner is the same person and signs in with an ordinary emailed link.
   const owner = await dst.signIn('owner@example.test')
+  for (const path of [signing.original.path, signing.original.copyPath, signing.revised.path, signing.revised.copyPath, signing.pending.path]) {
+   assert.equal((await dst.send(path)).status, 404, 'signing and copy links are local to the source installation')
+  }
+  for (const old of signing.signed) {
+   const saved = (await dst.state(owner)).offers.find(o => o.id === old.id)
+   assert.deepEqual({ status: saved.status, startDate: saved.startDate, replaces: saved.replaces, supersededBy: saved.supersededBy, signature: saved.signature },
+    { status: old.status, startDate: old.startDate, replaces: old.replaces, supersededBy: old.supersededBy, signature: old.signature })
+   const sig = saved.signature
+   for (const [id, digest] of [[sig.document, sig.sha256], [sig.certificate, sig.certificateSha256]]) {
+    const response = await dst.mf.dispatchFetch(dst.origin + '/api/lodge/download/document/' + id, { headers: { cookie: owner, origin: dst.origin } })
+    assert.equal(response.status, 200)
+    assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'), digest)
+   }
+  }
+  const restoredHandoff = await dst.send('/api/lodge/download/handoff/' + signing.initial.id, undefined, owner)
+  assert.equal(restoredHandoff.status, 200)
+  assert.equal(restoredHandoff.value.startDate, signing.replacement.startDate)
+  assert.equal((await dst.send('/api/lodge/download/handoff/' + signing.draft.id, undefined, owner)).status, 409)
   const restoredListing = (await dst.state(owner)).vacancies.find(v => v.id === vacancy.id).jobPostingSettings.find(x => x.post === listingPost.id)
   assert.equal(restoredListing.review.enabled, false, 'restored metadata is historical until fresh human review')
   assert.equal(restoredListing.review.metadata.addresses[0].streetAddress, '100 Synthetic Street')

@@ -63,3 +63,7 @@ pending or if you withdraw it. When signing is complete, the handoff appears on 
 replacement and carries the new date and signature. Saved handoff links also return the
 current signed terms. Both signed PDFs and completion certificates remain in offer
 history. The original hire and opening fill still count once.
+
+Installation archives keep both signed versions and their certificates. Recruiters
+can download them after restore. Any unfinished signing request needs a new
+invitation, and old signing and copy links stay with the source installation.
