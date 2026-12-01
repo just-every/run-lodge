@@ -56,6 +56,8 @@ owner and make the destination non-empty. Stage the archive in the destination
 and pass a checkout-relative input path with no `..` segments.
 
 A damaged or partial file is refused before the restored records are published.
+If the CLI reports only that restore failed, check its `Full output` log path
+for the underlying error inside that checkout. Keep the log private.
 Leave the original installation intact while you verify the restored copy:
 
 - Open `/jobs` and check the careers branding. In the owner workspace compare
