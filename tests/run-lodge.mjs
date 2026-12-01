@@ -1,4 +1,4 @@
-// Local verification runs every area. CI's four matrix jobs use the same list,
+// Local verification runs every area. CI's matrix jobs use the same list,
 // each with its own Worker/D1. The separate core job runs build/runtime checks.
 import { spawnSync } from 'node:child_process'
 
@@ -6,7 +6,8 @@ const areas = {
   candidates: ['hiring-candidates', 'agents'],
   offers: ['hiring-offers'],
   security: ['hiring-security', 'security'],
-  reports: ['hiring-reports', 'move-in', 'lever-import', 'portability'],
+  reports: ['hiring-reports', 'move-in', 'lever-import'],
+  portability: ['portability'],
 }
 const selected = process.env.LODGE_TEST_AREA
 if (selected && !Object.hasOwn(areas, selected)) throw new Error('Unknown LODGE_TEST_AREA: ' + selected)

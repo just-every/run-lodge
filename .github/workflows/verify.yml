@@ -76,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        area: [candidates, offers, security, reports]
+        area: [candidates, offers, security, reports, portability]
     env:
       LODGE_TEST_AREA: ${{ matrix.area }}
     runs-on: ubuntu-24.04

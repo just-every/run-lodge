@@ -131,7 +131,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "9eb3ec3d74d0f7d77d54fc7e99f97080e5be144f3238c8aa346177b03ab9a1a9",
+      "sha256": "2f57a7b00fda4c685c232607199d5f30850005a314d4fbff759dfe02877efdbb",
       "executable": false
     },
     ".gitignore": {
@@ -5455,7 +5455,7 @@
       "executable": false
     },
     "tests/README.md": {
-      "sha256": "ced73abd3feef154695e1445f1061e6c03567a83ac2c0708405e58746583af08",
+      "sha256": "5e94c4cf60033a9cf5ae8a721d8fdafbb4a01fd8aec039624dc05749fb9c9f20",
       "executable": false
     },
     "tests/record-transactions.mjs": {
@@ -5507,7 +5507,7 @@
       "executable": false
     },
     "tests/run-lodge.mjs": {
-      "sha256": "22c82eb313e99e07d13eba7fe3a66ea181851dc795ef846a6bc049e66c50dcb1",
+      "sha256": "e6cd7b46b6a499f0f1e8d8a580aec77e466e3b837ef6fd48b32a286a49d0651a",
       "executable": false
     },
     "tests/runtime.mjs": {

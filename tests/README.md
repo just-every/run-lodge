@@ -3,7 +3,8 @@
 `pnpm test:lodge` runs all HTTP/D1 suites. The four `hiring-*.test.mjs`
 entrypoints cover candidates, offers, security and reports; the agents,
 move-in, Lever import, security and portability suites retain their own entrypoints.
-`tests/run-lodge.mjs` maps these files to CI's four `LODGE_TEST_AREA` values.
+`tests/run-lodge.mjs` maps these files to CI's five `LODGE_TEST_AREA` values.
+The `portability` area runs the archive and CLI restore checks independently of reports and importers.
 An unknown value fails; no value runs the complete set.
 
 Each domain's `*-driver.mjs` keeps its HTTP and browser journeys together.
@@ -26,8 +27,8 @@ and clicks through review and revocation.
 
 The core Verify job runs `rer verify` with `LODGE_VERIFY_CORE=1` to check the
 build, site navigation, types, emitted runtime, hosted output and hydration
-once. Four lightweight matrix jobs run every HTTP/D1 area in parallel. The
-workflow succeeds only when the core, all four areas and both browser widths
+once. Five matrix jobs run every HTTP/D1 area in parallel. The
+workflow succeeds only when the core, all five areas and both browser widths
 succeed. An ordinary local `rer verify` retains the complete suite.
 Evidence paths in CONTRACT.md and ACCEPTANCE.md name the entrypoint and driver
 that own each public-door assertion.
