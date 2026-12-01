@@ -5231,7 +5231,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "818201dea565effa251fe1e9683ec1bf0b954cbb9488d85441503fdc5979c48c",
+      "sha256": "34142debbb22cbe5a9b28961962de1ce2cd14407864ac7d27cf32d1feeac4e97",
       "executable": false
     },
     "tests/posts-page.mjs": {
