@@ -36,12 +36,16 @@ export const publicPages = new Hono<{ Bindings: Bindings }>()
 publicPages.onError(async error => error instanceof Fault ? page('Not accepted', `<h1>That did not go through</h1><p role="alert">${esc(error.message)}</p>`, error.status) : page('Error', '<h1>Something went wrong</h1><p>Nothing was saved. Please try again.</p>', 500))
 export async function careersDocument(c: C, next: () => Promise<void>) {
   await next()
-  if (!c.res.headers.get('content-type')?.includes('text/html') || !/^\/(jobs|embed)(\/|$)/.test(new URL(c.req.url).pathname)) return
+  const path = new URL(c.req.url).pathname
+  if (!c.res.headers.get('content-type')?.includes('text/html') || !/^\/(jobs|embed)(\/|$)/.test(path)) return
   const s = await load(c.env.DB), brand = employerBrand(s)
   if (!brand) return
+  const name = s.find('business', 'main')?.name ?? 'Employer'
+  const nameInHeading = /^(\/embed)?\/jobs\/?$/.test(path)
   let html = await c.res.text()
   html = html.replace('class="rer-themed"', 'class="rer-themed employer-careers"').replace('class="lodge-public', 'class="employer-careers lodge-public')
-    .replace('</head>', '<link rel="stylesheet" href="/careers/brand.css"></head>').replace(/(<main[^>]*>)/, '$1' + brandHtml(brand, s.find('business', 'main')?.name ?? 'Employer'))
+    .replace('</head>', '<link rel="stylesheet" href="/careers/brand.css"></head>')
+    .replace(/<main[^>]*>/, main => main + brandHtml(brand, name, !nameInHeading))
   c.res = new Response(html, { status: c.res.status, headers: c.res.headers })
 }
 publicPages.use('*', careersDocument)

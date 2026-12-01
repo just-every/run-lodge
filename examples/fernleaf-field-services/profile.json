@@ -1,0 +1,36 @@
+{
+  "business": {
+    "name": "Fernleaf Field Services",
+    "accommodationContact": "hiring@fernleaf.example",
+    "timeZone": "America/Los_Angeles",
+    "retentionDays": 365,
+    "scorecardDueHours": 12,
+    "jurisdiction": "Portland, Oregon",
+    "privacyNotice": "We use your application to evaluate you for this job and contact you about next steps. We keep application records for up to 365 days. Contact hiring@fernleaf.example to ask about your application data."
+  },
+  "careers": {
+    "intro": "Join one of our three Portland crews. We maintain residential gardens, care for commercial grounds, and build landscapes throughout the metro area.",
+    "primaryColor": "#26583c",
+    "backgroundColor": "#fbfcf7",
+    "textColor": "#202b24"
+  },
+  "vacancy": {
+    "title": "Landscape Crew Technician",
+    "location": "Portland, OR",
+    "workMode": "onsite",
+    "employmentType": "full-time",
+    "headcount": 2,
+    "compensation": { "currency": "USD", "min": 2300, "max": 2800, "period": "hour" },
+    "description": "Meet at our Portland yard at 6:30 a.m. and travel with your crew to client sites. Work includes seasonal pruning, mowing, mulching and planting. We provide equipment training. Tell us which crew interests you when you apply."
+  },
+  "crewField": {
+    "id": "preferred-crew",
+    "name": "Preferred crew",
+    "record": "application",
+    "type": "choice",
+    "choices": ["Residential Maintenance", "Commercial Grounds", "Landscape Install"]
+  },
+  "teamView": { "id": "landscape-install", "name": "Landscape Install applicants", "choice": "Landscape Install" },
+  "rubric": { "name": "Site safety", "description": "Explains safe equipment checks and how to work around visitors at an active site." },
+  "interview": { "name": "Crew lead interview", "stageName": "Interview", "durationMinutes": 30 }
+}

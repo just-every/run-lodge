@@ -20,6 +20,11 @@ Open **Vacancies** and choose **New vacancy**. Fill in **Job title**,
 The vacancy opens below the list. Until you are ready, **Edit terms** changes
 any of it.
 
+While the job is a draft, use **Custom hiring fields** and **Team view
+settings** for employer-specific data and filtered lists. See
+[Adapt Lodge for your business](adapting-lodge.md) for field scopes and a
+check from application submission through export.
+
 ## Agree how you will judge it
 
 Before anyone is evaluated, the vacancy needs three things:

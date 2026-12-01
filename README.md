@@ -66,6 +66,15 @@ writes the run site, including the landing, `/run` and the guides, to
 `dist/site`. When a dev launch serves that site, it prints its separate URL as
 `RER_SITE`.
 
+## Adapt Lodge for your business
+
+Use the adaptation guide to brand your careers pages, add a typed field
+through intake, listing, search and export, and configure your hiring
+workflow. [Adapt Lodge for your business](docs/adapting-lodge.md)
+
+Run the Fernleaf Field Services example with sample settings and an
+end-to-end check. [Fernleaf Field Services](examples/fernleaf-field-services/README.md)
+
 ## What Lodge does in this release
 
 - **Vacancies**: title, pay range, hiring manager and headcount, approved on

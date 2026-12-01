@@ -23,7 +23,8 @@ setup at `/setup`, then open the hiring workspace at `/app`. The Base Lobby
 is at `/`, the sign-in page is at `/signin`, and the public application pages
 are at `/jobs`. For an ordinary one-use link, request it at `/signin` and read
 it with `rer outbox`. No mail or provider account is needed locally.
-`rer dev --stop` stops the server.
+`rer dev --stop` stops the server. If it reports a lifecycle error, check
+`/health` at the previous local origin. The listener can already be closed.
 
 `rer setup` builds the app, migrates D1 and starts a temporary server to
 claim the owner. On a headless host, if it reports `First owner claimed` and
@@ -44,6 +45,11 @@ shell.
 npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
 export PATH="$HOME/.local/bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$PATH"
 npm exec --yes --package=node@22.20.0 -- bash
+```
+
+Run the following inside that Bash session.
+
+```sh
 node --version
 pnpm --version
 rer install
@@ -62,4 +68,19 @@ and `PRIMARY_COLOR` write to the tracked `src/branding.json` and brand the
 installation. The employer's public careers pages use the business name
 and careers branding saved in the workspace.
 
-`rer describe`, `rer doctor` and `rer check` report command effects, environment problems and structure. `rer build` emits the production Worker; `rer verify` runs the full local wall. Stop dev or preview before export, import or reset. `rer export --output exports/lodge.rer` captures the whole installation; `rer import --input exports/lodge.rer --yes` restores it into an empty checkout running the same Lodge release; run `rer setup` after the import, as Base's restore order requires, and the restored owner is the same person. To restore over local data, `rer reset --yes` first. `rer reset --yes` removes the declared local data and settings; export first. `rer deploy --dry-run` validates a deployment without contacting Cloudflare.
+`rer describe`, `rer doctor` and `rer check` report command effects, environment
+problems and structure. `rer build` emits the production Worker. Stop the dev
+or preview server before running `rer verify`, since it needs access to the
+same checkout state. Stop the server before export, import or reset as well.
+
+For a shorter check after your focused tests, run
+`LODGE_VERIFY_CORE=1 rer verify` for the build, site navigation, typecheck and
+emitted Worker checks. The full `rer verify` also runs all Lodge HTTP/D1
+suites. See [Lodge verification](tests/README.md) for the suite entry points.
+
+`rer export --output exports/lodge.rer` captures the whole installation.
+`rer import --input exports/lodge.rer --yes` restores it into an empty
+checkout running the same Lodge release. Run `rer setup` after the import
+to use the restored owner. To replace local data, export it before
+`rer reset --yes`, which removes the declared local data and settings.
+`rer deploy --dry-run` validates a deployment without contacting Cloudflare.

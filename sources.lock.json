@@ -155,11 +155,11 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "5794583dfdf683b00c2b1760d877e2272a787816b9566a704a11ab7b36c5561f",
+      "sha256": "451ab0bd7cedd61ca758d69d58d1aa026a810b4b0db6ec58a8d9de6a26db76d1",
       "executable": false
     },
     "API.md": {
-      "sha256": "6432f57540e872bd6360162cd23ee02d2c8065d65ed4eaaabcbf125c70607484",
+      "sha256": "a62ce4cd0dbf35c2f0a874001ad08618c96bea75d260c76d55028249adc74bdc",
       "executable": false
     },
     "base-copies.json": {
@@ -192,6 +192,10 @@
     },
     "deploy.json": {
       "sha256": "34e6355663dcb6b1cbefcc7af1e9559f52b0fa9a68bafae63b42088ccebb2f7d",
+      "executable": false
+    },
+    "docs/adapting-lodge.md": {
+      "sha256": "a78f44ce25b8665ecd6b4b3685fff44104fe71fac4f4d48d30541e07a3495d6c",
       "executable": false
     },
     "docs/agent-access.md": {
@@ -227,11 +231,11 @@
       "executable": false
     },
     "docs/first-vacancy.md": {
-      "sha256": "50f59f2bf4290c7d307a8ff3703f87e72021bee86f6db21439d2aefa11e5f31a",
+      "sha256": "9d252376a574b0d754f034f4f03f8771872bbaeca6b688fa1cfca9e5d85609cf",
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "c5eaf3be125b2ecb3c045cf898f6a1a770b76d2d19b9b59832e1cfe68329a4b9",
+      "sha256": "407fac7b56572d7550eeeba9f274ede11542213f7ae4fe451aa02b2e4f670286",
       "executable": false
     },
     "docs/interviews-and-scorecards.md": {
@@ -255,11 +259,23 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "754faa4c900ff308a5440b3122fb0f8b07bf80e6ead3f0d454a5044783daac94",
+      "sha256": "1f4fad9605cc6adb98236102de65c465329dc9442df6227e640bebe1459918ea",
       "executable": false
     },
     "edition.json": {
       "sha256": "70500de68cc17f7a8b504a447e96d8c2265722ea471c30b9956d8349321569ef",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/example.test.mjs": {
+      "sha256": "85580709dbdb1e25f9a8caa230944a14f5e6445c1435d49b80e8c7483c8c6cc9",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/profile.json": {
+      "sha256": "acd3c77572a886ffca23a78b2c9b4eb6ab5262fca5d5cce92c9c28fd5d0301a9",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/README.md": {
+      "sha256": "e1f69950198c8eff8dbf2fc08246ad9473724e45476eb4eb0d8ed27c5482a42d",
       "executable": false
     },
     "fixtures/workable-full-export/7001/5001-dana-whitfield/dana-resume.txt": {
@@ -767,7 +783,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "4a9e18d92c47fbc06639aa1ce9ce9bb4ad4f27752ca99be40e77ac62b0cb7cc4",
+      "sha256": "ba931a6b75b38bbd853d8b36209723673c1e60736ba801ab754e911a7a09c604",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -791,7 +807,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "eb0e5d48c7fae54f001dff71a7ff1a942fa9ff800e4e22d6a4a6c46eb609a256",
+      "sha256": "7cf381796d27210298febdc6654217746f19b3f66c6e84ca2bc0634a1d0a960d",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1323,7 +1339,7 @@
       "executable": false
     },
     "src/lodge/careers/brand.ts": {
-      "sha256": "82cc014007839f8f45e8c27fccceeba2c5b48e45faa9c46305b2072a073b8117",
+      "sha256": "3c752d74dbefc6f7e7c4670b8fc0dcf74fe0556180418530aa28812bb9cfadb8",
       "executable": false
     },
     "src/lodge/careers/domain-provider.ts": {
@@ -1595,7 +1611,7 @@
       "executable": false
     },
     "src/lodge/http/embed.ts": {
-      "sha256": "67976b823bcdb49d0d8675117e7505d91f7920ed226237ab2e0038de5a0f443d",
+      "sha256": "4b08fb845ffc03a648dc42f8db89d4ce721c81a05f9133c544632f08845e57f9",
       "executable": false
     },
     "src/lodge/http/esign.ts": {
@@ -1615,7 +1631,7 @@
       "executable": false
     },
     "src/lodge/http/public.ts": {
-      "sha256": "2f478711fa028e71e689a39fd7d41d00242ad6dc4b229048a39160c422d6f3bb",
+      "sha256": "a095f3c16824f9596c9163e88481c372c40f0bfc7fe864c75ef97af4ea692adb",
       "executable": false
     },
     "src/lodge/http/sign-pages.ts": {
@@ -4939,7 +4955,7 @@
       "executable": false
     },
     "tests/careers-driver.mjs": {
-      "sha256": "86ccedb879663834df8e0a24fa737ec05fc1e6b9b84c271e6bd041ee19e0850e",
+      "sha256": "82a2683ec4540136e125e8d2062fff198100a274f25bf8e9b876435100e0c2e3",
       "executable": false
     },
     "tests/clause-browser.mjs": {
@@ -5063,7 +5079,7 @@
       "executable": false
     },
     "tests/fields-driver.mjs": {
-      "sha256": "9f2e7f14861dbd32de6af281d3140441453dcede8c0bb838e6f08358aa0ea9a6",
+      "sha256": "ccdf1333e2222605cb321650f1652cb278ccea29040e8cf9de1e51fbf14e64ff",
       "executable": false
     },
     "tests/fields-import-page.mjs": {

@@ -64,6 +64,11 @@ export async function checkFields(t) {
  await cmd('move', { application: staff.application.id, to: v.stages[1].id, reason: 'Required fact recorded' })
  const url = '/jobs/' + published.slug, html = await send(url)
  for (const id of [employment, years, shift, start, privateField]) assert.ok(html.text.includes('name="cf-' + id + '"'))
+ await cmd('job-board', { token: crypto.randomUUID(), allowedOrigins: ['https://employer.example.com'] })
+ const embedded = await send('/embed' + url)
+ assert.equal(embedded.status, 200)
+ for (const id of [employment, years, shift, start, privateField]) assert.ok(embedded.text.includes('name="cf-' + id + '"'))
+ assert.ok(embedded.text.includes(`name="cf-${employment}" required`), 'embedded intake preserves the first-stage requirement')
  const submit = async (values = {}, answer = 'no') => {
   const data = new FormData()
   for (const [name, value] of Object.entries({ name: 'Avery Operator', email: 'avery.fields@example.test', noticeVersion: '1', consent: 'yes', ['q-' + question.id]: answer, ...values })) data.set(name, value)

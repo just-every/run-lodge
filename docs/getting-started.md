@@ -32,10 +32,11 @@ To start Lodge again later, run the same line from the same folder, or
 
 The link opens **Finish setup**. Check that the name and email are yours, tick
 **I confirm this owner account is ready to use.** and press **Finish setup**.
+If the link opens the workspace directly, continue with its business form.
 
 Lodge then opens on **Welcome to Lodge**. Save your business:
 
-- **Business name**, shown at the top of every screen.
+- **Business name**, shown in the workspace and on the public careers pages.
 - **Accommodation contact**, the email or phone applicants use to ask for
   adjustments.
 - **Time zone your business works in**, filled in with your computer's zone.
@@ -43,6 +44,8 @@ Lodge then opens on **Welcome to Lodge**. Save your business:
   Lodge is opened, so a Thursday panel is Thursday for everyone.
 - **Keep candidate records for (days)**, 365 to begin with. See
   [Retention and deletion](retention.md).
+- **Scorecards fall due (hours after the interview ends)**, 24 to begin with.
+  Your work and the interviewer activity report use this interval.
 - **Jurisdiction note**, where you hire, for your own legal review.
 - **Applicant privacy notice**, the text every applicant reads and agrees to.
   Each change becomes a new version, and every application records the version
@@ -58,4 +61,5 @@ job board instead.
 left it. To sign in again later, open `/signin`, ask for a sign-in link and
 read it with `rer outbox`: on your own computer no email leaves the machine.
 
-Next, [create your first vacancy](first-vacancy.md).
+Next, [create your first vacancy](first-vacancy.md) or
+[adapt Lodge for your business](adapting-lodge.md).

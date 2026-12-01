@@ -19,6 +19,11 @@ Lodge is a hiring and applicant-tracking edition: one business, occasional
 hiring, structured human decisions. Read [CONTRACT.md](CONTRACT.md) for what
 must keep working and [ACCEPTANCE.md](ACCEPTANCE.md) for what is proven.
 
+Start a company adaptation with [the adaptation guide](docs/adapting-lodge.md)
+and the [Fernleaf example](examples/fernleaf-field-services/README.md).
+Keep business-specific sample values under `examples/`. Use saved workspace
+configuration for employer branding, hiring fields and workflow settings.
+
 ## Where things live
 
 - `src/lodge/core`: record store (`store.ts`, `state.ts`), access rules

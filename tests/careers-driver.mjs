@@ -67,6 +67,12 @@ export async function checkCareers(h) {
   const candidate = (await h.state()).candidates.find(c => c.id === app.candidate)
   assert.equal((await h.send('/api/lodge/delete-candidate', { candidate: candidate.id, confirm: candidate.name, reason: 'Applicant asked' }, h.owner)).status, 200)
   assert.equal((await h.send('/jobs/receipt', recovery)).status, 404)
+  await h.command('careers-brand', { ...brandInput, logo: null })
+  for (const path of ['/jobs/' + onsite.slug, '/embed/jobs/' + onsite.slug, '/jobs/receipt']) {
+    const branded = await h.send(path)
+    assert.equal(branded.status, 200)
+    assert.ok(branded.text.includes(`<strong>${BUSINESS.name}</strong>`), 'branded pages identify the employer without a logo')
+  }
 }
 
 async function brandedButton(button) {
