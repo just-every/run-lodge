@@ -22,13 +22,14 @@ const localDay = (at: number, zone: string) => new Date(toWall(at, zone)).toISOS
 const sameDay = (x: Data, y: Data, zone: string) => localDay(x.start, zone) === localDay(y.start, zone)
 
 /** Revisions fence both changed assignments and newly inserted native bookings. No provider is contacted. */
-async function basis(s: State, app: Data, pool: Data, request: Data) {
+async function basis(s: State, app: Data, pool: Data, draft: Data) {
+  const { id, request, fingerprintVersion } = draft
   const refs: unknown[] = [['application', app.id, s.revisionOf('application', app.id)], ['candidate', app.candidate, s.revisionOf('candidate', app.candidate)], ['vacancy', app.vacancy, s.revisionOf('vacancy', app.vacancy)], ['interviewer-pool', pool.id, s.revisionOf('interviewer-pool', pool.id)]]
   const kinds = ['member', 'interview', 'permission-level', 'department', 'office', 'business']
   if (request.replacement) kinds.push('application', 'candidate')
   for (const kind of kinds)
     refs.push([kind, s.scan(kind).map(r => [r.id, s.revisionOf(kind, r.id)]).sort((x, y) => String(x[0]).localeCompare(String(y[0])))])
-  return sha256(canonical(refs))
+  return sha256(canonical(fingerprintVersion === 2 ? { id, request, refs } : refs))
 }
 
 function choices<T>(items: T[], count: number): T[][] {
@@ -122,10 +123,12 @@ function solve(s: State, app: Data, config: Data, request: Data) {
   return { alternatives, conflicts: [...failures], searchLimited: limited }
 }
 
-function replacementTarget(s: State, app: Data, id: unknown, outgoing: string) {
+function replacementTarget(s: State, app: Data, id: unknown, outgoing: string | null) {
   const iv = s.find('interview', id)
   requireThat(iv && iv.application === app.id, 'Interview not found', 404)
-  requireThat(iv.status === 'scheduled' && Date.parse(iv.start) > Date.now() && iv.participants.includes(outgoing), 'Choose a future scheduled interview and one of its current panellists', 409)
+  const pending = iv.status === 'proposed' && iv.rebooking?.pending
+  requireThat(!iv.imported && (pending || (iv.status === 'scheduled' && Date.parse(iv.start) > Date.now())), 'Choose an upcoming interview or one awaiting candidate rebooking', 409)
+  requireThat(outgoing ? iv.participants.includes(outgoing) : pending, 'Choose a current panellist to replace', 409)
   requireThat(applicationCandidate(s, app)?.email, 'The candidate needs an email address to rebook', 409)
   return iv
 }
@@ -137,9 +140,9 @@ export async function planDay(s: State, a: Actor, b: Data) {
   const pool = s.get('interviewer-pool', vacancy.id), config = pool.versions.at(-1)
   requireThat(b.poolVersion === pool.version, 'Pool configuration changed; reload the planner', 409)
   requireThat(isZone(b.candidateTimezone), 'Choose a valid candidate time zone')
-  const outgoing = b.replacement ? email(b.replacement.outgoing, 'Outgoing panellist') : null
-  const iv = outgoing ? replacementTarget(s, app, b.replacement.interview, outgoing) : null
-  const excluded = outgoing ? [outgoing] : list(b.excluded ?? [], 'Excluded panellists', 8, x => email(x))
+  const outgoing = b.replacement && b.replacement.outgoing !== null ? email(b.replacement.outgoing, 'Outgoing panellist') : null
+  const iv = b.replacement ? replacementTarget(s, app, b.replacement.interview, outgoing) : null
+  const excluded = iv ? (outgoing ? [outgoing] : []) : list(b.excluded ?? [], 'Excluded panellists', 8, x => email(x))
   const sessions = list(b.sessions, 'Draft sessions', iv ? 1 : 3, (x: any) => {
     const item = vacancy.plan.find((p: Data) => p.id === x?.planItem)
     requireThat(item && (!iv || item.id === iv.planItem), 'Choose a current interview-plan session')
@@ -155,9 +158,10 @@ export async function planDay(s: State, a: Actor, b: Data) {
     return { planItem: item.id, title: item.name, durationMinutes: iv?.durationMinutes ?? item.durationMinutes, qualifications: words(x.qualifications, 'Required qualifications'), required, optional, size, starts, room }
   })
   requireThat(sessions.length > 0, 'Choose at least one draft session')
-  const request = { sessions, excluded, candidateTimezone: b.candidateTimezone, candidateAvailability: windows(b.candidateAvailability, 'Recorded candidate availability'), candidateBreakMinutes: integer(b.candidateBreakMinutes ?? 0, 'Candidate break', 0, 180), ...(iv ? { replacement: { interview: iv.id, outgoing, previousStart: iv.start, location: iv.location } } : {}) }
-  const result = solve(s, app, config, request), fingerprint = await basis(s, app, pool, request)
-  const record = s.put('interview-day', uid(), { application: app.id, vacancy: vacancy.id, poolVersion: pool.version, request, ...result, fingerprint, status: 'draft', createdBy: a.email, createdAt: now(), providerAvailability: 'unverified', resourceAvailability: 'manually-declared-unverified' })
+  const request = { sessions, excluded, candidateTimezone: b.candidateTimezone, candidateAvailability: windows(b.candidateAvailability, 'Recorded candidate availability'), candidateBreakMinutes: integer(b.candidateBreakMinutes ?? 0, 'Candidate break', 0, 180), ...(iv ? { replacement: { interview: iv.id, outgoing, previousStart: iv.rebooking?.pending ? iv.rebooking.previousStart : iv.start, location: iv.location } } : {}) }
+  const draft = { id: uid(), request, ...(iv && { fingerprintVersion: 2 }) }
+  const result = solve(s, app, config, request), fingerprint = await basis(s, app, pool, draft)
+  const record = s.put('interview-day', draft.id, { ...draft, application: app.id, vacancy: vacancy.id, poolVersion: pool.version, ...result, fingerprint, status: 'draft', createdBy: a.email, createdAt: now(), providerAvailability: 'unverified', resourceAvailability: 'manually-declared-unverified' })
   s.audit(a, 'interview-day-drafted', 'interview-day:' + record.id, { application: app.id })
   return record
 }
@@ -167,7 +171,7 @@ export async function reviewDay(s: State, a: Actor, b: Data) {
   schedulingAuthority(s, a, s.get('vacancy', app.vacancy))
   const pool = s.get('interviewer-pool', app.vacancy)
   requireThat(app.status === 'active' && draft.status === 'draft', 'This draft is closed or already reviewed', 409)
-  requireThat(b.fingerprint === draft.fingerprint && draft.fingerprint === await basis(s, app, pool, draft.request), 'Draft is stale: members, assignments or configuration changed; plan again', 409)
+  requireThat(b.fingerprint === draft.fingerprint && draft.fingerprint === await basis(s, app, pool, draft), 'Draft is stale: members, assignments or configuration changed; plan again', 409)
   const alternative = integer(b.alternative, 'Alternative panel', 0, draft.alternatives.length - 1)
   const record = s.put('interview-day', draft.id, { ...draft, status: 'reviewed', review: { by: a.email, at: now(), alternative, fingerprint: draft.fingerprint } })
   s.audit(a, 'interview-day-reviewed', 'interview-day:' + draft.id, { application: app.id, alternative })
@@ -188,7 +192,7 @@ export async function applySubstitute(s: State, a: Actor, b: Data) {
   const replacement = draft.request.replacement
   requireThat(app.status === 'active' && vacancy.status !== 'closed' && replacement && draft.status === 'reviewed', 'Review a replacement for an active interview first', 409)
   const pool = s.get('interviewer-pool', app.vacancy)
-  requireThat(b.fingerprint === draft.review.fingerprint && draft.fingerprint === await basis(s, app, pool, draft.request), 'Approval is stale: plan and review the replacement again', 409)
+  requireThat(b.fingerprint === draft.review.fingerprint && draft.fingerprint === await basis(s, app, pool, draft), 'Approval is stale: plan and review the replacement again', 409)
   const iv = replacementTarget(s, app, replacement.interview, replacement.outgoing)
   const [choice] = draft.alternatives[draft.review.alternative]
   const { participants, starts } = choice
@@ -199,13 +203,15 @@ export async function applySubstitute(s: State, a: Actor, b: Data) {
     availability: Object.fromEntries(participants.map((who: string) => [who, starts.map((_: string, i: number) => i)])),
     candidateToken: null, candidateRespondedAt: null,
     selfScheduling: { enabled: true, by: a.id, at },
-    rebooking: { id: draft.id, previousStart: iv.start, pending: true, request: { ...draft.request, sessions: [session] } },
-    observations: [...(iv.observations ?? []), { kind: 'replacement-applied', at, previousScheduledAt: iv.scheduledAt }],
+    rebooking: { id: draft.id, previousStart: replacement.previousStart, pending: true, request: { ...draft.request, sessions: [session] } },
+    observations: [...(iv.observations ?? []), replacement.outgoing
+      ? { kind: 'replacement-applied', at, previousScheduledAt: iv.scheduledAt }
+      : { kind: 'rebooking-times-updated', at }],
   }
   requireThat(rebookingStarts(s, app, updated).length === starts.length, 'Approved times changed; plan and review the replacement again', 409)
   s.put('interview', iv.id, updated)
   const record = s.put('interview-day', draft.id, { ...draft, status: 'applied', applied: { by: a.email, at } })
-  s.audit(a, 'interview-substitute-applied', 'interview:' + iv.id, { draft: draft.id, outgoing: replacement.outgoing })
+  s.audit(a, replacement.outgoing ? 'interview-substitute-applied' : 'interview-rebooking-times-updated', 'interview:' + iv.id, { draft: draft.id, outgoing: replacement.outgoing })
   return record
 }
 
@@ -215,7 +221,7 @@ export async function schedulingView(s: State, a: Actor, appIds: Set<string>) {
   const drafts = []
   for (const draft of s.all('interview-day').filter(d => ids.has(d.vacancy) && appIds.has(d.application))) {
     const app = s.get('application', draft.application), pool = s.find('interviewer-pool', draft.vacancy)
-    drafts.push({ ...draft, stale: draft.status !== 'applied' && (!pool || draft.fingerprint !== await basis(s, app, pool, draft.request)) })
+    drafts.push({ ...draft, stale: draft.status !== 'applied' && (!pool || draft.fingerprint !== await basis(s, app, pool, draft)) })
   }
   return { jobs: jobs.map(v => v.id), pools, drafts }
 }

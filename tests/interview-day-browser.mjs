@@ -110,6 +110,21 @@ export async function interviewDayPage(browser, { root, origin, run, evidence, o
       assert.equal(updated.rebooking.pending, true)
       await fits()
       await page.screenshot({ path: evidence + '/interview-day-substitute-' + width + '.png', fullPage: true })
+      if (width === 1440) {
+        const revise = planner.getByText(/^Revise rebooking times for Safety session/)
+        await revise.click()
+        const form = revise.locator('..')
+        assert.equal(await form.getByLabel('Panel for the new offer').inputValue(), 'keep')
+        await form.locator('[name="starts"]').fill('2027-03-15T12:00')
+        await form.getByRole('button', { name: 'Find rebooking options', exact: true }).click()
+        const revised = planner.getByRole('article', { name: 'Draft alternatives' }).filter({ hasText: 'Keeping the current panel' })
+        await revised.getByRole('button', { name: 'Review draft alternative 1', exact: true }).click()
+        await revised.getByRole('button', { name: 'Offer revised times', exact: true }).click()
+        await revised.getByText('New times offered', { exact: true }).waitFor()
+        const refreshed = (await current(owner.context, origin)).interviews.find(iv => iv.id === scheduled.id)
+        assert.deepEqual(refreshed.participants, updated.participants)
+        assert.deepEqual(refreshed.slots, ['2027-03-15T16:00:00.000Z'])
+      }
       assert.deepEqual(errors, [])
     } catch (e) {
       await page.screenshot({ path: evidence + '/interview-day-failure-' + width + '.png', fullPage: true })
