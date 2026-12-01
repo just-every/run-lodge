@@ -5399,7 +5399,7 @@
       "executable": false
     },
     "tests/lodge-worker.ts": {
-      "sha256": "dbee2b45d98a8c8159730665c782e152d2292d2867b5a759f043f9e7607ebb5c",
+      "sha256": "0c8f83ab7ab3ef0d9addd753ff04a5dd5a334975d787158878d210a7fe1adc3c",
       "executable": false
     },
     "tests/mail-edge.mjs": {
@@ -5463,7 +5463,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "c69db4bb067b40a03d1afe5ab2842d48a0d85d186066d7cd80ffa9b0f8e90cd7",
+      "sha256": "c9ce59b0908937dd269464d2f8824fbb8cfcfcb8037d1e4439c98769de8ea53e",
       "executable": false
     },
     "tests/posts-page.mjs": {

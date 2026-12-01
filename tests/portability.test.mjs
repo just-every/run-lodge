@@ -236,6 +236,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   // Stop the source before opening the destination: a single live Worker at a time.
   await src.close(); sourceClosed = true
   dst = await harness({ claim: false, bindings: {
+   TEST_PORTABILITY: '1',
    APPLICANT_PRIVACY_NOTICE: 'https://destination.example.test/unconfirmed-privacy',
    ACCOMMODATION_CONTACT: 'destination@example.test',
    APPLICANT_RETENTION_DAYS: '90',
@@ -365,14 +366,11 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   }
   for (const [name, mutate] of mutations) {
    const { manifest, part, closing } = await archive(mutate)
-   const id = await target.imports.create(manifest)
-   try {
-    await target.imports.uploadPart(id, 0, part)
-    await assert.rejects(() => target.imports.finalize(id, { contentHash: closing.contentHash, archiveHash: closing.archiveHash }), e => e.code === 'lodge_staged_validation', name)
-    assert.equal((await target.imports.status(id)).phase, 'staging')
-    assert.equal((await dst.db.prepare('SELECT COUNT(*) AS n FROM l_records').first()).n, 0, `${name} published rows`)
-    assert.equal((await dst.db.prepare('SELECT COUNT(*) AS n FROM ik_jobs').first()).n, 0, `${name} published import custody`)
-   } finally { await target.imports.abort(id) }
+   const result = await dst.send('/__test/reject-archive', {
+    manifest, part, hashes: { contentHash: closing.contentHash, archiveHash: closing.archiveHash },
+   })
+   assert.equal(result.status, 200, name)
+   assert.deepEqual(result.value, { refusal: 'lodge_staged_validation', phase: 'staging', records: 0, importJobs: 0 }, name)
   }
   const valid = await archive(), invalid = []
   for (const name of ['detached hiring application','dangling merged candidate','merge cycle','missing agency original']) invalid.push([name,await archive(mutations.find(([label])=>label===name)[1])])

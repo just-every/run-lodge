@@ -29,6 +29,8 @@ import publicCss from '../public/lodge-public.css'
 import candidateCss from '../public/lodge-candidate.css'
 import themeCss from '../public/rer-theme.css'
 import fontsCss from '../public/fonts/fonts.css'
+import { createPortability, PortabilityError } from '@runeditrun/rer/modules/portability'
+import portabilityPolicy from '../scripts/installer/portability-policy.mjs'
 
 // Fixture clock exists only in this test Worker, never in the shipped server.
 const RealDate = Date
@@ -60,7 +62,31 @@ export default {
     env = clockBindings(env)
     const fixture = (env as any).TEST_CLOCK
     if (fixture && new URL(request.url).pathname === '/__test/clock') { setClock((await request.json() as any).at); return Response.json({ ok: true }) }
+    if ((env as Bindings & { TEST_PORTABILITY?: string }).TEST_PORTABILITY === '1' &&
+        request.method === 'POST' && new URL(request.url).pathname === '/__test/reject-archive') {
+      return rejectArchive(request, env.DB)
+    }
     return afterWrite(request, await route(request, env, execution), env) },
+}
+
+// Run each full staged import beside D1 to avoid a host RPC for every statement.
+async function rejectArchive(request: Request, db: D1Database) {
+  const { manifest, part, hashes } = await request.json() as Record<string, unknown>
+  const { imports } = await createPortability({ db, policy: portabilityPolicy })
+  const id = await imports.create(manifest)
+  try {
+    await imports.uploadPart(id, 0, part)
+    let refusal = null
+    try { await imports.finalize(id, hashes) }
+    catch (error) {
+      if (!(error instanceof PortabilityError)) throw error
+      refusal = error.code
+    }
+    const { phase } = await imports.status(id)
+    const records = await db.prepare('SELECT COUNT(*) AS n FROM l_records').first('n')
+    const importJobs = await db.prepare('SELECT COUNT(*) AS n FROM ik_jobs').first('n')
+    return Response.json({ refusal, phase, records, importJobs })
+  } finally { await imports.abort(id) }
 }
 
 async function route(request: Request, env: Bindings, execution: ExecutionContext) {
