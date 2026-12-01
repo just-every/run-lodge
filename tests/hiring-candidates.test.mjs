@@ -13,7 +13,7 @@ import { checkMessageTemplates } from './message-template-flow.mjs'
 
 async function expectSubmissionThrottle(submitInvalid) {
   assert.equal((await submitInvalid()).status, 400, 'an invalid submission is initially refused as invalid')
-  // Bound the work if throttling breaks and leave room for an hour to roll over.
+  // Bound the work if throttling breaks without pinning the configured limit.
   for (let attempt = 0; attempt < 200; attempt++) {
     const { status } = await submitInvalid()
     if (status === 429) return
@@ -379,7 +379,9 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
 })
 
 test('Candidate intake, job setup and reviewed bulk flows through real HTTP and D1', async t => {
-  const { h, cmd, send, state, owner, manager, approver, ivy, ian, approve, openJob } = await hiringScenario(t)
+  // Keep the board and form bursts within one rate-limit window.
+  const clock = new Date().toISOString()
+  const { h, cmd, send, state, owner, manager, approver, ivy, ian, approve, openJob } = await hiringScenario(t, { clock })
   const vacancy = await openJob('Closed site supervisor', 'Brooklyn, NY')
   await cmd('candidate', { name: 'Dana Whitfield', email: 'dana@example.test', source: 'Application page', consentBasis: 'application', vacancy: vacancy.id }, manager)
   await cmd('close-vacancy', { id: vacancy.id, reason: 'Role filled before the event journey' }, manager)
@@ -721,7 +723,7 @@ test('Candidate intake, job setup and reviewed bulk flows through real HTTP and 
     const tagged = (await state()).applications.find(a => a.vacancy === loader.id && a.source === 'Careers page (embedded)')
     assert.deepEqual([tagged.answers.map(a => a.value), tagged.tags], [['yes'], ['Can lift']])
 
-    // Invalid embedded submissions throttle the same connection on both public forms.
+    // Invalid submissions from either form consume the same connection's quota.
     const email = 'flo@example.test'
     const hosted = `/jobs/${job.slug}`, embedded = `/embed/jobs/${job.slug}`
     const apply = (path, ip, consent) => {
@@ -730,9 +732,14 @@ test('Candidate intake, job setup and reviewed bulk flows through real HTTP and 
       if (consent) form.set('consent', 'yes')
       return send(path, form, '', { 'cf-connecting-ip': ip })
     }
-    const throttledIp = '198.51.100.41'
-    await expectSubmissionThrottle(() => apply(embedded, throttledIp, false))
-    for (const path of [embedded, hosted]) assert.equal((await apply(path, throttledIp, true)).status, 429, path)
+    for (const [flood, other, ip] of [
+      [embedded, hosted, '198.51.100.41'],
+      [hosted, embedded, '198.51.100.43'],
+    ]) {
+      await expectSubmissionThrottle(() => apply(flood, ip, false))
+      assert.equal((await apply(flood, ip, true)).status, 429, `valid submission on ${flood}`)
+      assert.equal((await apply(other, ip, true)).status, 429, `shared limit from ${flood} to ${other}`)
+    }
     assert.ok(!(await state()).candidates.some(candidate => candidate.email === email), 'throttled submissions save no candidate')
     assert.equal((await apply(hosted, '198.51.100.42', true)).status, 200, 'another connection still applies')
   })
