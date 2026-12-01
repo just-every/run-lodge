@@ -70,4 +70,5 @@ The kit has been checked against a
 Live cutover, provider attachment bytes, and Harvest exports are outside this
 CSV kit. [Greenhouse BIC schema](https://support.greenhouse.io/hc/en-us/articles/12373826600603-Business-Intelligence-Connector-schema)
 
-Lever and Ashby kits are planned.
+Lever Visual Insights CSVs have their own [move-in instructions](docs/move-in.md#move-in-from-lever).
+A Greenhouse Harvest V3 kit and an Ashby kit are planned.

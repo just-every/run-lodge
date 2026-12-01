@@ -5,14 +5,14 @@ import { authority } from '../core/store'
 import { base64ToBytes, Fault, requireThat, text, type Actor, type Data } from '../core/types'
 import { lodgeTargets } from './target'
 import * as workable from './workable'
+import * as lever from './lever'
 import * as greenhouse from './greenhouse'
 
-const IMPORTERS = { workable, greenhouse }
+const IMPORTERS = { workable, lever, greenhouse }
 type Importer = (typeof IMPORTERS)[keyof typeof IMPORTERS]
-type RevisionFence = { kind: 'business' | 'vacancy'; id: string; revision: string | null }
 
 function importerFor(value: unknown): Importer {
-  requireThat(typeof value === 'string' && Object.hasOwn(IMPORTERS, value), 'Choose Workable or Greenhouse')
+  requireThat(typeof value === 'string' && Object.hasOwn(IMPORTERS, value), 'Choose a supported import source')
   return IMPORTERS[value as keyof typeof IMPORTERS]
 }
 
@@ -21,7 +21,9 @@ function importerFor(value: unknown): Importer {
 // with explicit resume, and conflict-preserving undo. Jobs belong to the owner
 // who started them; every batch re-checks that owner's live session in SQL.
 
-const context = (db: D1Database, a: Actor, importer: Importer, fence?: RevisionFence): D1ImportContext => ({
+type ImportFence = { kind: 'vacancy' | 'business'; id: string; revision: string | null }
+
+const context = (db: D1Database, a: Actor, importer: Importer, fence?: ImportFence): D1ImportContext => ({
   destination: 'main', namespace: importer.NAMESPACE, mappingVersion: importer.MAPPING_VERSION, reversalPolicy: 'preserve-conflicts',
   storage: { database: db as any, targets: lodgeTargets },
   authorization: { principalId: a.id, predicate: () => {
@@ -43,29 +45,31 @@ function summary(plan: ImportPlan, fingerprint: string) {
 async function planFor(db: D1Database, a: Actor, b: Data, retainUntil: string, state: State) {
   const importer = b.source === undefined ? workable : importerFor(b.source)
   const filename = text(b.filename, 'Package file name', 200)
-  requireThat(typeof b.base64 === 'string' && b.base64.length > 0, 'Choose the export ZIP')
+  requireThat(typeof b.base64 === 'string' && b.base64.length > 0, 'Choose the export file')
   requireThat(!b.fieldTemplate || importer === workable, 'Typed field mapping is available for Workable exports')
   const template = b.fieldTemplate ? fieldTemplate(state.get('vacancy', b.fieldTemplate)) : undefined
+  const business = importer === workable ? undefined : state.find('business', 'main')
+  const fence: ImportFence | undefined = template ? { kind: 'vacancy', id: template.id, revision: state.revisionOf('vacancy', template.id) }
+    : importer !== workable ? { kind: 'business', id: 'main', revision: state.revisionOf('business', 'main') }
+    : undefined
   const bytes = base64ToBytes(b.base64)
-  if (importer === workable) {
-    const fence = template ? { kind: 'vacancy' as const, id: template.id, revision: state.revisionOf('vacancy', template.id) } : undefined
-    const ctx = context(db, a, importer, fence)
-    const built = await workable.buildWorkable(filename, bytes, retainUntil, new Date().toISOString().slice(0, 10), template)
-    const plan = await planD1Import(built.source, built.mapping, ctx)
-    return { report: built.report, plan, ctx, fingerprint: plan.fingerprint, operationKey: plan.fingerprint }
-  }
-  const business = state.find('business', 'main')
-  const ctx = context(db, a, greenhouse, { kind: 'business', id: 'main', revision: state.revisionOf('business', 'main') })
-  const built = await greenhouse.buildGreenhouse(filename, bytes, business?.retentionDays ?? 365)
+  const built = importer === workable
+    ? await workable.buildWorkable(filename, bytes, retainUntil, new Date().toISOString().slice(0, 10), template)
+    : importer === lever
+      ? await lever.buildLever(filename, bytes, business?.retentionDays ?? 365)
+      : await greenhouse.buildGreenhouse(filename, bytes, business?.retentionDays ?? 365)
+  const ctx = context(db, a, importer, fence)
   const plan = await planD1Import(built.source, built.mapping, ctx)
-  // Review covers the exact ZIP, including omitted files. The replay key is
-  // independent of retention settings, which may change after the first import.
+  if (importer === workable) return { report: built.report, plan, ctx, fingerprint: plan.fingerprint, operationKey: plan.fingerprint }
+  // Bind the preview to the whole upload, including omitted files.
   const digest = sha256(bytes)
   const fingerprint = sha256(plan.fingerprint + ':' + digest)
-  const operationKey = greenhouse.NAMESPACE + ':' + digest
+  const operationKey = importer.NAMESPACE + ':' + digest
   const prior = await db.prepare("SELECT id,fingerprint FROM ik_jobs WHERE destination='main' AND namespace=? AND principal_id=? AND operation_key=?")
-    .bind(greenhouse.NAMESPACE, a.id, operationKey).first<{ id: string; fingerprint: string }>()
-  if (prior) built.report.notes.push('This ZIP already has a batch. Committing it again returns that batch and keeps its original mapping.')
+    .bind(importer.NAMESPACE, a.id, operationKey).first<{ id: string; fingerprint: string }>()
+  if (prior) built.report.notes.push(importer === greenhouse
+    ? 'This ZIP already has a batch. Committing it again returns that batch and keeps its original mapping.'
+    : 'This upload already has a batch. Committing it again uses the original batch and mapping.')
   return { report: built.report, plan, ctx, fingerprint, operationKey, prior }
 }
 
@@ -74,6 +78,24 @@ const kitError = (error: unknown) => {
   const message = String((error as Error)?.message ?? error)
   // Kit refusals are named conditions (changed authority, edits, busy targets), never retried here.
   return new Fault(409, 'The import could not continue: ' + message.split('\n')[0].slice(0, 300))
+}
+
+async function batchContext(db: D1Database, a: Actor, id: string) {
+  const batch = await db.prepare("SELECT namespace FROM ik_jobs WHERE id=? AND destination='main' AND principal_id=?").bind(id, a.id).first<{ namespace: string }>()
+  requireThat(batch && Object.hasOwn(IMPORTERS, batch.namespace), 'Import batch not found', 409)
+  return context(db, a, importerFor(batch.namespace))
+}
+
+export async function importOriginal(db: D1Database, a: Actor, id: string, digest: string) {
+  requireThat(a.owner, 'Only the owner moves data in', 403)
+  try {
+    const ctx = await batchContext(db, a, id)
+    requireThat(ctx.namespace === lever.NAMESPACE, 'Import file not found', 404)
+    const originals = await readD1ImportOriginals(id, ctx)
+    const file = originals.find(o => o.kind === 'artifact' && o.sha256 === digest)
+    requireThat(file?.original.status === 'retained', 'Import file not found', 404)
+    return { name: file.name, bytes: base64ToBytes(file.original.base64) }
+  } catch (error) { throw kitError(error) }
 }
 
 export async function imports(db: D1Database, a: Actor, op: string, b: Data, retainUntil: string, state: State) {
@@ -91,9 +113,7 @@ export async function imports(db: D1Database, a: Actor, op: string, b: Data, ret
       return { job: ['queued', 'applying', 'failed', 'completed'].includes(job.state) ? await applyD1ImportBatches(job.id, ctx) : job, report }
     }
     requireThat(typeof b.id === 'string', 'Choose an import batch')
-    const batch = await db.prepare("SELECT namespace FROM ik_jobs WHERE id=? AND destination='main' AND principal_id=?").bind(b.id, a.id).first<{ namespace: string }>()
-    requireThat(batch && Object.hasOwn(IMPORTERS, batch.namespace), 'Import batch not found', 409)
-    const ctx = context(db, a, importerFor(batch.namespace))
+    const ctx = await batchContext(db, a, b.id)
     if (op === 'resume') return { job: await resumeD1Import(b.id, ctx) }
     if (op === 'undo') return { job: await undoD1Import(b.id, ctx) }
     if (op === 'status') {

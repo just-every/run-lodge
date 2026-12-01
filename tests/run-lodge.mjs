@@ -6,7 +6,7 @@ const areas = {
   candidates: ['hiring-candidates', 'agents'],
   offers: ['hiring-offers'],
   security: ['hiring-security', 'security'],
-  reports: ['hiring-reports', 'move-in', 'portability'],
+  reports: ['hiring-reports', 'move-in', 'lever-import', 'portability'],
 }
 const selected = process.env.LODGE_TEST_AREA
 if (selected && !Object.hasOwn(areas, selected)) throw new Error('Unknown LODGE_TEST_AREA: ' + selected)

@@ -13,7 +13,7 @@ import { SourceCredit } from '../sources'
 import { FairChanceSteps } from '../fair-chance'
 import { ApplicationFields } from '../fields'
 
-const OUTCOMES: D = { disqualified: 'disqualified', 'open-in-source': 'still open in the source' }
+const OUTCOMES: D = { disqualified: 'disqualified', 'open-in-source': 'still open in the source', unknown: 'source status unknown' }
 
 /** Advance to the next stage with the reason the history keeps, or close with a DISP-001 reason; any other move sits behind it. */
 function Decide({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate: PageProps['mutate'] }) {

@@ -45,6 +45,34 @@ was previewed. Nobody is emailed. People moved in cannot be sent a message
 until a contact basis is recorded. **Undo** removes live applications nobody
 has touched since and keeps any that were moved, noted or scored.
 
+## Move in from Lever
+
+In Lever, open **Visual Insights**, then **Exports → Opportunities**. On
+the report tile, choose **Download data → CSV**, select **All results**
+and **Unformatted** under **Advanced data options**, and download the file.
+For posting descriptions and jobs with no opportunities, also download
+**Job Postings** the same way and put both unedited CSVs from the same Lever
+environment in one ZIP. [Lever's export guide](https://help.lever.co/s/article/Visual-Insights-Exports)
+
+In Lodge, sign in as owner, open **Move in**, select **Lever**, and upload the
+Opportunities CSV or the ZIP. Choose **Preview package**, review the counts
+and set-aside rows, and expand the CSV coverage section to review populated
+columns without a Lodge mapping. Choose **Commit this exact preview**.
+Repeating the same upload reuses the batch. Use **Import batches** to resume
+or undo it. The owner who ran the import can download the original CSVs from
+**Details** to reconcile mapped records with the source.
+
+Lodge imports private hiring history, including contacts, postings, archived
+outcomes and recorded stage changes. These reports cannot establish source
+access grants. Lodge uses one email and phone per contact and preserves
+alternate values, general opportunity details, and unmapped columns in the
+retained CSVs. General opportunities contribute their contacts without adding a
+job application. Retention uses the latest available mapped source date.
+Contacts with no date are due for review. Original CSVs contain personal data
+and stay in batch custody. Lodge currently refuses per-candidate deletion of
+imported records. Resumes, notes, interviews, feedback, offers, messages and
+live cutover need a separate migration.
+
 ## Undo
 
 **Undo unchanged records** removes what the batch imported, except records a

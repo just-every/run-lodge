@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b25e3ed472e0b90c050612c51620d236d133fcd2232517ecb46d6c15a9a3f014",
+      "sha256": "1b1ab969a7700fda2608be66b61c459c259b9eb18cc3e70f47cdb3047c148ef6",
       "executable": false
     },
     "agent-surface.json": {
@@ -159,7 +159,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "6432f57540e872bd6360162cd23ee02d2c8065d65ed4eaaabcbf125c70607484",
+      "sha256": "7c9164428733f9fb5599b9ac39825c5ee269aafb0674e2a749c22db744064200",
       "executable": false
     },
     "base-copies.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f1fb9b9f1ab53c383c4e6334d1e8181a368a4b52df42667930f7a50c82e374e6",
+      "sha256": "5fdbc2738fa64264b9c02e93f95e50aa07cb2f96d083f5c9c0c33a8f5e5a06ef",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "42b89883e5a84e43f7ced5a398a95230b5865ac120eada3436897f6d509a21e9",
+      "sha256": "bf252570e6fad04d1e1563d18d8094d54fe7a905f7990a821b39eafeb05013ff",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -239,7 +239,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "b51df2034cba3d2792b61899f4c71c9f499c4dbb15919bd0f76bb84b92541a93",
+      "sha256": "fe1e83f781a836e1059515b77c51a50aac7d77d798b40eefe96e1801383d2f32",
       "executable": false
     },
     "docs/offers.md": {
@@ -310,6 +310,18 @@
       "sha256": "878b727d68f3e24281a9d7862f55930d5547736ce53b9f78b5490e51f4da01d7",
       "executable": false
     },
+    "fixtures/lever-visual-insights/Job Postings.csv": {
+      "sha256": "dd8900746e8820666a282da9c430a49c24a1b14d86c65a44cf15075d07d07700",
+      "executable": false
+    },
+    "fixtures/lever-visual-insights/Opportunities.csv": {
+      "sha256": "c444c382b7cd49c57931f42606c7c6dfff8e8dc94504a70bde6d621ea6995a89",
+      "executable": false
+    },
+    "fixtures/lever-visual-insights/README.md": {
+      "sha256": "97f092d0fd66a75715c7c9f2bf76a5259b7634882b6367fbd0fa16e46e5d5402",
+      "executable": false
+    },
     "fixtures/workable-full-export/7001/5001-dana-whitfield/dana-resume.txt": {
       "sha256": "af1da80e29c978b56c8f67e46b1e63fb7996d8e4b6151304dc5c51c1626b6ca2",
       "executable": false
@@ -371,7 +383,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "2767427eaeeb4a7a4ceaab87440c162b7df8d85237de79112d2f72651e7c2829",
+      "sha256": "6cf4b09c23749f98e162d8dca0f85c7a68dda920ba05876f6856deda153eb6ad",
       "executable": false
     },
     "LICENSE": {
@@ -1619,7 +1631,7 @@
       "executable": false
     },
     "src/lodge/http/api.ts": {
-      "sha256": "8e95239d307252a7fa0252d5ba235bd8f1ca8d47d8371896d95aeb2ba7b678cb",
+      "sha256": "6dc50d04b1b9b13e3d19921c9fcc1631c175c7aaa8f19ef6de5d4cc155cc3259",
       "executable": false
     },
     "src/lodge/http/application-email-pages.ts": {
@@ -1711,11 +1723,15 @@
       "executable": false
     },
     "src/lodge/move-in/imports.ts": {
-      "sha256": "347de6235eed1a9a553a10818c14455b9850d542119f928a5a618888da603e35",
+      "sha256": "bbc10290ff4b846cff68cd13242aadf384e637b9fc28a7c6ca244ef45d9ea7ed",
       "executable": false
     },
     "src/lodge/move-in/legacy-links.ts": {
       "sha256": "9a1433c62bd93ff9b601bef08eae4caca61e255b1fdb284c4faa9f83c2534e12",
+      "executable": false
+    },
+    "src/lodge/move-in/lever.ts": {
+      "sha256": "cd6b5616ab50dedee49269d32126b5d12bb6841e7a994a34bd8a7a1e6e611195",
       "executable": false
     },
     "src/lodge/move-in/target.ts": {
@@ -4615,11 +4631,11 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "21d629c404e90ddd20c36b260f45a1383706486ab9c0bdaed0ff83491cb17ee6",
+      "sha256": "5aba30c6c14a4e111040b9ea70ecc46d5b5c8af2f6b01ecf6f1368b36ba3755c",
       "executable": false
     },
     "src/ui/names.ts": {
-      "sha256": "8ae009adf9fda58fb66de49c03641a5662d4bde3b64a86e1b522dcf3a2c52d31",
+      "sha256": "221f173eb2816fb7428af1832c236299d92f44c288f94cd0a6bc8abc69834139",
       "executable": false
     },
     "src/ui/notes.tsx": {
@@ -4691,7 +4707,7 @@
       "executable": false
     },
     "src/ui/pipeline/record.tsx": {
-      "sha256": "42379f64908e8654ae17f237cd2ece1169bfed6dcea2d214e37051d58ad82fcc",
+      "sha256": "0dca9727710c48ad312f61961e56638c4a88d603de3040673b0f9d88422f76f1",
       "executable": false
     },
     "src/ui/post-translation.tsx": {
@@ -4819,7 +4835,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "a561f250f0e2278939658dbd33be7621645edb2c7ed684087caea55b762530c5",
+      "sha256": "39e6ce9b1c210c04ef25be1205472959dea03a0caae4c3bad85052e03821599e",
       "executable": false
     },
     "tests/agency-driver.mjs": {
@@ -5226,6 +5242,10 @@
       "sha256": "b2c2ecb84b3bea7d3ae23cf1aeaaef340a77045ffc1eb48d46b90dba1de01975",
       "executable": false
     },
+    "tests/lever-import.test.mjs": {
+      "sha256": "6f134247d4ec5d40dc44458db168dba2fc6c925ed34dcefe7363019980fb5e82",
+      "executable": false
+    },
     "tests/lodge-worker.ts": {
       "sha256": "dbee2b45d98a8c8159730665c782e152d2292d2867b5a759f043f9e7607ebb5c",
       "executable": false
@@ -5351,7 +5371,7 @@
       "executable": false
     },
     "tests/run-lodge.mjs": {
-      "sha256": "a1adeca5ac1009e2edfc93ea8168b088e62a7b5417e1f194905d3332a0d0b13b",
+      "sha256": "22c82eb313e99e07d13eba7fe3a66ea181851dc795ef846a6bc049e66c50dcb1",
       "executable": false
     },
     "tests/runtime.mjs": {

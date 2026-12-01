@@ -5,7 +5,7 @@ import { importSourceName, sentence } from './names'
 import { call, Field, fileFrom, Form, readFile, Table, type D } from './shared'
 import { Cutover } from './cutover'
 
-const AREAS: D = { job: 'Jobs', member: 'Team members', candidate: 'Candidates', 'candidate-row': 'Candidate rows set aside', application: 'Applications', file: 'Files', comment: 'Comments', rating: 'Ratings', event: 'Events', 'inbound-message': 'Messages received', 'outbound-message': 'Messages sent' }
+const AREAS: D = { job: 'Jobs', vacancy: 'Jobs', member: 'Team members', candidate: 'Candidates', 'candidate-row': 'Candidate rows set aside', application: 'Applications', 'stage-event': 'Stage history entries', row: 'Rows set aside', file: 'Files', comment: 'Comments', rating: 'Ratings', event: 'Events', 'inbound-message': 'Messages received', 'outbound-message': 'Messages sent' }
 const KINDS: D = { vacancy: 'Job', candidate: 'Candidate', application: 'Application', document: 'File', 'source-member': 'Workable team member', 'imported-note': 'Comment', 'imported-rating': 'Rating', 'imported-message': 'Message' }
 const batchName = (j: D) => [j.package ?? importSourceName(j.source) + ' export', day(j.startedAt)].filter(Boolean).join(' · ')
 
@@ -50,7 +50,8 @@ export function MoveIn({ w, mutate, reload, setNotice }: PageProps) {
   const [review, setReview] = useState<{ upload: D; preview: D } | null>(null)
   const [status, setStatus] = useState<D | null>(null)
   const [busy, setBusy] = useState(false), [batchError, setBatchError] = useState('')
-  const previewAttempt = useRef(0)
+  const revision = useRef(0)
+  const lever = source === 'lever'
   const act = async (op: string, id: string) => {
     setBusy(true)
     setBatchError('')
@@ -65,23 +66,31 @@ export function MoveIn({ w, mutate, reload, setNotice }: PageProps) {
   }
   return <div className="page">
     <h1>Move in</h1>
-    <label>Import source<select value={source} onChange={e => { previewAttempt.current++; setSource(e.target.value); setReview(null) }}>
-      <option value="workable">Workable</option><option value="greenhouse">Greenhouse</option>
+    <label>Import source<select value={source} onChange={e => { revision.current++; setSource(e.target.value); setReview(null) }}>
+      <option value="workable">Workable</option>
+      <option value="lever">Lever</option>
+      <option value="greenhouse">Greenhouse</option>
     </select></label>
-    <p className="hint">{source === 'greenhouse' ? 'ZIP the CSV files from one Greenhouse Business Intelligence Connector S3 export.' : 'Ask Workable support for the full data export ZIP to include resumes.'} Preview the package before committing the records as hiring history.</p>
-    <Form label="Preview package" onSubmit={async (values, form) => {
+    <p className="hint">{lever ? 'In Lever Visual Insights, download all rows of the Opportunities CSV. For posting descriptions and jobs without applications, ZIP it together with the Job Postings CSV.' : source === 'greenhouse' ? 'ZIP the CSV files from one Greenhouse Business Intelligence Connector S3 export.' : 'Ask Workable support for the full data export ZIP to include resumes.'} Preview the package before committing the records as hiring history.</p>
+    <Form key={source} label="Preview package" onSubmit={async (values, form) => {
       const f = fileFrom(form, 'package')
-      if (!f) throw new Error('Choose the export ZIP')
-      const attempt = ++previewAttempt.current
+      if (!f) throw new Error('Choose the export file')
+      const request = ++revision.current
       setReview(null)
       const read = await readFile(f)
       const upload = { filename: read.name, base64: read.base64, source, fieldTemplate: values.fieldTemplate || undefined }
       const preview = await call('import/preview', upload)
-      if (attempt === previewAttempt.current) setReview({ upload, preview })
-    }} key={source}><label className="wide">{importSourceName(source)} export ZIP<input type="file" name="package" accept=".zip" required /></label>
+      if (request === revision.current) setReview({ upload, preview })
+    }}><label className="wide">{lever ? 'Lever export CSV or ZIP' : importSourceName(source) + ' export ZIP'}<input type="file" name="package" accept={lever ? '.csv,.zip' : '.zip'} required onChange={() => { revision.current++; setReview(null) }} /></label>
       {source === 'workable' && <Field label="Typed field mapping from job (optional)" name="fieldTemplate" required={false} options={w.vacancies.filter((v: D) => v.manages && v.customSchema?.some((f: D) => f.importColumn)).map((v: D) => ({ value: v.id, label: v.title }))} hint="Uses this job’s configured Workable CSV columns for typed fields. Imported jobs remain inert history." />}
     </Form>
-    {review && review.upload.source === source && <Preview preview={review.preview} onCommit={async () => { const r = await call('import/commit', { ...review.upload, fingerprint: review.preview.plan.fingerprint }); setReview(null); setNotice(`Import ${r.job.state}: ${r.job.checkpoint} of ${r.job.total} records processed.`); await reload() }} />}
+    {review && <Preview preview={review.preview} onCommit={async () => {
+      const r = await call('import/commit', { ...review.upload, fingerprint: review.preview.plan.fingerprint })
+      setReview(current => current === review ? null : current)
+      setStatus(null)
+      setNotice(`Import ${r.job.state}: ${r.job.checkpoint} of ${r.job.total} records applied.`)
+      await reload()
+    }} />}
     <h2>Import batches</h2>
     {batchError && <p role="alert">{batchError}</p>}
     <Table heads={['Batch', 'Source', 'State', 'Progress', '']} empty="No imports yet.">{w.importJobs.map((j: D) => <tr key={j.id}><td title={j.id}>{batchName(j)}</td><td>{importSourceName(j.source)}</td><td>{sentence(j.state.replace(/_/g, ' '))}{j.error ? ` · ${j.error}` : ''}</td><td>{j.checkpoint}/{j.total}</td>
@@ -89,6 +98,8 @@ export function MoveIn({ w, mutate, reload, setNotice }: PageProps) {
     <Cutover w={w} mutate={mutate} />
     {status && <section className="card"><h3>{batchName(w.importJobs.find((j: D) => j.id === status.job.id) ?? {})}</h3><p>{sentence(status.job.state.replace(/_/g, ' '))} · {status.job.checkpoint}/{status.job.total}</p>
       <p>Original files kept: {status.originals.filter((o: D) => o.status === 'retained').length} of {status.originals.length}</p>
+      {status.job.namespace === 'lever' && <ul>{status.originals.filter((o: D) => o.kind === 'artifact' && o.status === 'retained').map((o: D) =>
+        <li key={o.sha256}><a href={`/api/lodge/download/import/${status.job.id}/${o.sha256}`}>Download {o.name}</a></li>)}</ul>}
       {status.undo?.dispositions?.length > 0 && <ul>{status.undo.dispositions.map((d: D) => <li key={d.effectId}>{imported(w, status.undo.dispositions, d)}: {d.disposition} ({d.reason})</li>)}</ul>}</section>}
   </div>
 }

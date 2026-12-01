@@ -318,7 +318,10 @@ and the job's SCREEN-002 rules run on its answers.
 
 `POST /api/lodge/import/preview { filename, base64 }`, then
 `/commit { filename, base64, fingerprint }`, `/status { id }`, `/resume { id }`,
-`/undo { id }`. Owner only. See IMPORTING.md.
+`/undo { id }`. Preview and commit accept `source: "lever"` for Visual Insights
+CSV packages. The default is `"workable"`. The owner who ran a Lever import
+can download each retained CSV at `GET /api/lodge/download/import/:id/:digest`
+using its SHA-256 digest from batch status. See [IMPORTING.md](IMPORTING.md).
 
 ### Prepared offer documents (OFFER-001)
 
