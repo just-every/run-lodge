@@ -103,6 +103,12 @@ test('MIG-002 Lever Visual Insights CSVs import private, reviewed history into o
   assert.equal(workspace.importJobs.find(batch => batch.id === job.id).source, 'lever')
   assert.equal((await lodge.state(admin)).candidates.length, 0, 'a hiring admin without private access cannot read imported contacts')
   assert.equal((await lodge.state(admin)).importJobs.length, 0)
+  const candidateExport = '/api/lodge/download/candidate/' + mia.id
+  assert.equal((await lodge.send(candidateExport, undefined, admin)).status, 404)
+  const exported = await lodge.send(candidateExport, undefined, lodge.owner)
+  assert.equal(exported.status, 200, exported.text)
+  assert.deepEqual(exported.value.application.map(app => app.id).sort(), miaApps.map(app => app.id).sort())
+  assert.deepEqual(exported.value['stage-event'], application.history)
   assert.doesNotMatch((await lodge.send('/jobs')).text, /Civil Works|Chef d’équipe/)
   assert.match((await lodge.command('cutover-preview', { importedJob: estimating.id }, lodge.owner, 409)).error, /Workable/)
 
@@ -155,5 +161,28 @@ test('MIG-002 Lever Visual Insights CSVs import private, reviewed history into o
   assert.equal(afterUndoReplay.status, 200, afterUndoReplay.text)
   assert.equal(afterUndoReplay.value.job.id, job.id)
   assert.deepEqual((await lodge.state()).candidates.map(c => c.id), [mia.id])
+
+  const headers = 'Opportunity ID,Contact ID,Contact Name,Created At (UTC),Posting ID,Posting Title,Current Stage Name'
+  const rows = Array.from({ length: 205 }, (_, i) => `batch-op-${i},batch-contact,Case Morgan,2025-10-01,batch-posting,Coordinator,Screen`)
+  const large = upload('Opportunities.csv', Buffer.from([headers, ...rows].join('\n')))
+  const largePreview = await lodge.send(route('preview'), large, lodge.owner)
+  assert.equal(largePreview.status, 200, largePreview.text)
+  const started = await lodge.send(route('commit'), { ...large, fingerprint: largePreview.value.plan.fingerprint }, lodge.owner)
+  assert.equal(started.status, 200, started.text)
+  let pending = started.value.job
+  assert.equal(pending.state, 'applying')
+  assert.ok(pending.checkpoint > 0 && pending.checkpoint < pending.total)
+  await lodge.restart()
+  for (let i = 0; pending.state === 'applying' && i < 10; i++) {
+    const resumed = await lodge.send(route('resume'), { id: pending.id }, lodge.owner)
+    assert.equal(resumed.status, 200, resumed.text)
+    assert.ok(resumed.value.job.checkpoint > pending.checkpoint)
+    pending = resumed.value.job
+  }
+  assert.equal(pending.state, 'completed')
+  const resumedApps = (await lodge.state()).applications
+  assert.equal(resumedApps.length, 205)
+  assert.equal(new Set(resumedApps.map(app => app.candidate)).size, 1)
+  assert.ok(resumedApps.every(app => app.status === 'imported'))
   assert.deepEqual(await snapshot(other), otherBefore)
 })
