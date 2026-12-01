@@ -4863,7 +4863,7 @@
       "executable": false
     },
     "tests/application-resume-page.mjs": {
-      "sha256": "c37c3d7e292506c6a95aabfaf62178eab921f3a62b98e5489f8f24f94952c4bc",
+      "sha256": "3dc70646dfe423d812f2dba28b3d4a3b186ad166347ca234ddd76696561cde88",
       "executable": false
     },
     "tests/background-authorization-browser.mjs": {
@@ -4955,7 +4955,7 @@
       "executable": false
     },
     "tests/clause-browser.mjs": {
-      "sha256": "a3cb21dae857167a4f408e28ac3ff61add3860480e5b358836d671b7103c5c3e",
+      "sha256": "0356116372e33e747df79ca76b2a6f6e376b5960ea1461f3ee17178fb459e143",
       "executable": false
     },
     "tests/cohort-report-browser.mjs": {

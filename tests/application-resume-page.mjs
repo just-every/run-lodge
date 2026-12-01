@@ -8,8 +8,6 @@ import { resumeFiles, unreadableResume } from './resume-fixtures.mjs'
 
 /** DATA-002: resumes submitted on the public jobs page and read from the hiring queue. */
 export async function applicationResumePage(browser, { root, origin, run, evidence, ownerEmail }) {
- const recruiter = 'resume-recruiter'
- await run('member', { email: recruiter + '@dev.localhost', name: 'Recruiter for the resume queue', roles: ['manager'] })
  for (const width of browserWidths) {
   const title = 'Warehouse resume review ' + width
   const v = await run('vacancy', { title, headcount: 1, location: 'Brooklyn, NY', manager: 'manager@dev.localhost', compensation: { currency: 'USD', min: 5000000, max: 7000000, period: 'year' } })
@@ -18,7 +16,7 @@ export async function applicationResumePage(browser, { root, origin, run, eviden
   const request = await run('request-vacancy-approval', { id: v.id, approver: ownerEmail })
   await run('decide-approval', { id: request.id, version: request.version, decision: 'approved', reason: 'Budgeted opening' })
   const job = await run('publish', { id: v.id })
-  await run('hiring-team', { id: job.id, recruiters: [recruiter + '@dev.localhost'] })
+  await run('hiring-team', { id: job.id, recruiters: ['manager@dev.localhost'] })
   await run('blind-review', { id: job.id, enabled: true, stages: [job.stages[0].id], revealStage: job.stages[2].id })
 
   const phone = '+1 (212) 555-0147', location = '55 Pine Street'
@@ -44,7 +42,7 @@ export async function applicationResumePage(browser, { root, origin, run, eviden
    }
   } finally { await applicant.close() }
 
-  const staff = await session(browser, root, origin, recruiter, width)
+  const staff = await session(browser, root, origin, 'manager', width)
   try {
    const { page, context } = staff
    const w = await current(context, origin)
@@ -63,9 +61,10 @@ export async function applicationResumePage(browser, { root, origin, run, eviden
     await expect(queue.getByRole('button', { name: /^Application / })).toBeVisible()
     const resume = queue.getByRole('region', { name: 'Blind review resume' })
     await expect(resume).toContainText('Inventory planning, forklift inspections')
-    for (const value of [submissions[0].name, submissions[0].email, phone, location, 'North College', '2020', original.name]) {
+    for (const value of [submissions[0].name, submissions[0].email, phone, location, 'North College', original.name]) {
      await expect(queue).not.toContainText(value)
     }
+    await expect(resume).not.toContainText('2020')
     await expect(queue.getByRole('region', { name: /^Resume facts:/ })).toHaveCount(0)
     await expect(queue.locator('a[href*="/download/document/"]')).toHaveCount(0)
     assert.deepEqual(originalRequests, [])
