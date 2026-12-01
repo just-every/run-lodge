@@ -181,6 +181,70 @@ export async function checkCoordinationCases() {
   } finally { await h.close() }
 }
 
+export async function checkAvailabilityCases() {
+  const h = await coordinationFixture()
+  try {
+    const { command: cmd, state, app, job, panel, panellist, recruiter, recruiterEmail, managerEmail } = h
+    const otherPanellist = address('synthetic-lodge-other-panellist')
+    const otherPanel = await h.member(otherPanellist, ['interviewer'])
+    const unrelatedManager = await h.member(address('synthetic-lodge-unrelated-manager'), ['manager'])
+    const interview = () => cmd('interview', { application: app.id, planItem: job.plan[0].id, participants: [panellist, otherPanellist], slots: ['2030-10-15T12:00:00Z'] })
+    const request = (iv, who = panellist) => ({ application: app.id, interview: iv.id, panellist: who, caseType: 'panel-availability' })
+    const read = async id => (await state(recruiter)).coordination.cases.find(c => c.id === id)
+    const deadline = '2030-10-08T12:00:00.000Z'
+    const assignment = { action: 'assign', owner: recruiterEmail, nextAction: 'Follow up on proposed interview times', deadline }
+    const open = async iv => {
+      const { id } = await cmd('coordination-discover', request(iv), recruiter)
+      const { sources } = await read(id)
+      await cmd('coordination-case', { id, sources, ...assignment }, recruiter)
+      return id
+    }
+
+    const iv = await interview()
+    const facts = (await state(recruiter)).coordination.missingAvailability.filter(fact => fact.interview === iv.id)
+    assert.deepEqual(facts.map(fact => fact.panellist), [panellist, otherPanellist])
+    assert.deepEqual((await state(unrelatedManager)).coordination.missingAvailability, [])
+    await cmd('coordination-discover', request(iv), unrelatedManager, 404)
+    const id = await open(iv)
+    assert.equal((await cmd('coordination-discover', request(iv), recruiter)).id, id, 'repeat discovery returns the same case')
+    await h.restart()
+    const assigned = await read(id)
+    assert.deepEqual([assigned.status, assigned.owner, assigned.deadline, assigned.nextAction], ['open', recruiterEmail, deadline, assignment.nextAction])
+    assert.ok(assigned.history.some(event => event.event === 'assign' && event.owner === recruiterEmail))
+    assert.deepEqual((await state(unrelatedManager)).coordination.cases, [])
+
+    const form = new FormData()
+    form.set('slot', '0')
+    assert.equal((await h.send('/availability/' + iv.candidateToken, form)).status, 200)
+    assert.equal((await read(id)).status, 'open', 'a candidate response is independent of the panel case')
+    await cmd('availability', { interview: iv.id, slots: [0] }, otherPanel)
+    assert.deepEqual([(await read(id)).status, (await read(id)).confirmation], ['open', null], 'a reply from another panellist leaves the case open')
+    await cmd('coordination-discover', request(iv, otherPanellist), recruiter, 409)
+    await cmd('coordination-case', { id, sources: assigned.sources, ...assignment, owner: managerEmail }, recruiter, 409)
+    await cmd('availability', { interview: iv.id, slots: [] }, panel)
+    const completed = await read(id)
+    assert.equal(completed.status, 'completed', 'the assigned panellist can reply with no available times')
+    assert.ok(completed.confirmation.respondedAt)
+    assert.ok(completed.history.some(event => event.event === 'completed' && event.confirmation.respondedAt === completed.confirmation.respondedAt))
+
+    const canceled = await interview()
+    const canceledId = await open(canceled)
+    await cmd('cancel-interview', { interview: canceled.id, reason: 'Hiring team canceled the proposed interview' }, recruiter)
+    await cmd('availability', { interview: canceled.id, slots: [0] }, panel, 409)
+    await h.restart()
+    const stopped = await read(canceledId)
+    assert.deepEqual([stopped.status, stopped.reason, stopped.confirmation, stopped.overdue], ['stopped', 'Interview canceled', null, false])
+    assert.ok(stopped.history.some(event => event.event === 'stopped' && event.reason === 'Interview canceled'))
+    assert.deepEqual((await read(id)).confirmation, completed.confirmation, 'cancellation of another request leaves completed work intact')
+
+    const stoppedRequest = await interview()
+    const stoppedId = await open(stoppedRequest)
+    await cmd('coordination-case', { id: stoppedId, sources: (await read(stoppedId)).sources, action: 'stop', reason: 'Recruiter ended the follow-up' }, recruiter)
+    await cmd('availability', { interview: stoppedRequest.id, slots: [0] }, panel)
+    assert.deepEqual([(await read(stoppedId)).status, (await read(stoppedId)).confirmation], ['stopped', null], 'a late response cannot reactivate an explicit stop')
+  } finally { await h.close() }
+}
+
 async function checkCaseRestore(h, caseId) {
   const { createPortability, readArchive } = await import('@runeditrun/rer/modules/portability')
   const { default: policy } = await import('../scripts/installer/portability-policy.mjs')

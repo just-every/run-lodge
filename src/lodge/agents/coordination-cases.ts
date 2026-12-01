@@ -7,6 +7,8 @@ import { canonical, instant, now, oneOf, requireThat, ROLES, scope, sha256, text
 import { latest } from '../records/scorecards'
 
 const KIND = 'coordination-case'
+const PANEL_AVAILABILITY = 'panel-availability'
+const isAvailabilityCase = (row: Data) => row.caseType === PANEL_AVAILABILITY
 const same = (a: unknown, b: unknown) => canonical(a) === canonical(b)
 
 /** Reconstruct live saved authority; a case never grants membership or assignment. */
@@ -34,6 +36,7 @@ function preparerCurrent(s: State, row: Data) {
 
 function assignment(s: State, row: Data) {
   const app = s.get('application', row.application), iv = s.get('interview', row.interview)
+  if (isAvailabilityCase(row)) return { participants: iv.participants, planItem: iv.planItem, slots: iv.slots }
   const job = s.get('vacancy', app.vacancy)
   return { rubricVersion: app.rubricVersion, reviewers: app.reviewers ?? [], participants: iv.participants, start: iv.start, planItem: iv.planItem, focus: job.plan.find((p: Data) => p.id === iv.planItem)?.criteria ?? [] }
 }
@@ -44,17 +47,32 @@ export function submittedFeedback(s: State, app: Data, iv: Data, panellist: stri
     .find(card => card.status === 'submitted' && !!s.get('scorecard', card.id))
 }
 
+export function answeredAvailability(iv: Data, panellist: string) {
+  return Object.hasOwn(iv.availability ?? {}, panellist)
+}
+
 function stateOf(s: State, row: Data): Data {
   if (row.explicitStop) return { status: 'stopped', reason: 'Explicit human stop', confirmation: null }
   const app = s.find('application', row.application), iv = s.find('interview', row.interview), job = app && s.find('vacancy', app.vacancy)
   if (!app || !iv || !job || app.status !== 'active' || job.status === 'closed') return { status: 'stopped', reason: 'Application or job is closed', confirmation: null }
-  if (iv.application !== app.id || iv.status !== 'scheduled' || !iv.participants.includes(row.panellist)) return { status: 'stopped', reason: 'Interview or panellist assignment ended', confirmation: null }
+  const availability = isAvailabilityCase(row)
+  if (iv.application !== app.id || !iv.participants.includes(row.panellist) || (!availability && iv.status !== 'scheduled')) return { status: 'stopped', reason: 'Interview or panellist assignment ended', confirmation: null }
+  if (availability && iv.status !== 'proposed') {
+    if (row.status === 'completed') return { status: row.status, reason: row.reason, confirmation: row.confirmation }
+    return { status: 'stopped', reason: iv.status === 'cancelled' ? 'Interview canceled' : 'Interview stopped collecting availability', confirmation: null }
+  }
   const panelMember = human(s, row.panellist)
   if (!panelMember || !canReview(panelMember) || !canSeeApplication(s, panelMember, app)) return { status: 'review-required', reason: 'Responsible panellist lost authority', confirmation: null }
-  if (!same(row.assignment, assignment(s, row))) return { status: 'review-required', reason: 'Interview, rubric or assignments changed', confirmation: null }
+  if (!same(row.assignment, assignment(s, row))) return { status: 'review-required', reason: availability ? 'Interview times or assignments changed' : 'Interview, rubric or assignments changed', confirmation: null }
   if (!row.owner || !ownsCurrently(s, row.owner, app.id)) return { status: 'review-required', reason: row.owner ? 'Recruiter lost current authority' : 'Human ownership required', confirmation: null }
   if (!preparerCurrent(s, row)) return { status: 'review-required', reason: 'Preparing agent or principal lost authority', confirmation: null }
-  if (row.reviewRequired || row.status === 'stopped') return { status: 'review-required', reason: row.status === 'stopped' ? 'Stopped source changed; review current feedback assignment' : row.reason, confirmation: null }
+  if (row.reviewRequired || row.status === 'stopped') return { status: 'review-required', reason: row.status === 'stopped' ? `Stopped source changed; review current ${availability ? 'availability' : 'feedback'} assignment` : row.reason, confirmation: null }
+  if (availability) {
+    if (!answeredAvailability(iv, row.panellist)) return { status: 'open', reason: 'Waiting for the panellist’s availability response', confirmation: null }
+    const participant = iv.participants.indexOf(row.panellist)
+    const response = iv.observations?.find((entry: Data) => entry.kind === PANEL_AVAILABILITY && entry.participant === participant)
+    return { status: 'completed', reason: 'Confirmed native availability response', confirmation: { respondedAt: response?.at ?? null } }
+  }
   const card = submittedFeedback(s, app, iv, row.panellist)
   if (card) return { status: 'completed', reason: 'Confirmed native feedback submission', confirmation: { scorecard: card.id, submittedAt: card.submittedAt } }
   return { status: 'open', reason: 'Required native feedback is not submitted', confirmation: null }
@@ -74,7 +92,9 @@ function history(s: State, a: Actor | null, row: Data, event: string, detail: Da
 
 /** Source mutations and authority changes record a factual transition in their own transaction. */
 export function syncCoordinationCases(s: State) {
-  for (const original of s.all(KIND)) {
+  // A simultaneous discovery must not slip between a source change and the case scan.
+  const changesSource = s.pending().writes.some(({ kind }) => ['interview', 'application', 'vacancy', 'member'].includes(kind))
+  for (const original of changesSource ? s.scan(KIND) : s.all(KIND)) {
     const next = stateOf(s, original)
     if (original.status !== next.status || original.reason !== next.reason || !same(original.confirmation, next.confirmation)) {
       history(s, null, { ...original, ...next, reviewRequired: next.status === 'review-required' || next.status === 'stopped' || original.reviewRequired === true }, next.status, { reason: next.reason, confirmation: next.confirmation })
@@ -94,15 +114,22 @@ export function coordinationCases(s: State, a: Actor) {
 /** Deterministic key and an absence fence make duplicate discovery safe across restart and concurrent requests. */
 export async function discoverCoordinationCase(s: State, a: Actor, b: Data) {
   requireThat(!a.agent && canCoordinate(s, a, b.application), 'Feedback case not found', 404)
+  const caseType = oneOf(b.caseType ?? 'feedback', ['feedback', PANEL_AVAILABILITY] as const, 'Case type')
+  const availability = caseType === PANEL_AVAILABILITY
   const app = s.get('application', b.application), iv = s.get('interview', b.interview)
-  requireThat(app.status === 'active' && !app.imported && iv.application === app.id && iv.status === 'scheduled' && iv.start < now() && iv.participants.includes(b.panellist), 'Choose a current missing-feedback assignment', 409)
-  const id = await sha256(canonical([app.id, iv.id, b.panellist]))
+  const job = s.get('vacancy', app.vacancy)
+  const collecting = availability ? iv.status === 'proposed' && job.status !== 'closed' : iv.status === 'scheduled' && iv.start < now()
+  requireThat(app.status === 'active' && !app.imported && iv.application === app.id && collecting && iv.participants.includes(b.panellist), availability ? 'Choose a current panel availability request' : 'Choose a current missing-feedback assignment', 409)
+  const key = [app.id, iv.id, b.panellist]
+  if (availability) key.push(caseType)
+  const id = await sha256(canonical(key))
   const existing = s.find(KIND, id)
   if (existing) return coordinationCases(s, a).find(row => row.id === id)!
-  requireThat(!submittedFeedback(s, app, iv, b.panellist), 'Feedback is already submitted', 409)
-  const row = { id, application: app.id, vacancy: app.vacancy, interview: iv.id, panellist: b.panellist, owner: null, nextAction: '', deadline: null, assignment: assignment(s, { application: app.id, interview: iv.id }), createdAt: now(), createdBy: a.email, status: 'review-required', reason: 'Human ownership required', confirmation: null, history: [] }
-  history(s, a, row, 'discovered')
-  s.audit(a, 'feedback-case-discovered', 'application:' + app.id, { case: id })
+  if (availability) requireThat(!answeredAvailability(iv, b.panellist), 'The panellist already responded with availability', 409)
+  else requireThat(!submittedFeedback(s, app, iv, b.panellist), 'Feedback is already submitted', 409)
+  const row = { id, application: app.id, vacancy: app.vacancy, interview: iv.id, panellist: b.panellist, ...(availability ? { caseType } : {}), owner: null, nextAction: '', deadline: null, createdAt: now(), createdBy: a.email, status: 'review-required', reason: 'Human ownership required', confirmation: null, history: [] }
+  history(s, a, { ...row, assignment: assignment(s, row) }, 'discovered')
+  s.audit(a, availability ? 'availability-case-discovered' : 'feedback-case-discovered', 'application:' + app.id, { case: id })
   return coordinationCases(s, a).find(row => row.id === id)!
 }
 
@@ -113,7 +140,7 @@ function safeText(value: unknown, label: string) {
 }
 
 function actionInput(b: Data): Data {
-  const action = oneOf(b.action, ['assign', 'progress', 'reconcile', 'stop'] as const, 'Feedback case action')
+  const action = oneOf(b.action, ['assign', 'progress', 'reconcile', 'stop'] as const, 'Coordination case action')
   const allowed = ['id', 'sources', 'action', ...(action === 'assign' ? ['owner', 'nextAction', 'deadline'] : action === 'progress' ? ['nextAction', 'deadline'] : action === 'stop' ? ['reason'] : [])]
   requireThat(Object.keys(b).every(key => allowed.includes(key)), 'Case actions accept no asserted status, completion, scorecard content or extra fields')
   if (action === 'assign' || action === 'progress') requireThat(typeof b.deadline === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/i.test(b.deadline), 'Deadline needs an explicit time zone')
@@ -127,7 +154,7 @@ function fresh(s: State, row: Data, expected: unknown) {
 
 export function coordinationCaseAction(s: State, a: Actor, b: Data, proposal?: Data) {
   const row = s.find(KIND, b.id)
-  requireThat(row && !a.agent && canCoordinate(s, a, row.application), 'Feedback case not found', 404)
+  requireThat(row && !a.agent && canCoordinate(s, a, row.application), 'Coordination case not found', 404)
   fresh(s, row, b.sources)
   const input = actionInput(b), current = stateOf(s, row)
   let next: Data = { ...row, ...current }
@@ -146,13 +173,13 @@ export function coordinationCaseAction(s: State, a: Actor, b: Data, proposal?: D
     next = { ...next, explicitStop: true, status: 'stopped', reason: 'Explicit human stop', confirmation: null }
   }
   history(s, a, next, input.action, { reason: input.reason ?? next.reason, owner: next.owner, nextAction: next.nextAction, deadline: next.deadline, confirmation: next.confirmation })
-  s.audit(a, 'feedback-case-' + input.action, 'application:' + row.application, { case: row.id })
+  s.audit(a, (isAvailabilityCase(row) ? 'availability-case-' : 'feedback-case-') + input.action, 'application:' + row.application, { case: row.id })
   return coordinationCases(s, a).find(item => item.id === row.id)!
 }
 
 export function canSeeCoordinationProposal(s: State, a: Actor, p: Data) {
   const row = s.find(KIND, p.case), agent = s.find('member', p.proposedBy)
-  if (!row || !agent?.active || !agent.agent || agent.actsFor !== p.proposedFor) return false
+  if (!row || isAvailabilityCase(row) || !agent?.active || !agent.agent || agent.actsFor !== p.proposedFor) return false
   return [a.email, scope(a)].some(who => [p.proposedBy, p.proposedFor, p.approver].includes(who)) || a.owner
     ? canCoordinate(s, a, row.application) && ownsCurrently(s, p.proposedFor, row.application) && ownsCurrently(s, p.approver, row.application)
     : false
@@ -161,7 +188,7 @@ export function canSeeCoordinationProposal(s: State, a: Actor, p: Data) {
 export function proposeCoordinationCase(s: State, a: Actor, b: Data) {
   requireThat(a.agent, 'An authenticated agent authors feedback case proposals', 403)
   const row = s.find(KIND, b.case), reviewer = human(s, b.approver)
-  requireThat(row && canCoordinate(s, a, row.application) && reviewer && canCoordinate(s, reviewer, row.application), 'Feedback case not found', 404)
+  requireThat(row && !isAvailabilityCase(row) && canCoordinate(s, a, row.application) && reviewer && canCoordinate(s, reviewer, row.application), 'Feedback case not found', 404)
   fresh(s, row, b.sources)
   const input = actionInput({ ...b.input, id: row.id, sources: b.sources })
   const summary = safeText(b.summary, 'Proposal summary')
