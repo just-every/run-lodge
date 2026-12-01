@@ -1603,7 +1603,7 @@
       "executable": false
     },
     "src/lodge/http/event-pages.ts": {
-      "sha256": "04fb81eb4e5e9ad6f147672b2a65dadc1874ef2d1e31238f2e806b3698982368",
+      "sha256": "9675f47d974a3efa31c62acb96c3913adda9098fc835d35483a265d877be039b",
       "executable": false
     },
     "src/lodge/http/html.ts": {
@@ -1779,7 +1779,7 @@
       "executable": false
     },
     "src/lodge/records/events.ts": {
-      "sha256": "9ffbd0f29b51a25164c3622a6b9743ee27a478cd0a774f4ae48324d1eb09d889",
+      "sha256": "4b54309d6d683cafbeea935783c9449ce8f2d9a11b1cf570ecc9257fb01a6185",
       "executable": false
     },
     "src/lodge/records/fair-chance.ts": {
@@ -1843,7 +1843,7 @@
       "executable": false
     },
     "src/lodge/records/people.ts": {
-      "sha256": "deed50ad022d5b4edf672c49d296f328261317ac7faa7b7e759a079746188eb2",
+      "sha256": "5ae06ba0748282c0a2b18a9679241a720dfddde84a6714f9217c7a4472b11fc8",
       "executable": false
     },
     "src/lodge/records/pipeline.ts": {
@@ -4487,7 +4487,7 @@
       "executable": false
     },
     "src/ui/events.tsx": {
-      "sha256": "9d62e5610672418198b922b1fee6826e4c54d980de6798451e42740f155ee009",
+      "sha256": "f5d626de1155c4f31d1c7990d334deadb3f1238f7ac19dca9cefa76995fd54d5",
       "executable": false
     },
     "src/ui/external-document-types.d.ts": {
@@ -4879,7 +4879,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "e0e9d9393d9d20b22aefcbcf78dd47f79093ab96ef19d552b42d084bb79f3c31",
+      "sha256": "9a41b767745b62eeafa3bdbea07e4f30fc1565ffcf75f60d706e18f5cd562dd7",
       "executable": false
     },
     "tests/browser-runtime.mjs": {
@@ -5095,7 +5095,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "f16824326d49b6aeacacbcc6b14c9275b2b51584285418642def8fe5a2981326",
+      "sha256": "1353c1e84b71cfa38dc083f6dc670440fd7a02a2ea96481fe7df23880292f8b9",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {

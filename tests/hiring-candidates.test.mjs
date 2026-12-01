@@ -50,6 +50,9 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
       assert.equal((await state(manager)).vacancies.find(v => v.id === vacancy.id).status, 'draft')
     }
     await refusedForSettings('applicant privacy notice, accommodation contact, applicant data retention period')
+    const invalid = await cmd('business', { ...BUSINESS, retentionDays: 29 }, owner, 400)
+    assert.match(invalid.error, /Applicant data retention period.*whole number from 30 to 3650/)
+    await refusedForSettings('applicant privacy notice, accommodation contact, applicant data retention period')
     await cmd('business', { ...BUSINESS, privacyNotice: '', accommodationContact: '' })
     await refusedForSettings('applicant privacy notice, accommodation contact')
     await cmd('business', { ...BUSINESS, privacyNotice: '' })

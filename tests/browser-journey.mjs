@@ -55,6 +55,14 @@ export async function applicantSettingsJourney(owner, origin, business, widths) 
   await saveBusiness()
   await page.getByRole('heading', { name: business.name }).waitFor()
 
+  const event = await run('event', { name: 'Field recruiting fair', kind: 'career-fair', date: '2026-12-07', location: 'Brooklyn, NY' })
+  assert.equal((await context.request.get(origin + '/events/' + event.token)).status(), 410)
+  await page.reload()
+  await tab(page, 'Events')
+  const eventCard = page.getByRole('article', { name: event.name })
+  await eventCard.getByText(/under People → Business before collecting attendee details/).waitFor()
+  assert.equal(await eventCard.getByRole('button', { name: 'Save capture' }).count(), 0)
+
   const draft = await run('vacancy', { title, location: 'Brooklyn, NY', headcount: 1, compensation: { currency: 'USD', min: 9000000, max: 11000000, period: 'year' } })
   assert.equal(draft.status, 'draft')
   await run('rubric', { id: draft.id, criteria: [{ name: 'Site safety', description: 'Explains how they kept a site safe' }] })
@@ -111,6 +119,7 @@ export async function applicantSettingsJourney(owner, origin, business, widths) 
   const html = await posting.text()
   assert.ok(html.includes(`href="${noticeUrl}"`))
   assert.ok(html.includes(business.accommodationContact))
+  assert.equal((await context.request.get(origin + '/events/' + event.token)).status(), 200)
   await run('unpublish', { id: draft.id, reason: 'The publishing check is complete' })
 }
 

@@ -5,6 +5,7 @@ import { candidateFields, retentionUntil, startApplication } from './candidates'
 import { storeDocument } from './documents'
 import { ensureSource, initialCredit } from './sources'
 import { cpraNotice, inCalifornia, requireCpraNotice } from './privacy'
+import { retentionIsSet } from './people'
 
 // CRM-009: recruiting events. Recruiters create an event with its date, place,
 // owner, linked jobs and USD budget, and record its costs. People join the
@@ -86,6 +87,11 @@ export function eventCost(s: State, a: Actor, b: Data) {
 
 export interface Capture { name: unknown; email?: unknown; phone?: unknown; interests?: unknown; noticeVersion: unknown; cpraNoticeVersion?: unknown; noticeShown: unknown; consentToContact: unknown; resume?: { name: string; mediaType: string; base64: string } | null }
 
+export function eventCaptureBusiness(s: State) {
+  const business = s.find('business', 'main')
+  return business?.notices?.at(-1)?.text?.trim() && retentionIsSet(business.retentionDays) ? business : undefined
+}
+
 /**
  * Add one person to the event's pool: a new candidate with the event source,
  * the notice version they were shown and their contact consent. `captureId` is
@@ -95,9 +101,9 @@ async function capture(s: State, e: Data, input: Capture, by: string, captureId:
   const key = `${e.id}:${captureId}`
   const earlier = s.find('event-capture', key)
   if (earlier) return { candidate: s.find('candidate', earlier.candidate), replayed: true }
-  const business = s.find('business', 'main')
-  const notice = business?.notices?.at(-1)
-  requireThat(notice?.text?.trim() && business?.retentionDays, 'Ask the owner to set the applicant privacy notice and applicant data retention period under People → Business before capturing attendees.', 409)
+  const business = eventCaptureBusiness(s)
+  requireThat(business, 'Ask the owner to set the applicant privacy notice and applicant data retention period under People → Business before capturing attendees.', 409)
+  const notice = business.notices.at(-1)
   requireThat(String(input.noticeVersion) === String(notice.version), 'The privacy notice changed since this was captured; show the current notice and capture again', 409)
   // PRIV-001: at an event in California the person is also shown the CPRA notice, and its version is recorded.
   const cpra = inCalifornia(s, e) ? requireCpraNotice(s) : null
@@ -172,7 +178,7 @@ export function eventApply(s: State, a: Actor, b: Data) {
  * A reader sees only the linked jobs they are cleared for and the applications they may see.
  */
 export function eventsView(s: State, a: Actor, canSee: (candidate: Data) => boolean) {
-  const notice = s.find('business', 'main')?.notices?.at(-1)?.version ?? null
+  const notice = eventCaptureBusiness(s)?.notices.at(-1).version ?? null
   return s.all('event').filter(e => seesEvent(s, a, e)).sort((x, y) => y.date.localeCompare(x.date) || x.name.localeCompare(y.name)).map((e): Data => {
     const people = new Map<string, Data>()
     for (const r of s.all('event-capture').filter(r => r.event === e.id)) {
