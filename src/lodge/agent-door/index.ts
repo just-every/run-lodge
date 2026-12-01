@@ -6,6 +6,8 @@ import { capabilities, lodgeTools, notTools } from './tools.ts'
 import { lodgePeople } from './people.ts'
 import { lodgePrompts } from './prompts.ts'
 import { lodgeResources } from './resources.ts'
+import { nativeAgentMember } from './context.ts'
+import { load } from '../core/store.ts'
 
 /** One production door, using the installation's existing signed claim ring. */
 export async function agentResponse(request: Request, original: Bindings): Promise<Response | null> {
@@ -18,5 +20,11 @@ export async function agentResponse(request: Request, original: Bindings): Promi
   if(business)return business
   return createAgentDoor({seed:'lodge',name:'Lodge',specialist:'Recruiting coordinator',db:env.DB,origin:env.AUTH_ORIGIN,trust,capabilities,
     people:lodgePeople(env),tools:lodgeTools(env),resources:lodgeResources(env),prompts:lodgePrompts,notTools,
+    async currentScopes(principal) {
+      if (!principal.scopes.includes('events:read')) return principal.scopes
+      const state = await load(env.DB)
+      return nativeAgentMember(state, principal.person, principal.agent.id)
+        ? principal.scopes : principal.scopes.filter(scope => scope !== 'events:read')
+    },
   }).handle(request)
 }

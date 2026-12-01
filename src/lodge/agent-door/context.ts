@@ -7,6 +7,11 @@ import { Fault, type Actor } from '../core/types.ts'
 import { nativeRefusalCode } from '../core/refusals.ts'
 import type { State } from '../core/state.ts'
 
+export function nativeAgentMember(state: State, sponsor: { id: string; email: string }, agentId: string) {
+  const member = state.scan('member').find(m => m.businessAgentId === agentId && m.sponsorNativeId === sponsor.id)
+  return member?.active && member.agent && member.actsFor === sponsor.email ? member : null
+}
+
 export async function nativeContext(env: Bindings, ctx: ToolContext | ResourceContext, admissions?: Map<string, string>): Promise<{ state: State; actor: Actor }> {
   const state = await load(env.DB)
   const native = await env.DB.prepare('SELECT id,email,display_name AS displayName,role,version,status FROM oa_operators WHERE id=?').bind(ctx.person.id).first<{id: string; email: string; displayName: string; role: string; version: number; status: string}>()
@@ -14,8 +19,8 @@ export async function nativeContext(env: Bindings, ctx: ToolContext | ResourceCo
   // This is native identity resolution after signed door admission, not a
   // synthetic browser session. The mutation fence below uses operator versions.
   const sponsor = actorFor({ operator: native, id: '' }, state)
-  const member = state.scan('member').find(m => m.businessAgentId === ctx.agent.id && m.sponsorNativeId === native.id)
-  if (!member?.active || !member.agent || member.actsFor !== sponsor.email) throw new ToolRefusal('native_agent_unavailable')
+  const member = nativeAgentMember(state, sponsor, ctx.agent.id)
+  if (!member) throw new ToolRefusal('native_agent_unavailable')
   const policy = await env.DB.prepare('SELECT envelope,local_revision,local_paused FROM agent_door_state WHERE id=1').first<{ envelope: string; local_revision: number; local_paused: number }>()
   const snapshot=JSON.stringify([policy?.envelope,policy?.local_revision,policy?.local_paused])
   if(ctx.operationId && admissions?.has(ctx.operationId) && admissions.get(ctx.operationId)!==snapshot) throw new ToolRefusal('native_conflict')
