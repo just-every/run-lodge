@@ -1,5 +1,8 @@
 # Run it locally
 
+From an existing checkout, install the `rer` CLI first if it is absent.
+See [the runtime setup and fallback commands](RUN-LOCALLY.md#run-an-existing-checkout).
+
 ```sh
 rer install
 rer setup --owner-email you@example.com
@@ -8,7 +11,7 @@ rer dev
 
 Open the `RER_OPEN` URL that `dev` prints (it signs you in as the owner; treat
 it as a credential). `rer verify` is the full local wall;
-`pnpm test:lodge` runs the flow tests and `pnpm typecheck` the typecheck.
+`rer run test:lodge` runs the flow tests and `rer run typecheck` runs the typecheck.
 [RUN-LOCALLY.md](RUN-LOCALLY.md) has every flag; [SEED-COMMAND-CONTRACT.md](SEED-COMMAND-CONTRACT.md)
 the shared command contract.
 

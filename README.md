@@ -26,9 +26,10 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-Commands select the exact Node version the project declares (22.20.0), using a
-matching installed runtime or a checksum-verified copy under `~/.rer/node`; set
-`RER_NODE_AUTO=0` to turn that off. pnpm 10.12.4 runs through Corepack.
+Already have a checkout to adapt? Run `rer install`, `rer setup --owner-email
+you@example.com` and `rer dev` in that checkout. Lodge uses Node 22.20.0 and
+pnpm 10.12.4. If automatic downloads fail in a hosted shell, use the
+[pinned npm fallback](RUN-LOCALLY.md#run-an-existing-checkout).
 
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. Open
 that URL on this computer: Lodge opens signed in as the owner (finish first-run
