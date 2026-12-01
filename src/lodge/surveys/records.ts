@@ -36,6 +36,7 @@ const storedExpiry = (r: Data) => r.expiresAt ? Date.parse(r.expiresAt) : r.at ?
 export const retained = (r: Data) => storedExpiry(r) > Date.now()
 const candidateDeadline = (c: Data) => c.retainUntil ? Date.parse(c.retainUntil + 'T23:59:59.999Z') : Infinity
 export const surveyDeadline = (c: Data, from = Date.now()) => new Date(Math.min(from + 30 * 86400000, candidateDeadline(c))).toISOString()
+export const surveyExpiryBucket = (expiresAt: string) => expiresAt.slice(0, 10) + 'T00:00:00.000Z'
 
 // A shortened retention period also bounds existing answers. Anonymous cohorts
 // inherit the shortest member deadline without storing an identity on an answer.
@@ -93,7 +94,7 @@ export function recordSurveyResponse(s: State, row: Data, b: Data) {
   requireThat(mode !== 'identified' || b.identify === 'yes', 'Explicitly agree to attach your identity')
   const scores = row.questions.map((_: string, i: number) => integer(b['score-' + i], 'Experience rating', 1, 5))
   // Anonymous rows retain only a survey version and daily expiry bucket, never the invitation id or its hash.
-  const expiresAt = row.expiresAt.slice(0, 10) + 'T00:00:00.000Z'
+  const expiresAt = surveyExpiryBucket(row.expiresAt)
   s.put('survey-response', uid(), { survey: row.survey, version: row.version, scores, expiresAt, ...(mode === 'identified' ? { candidate: row.candidate, application: row.application, consent: true } : {}) })
   s.put('survey-receipt', row.id, { candidate: row.candidate, application: row.application, survey: row.survey, version: row.version, expiresAt: row.expiresAt })
   s.remove('survey-invitation', row.id)
@@ -101,7 +102,7 @@ export function recordSurveyResponse(s: State, row: Data, b: Data) {
 }
 
 export function countSurveyInvitation(s: State, row: Data, channel: 'email' | 'portal') {
-  const expiresAt = row.expiresAt.slice(0, 10) + 'T00:00:00.000Z'
+  const expiresAt = surveyExpiryBucket(row.expiresAt)
   const bucket = row.survey + ':' + row.version + ':' + expiresAt
   const id = channel === 'portal' ? bucket + ':portal' : bucket
   const count = s.find('survey-denominator', id)?.count ?? 0

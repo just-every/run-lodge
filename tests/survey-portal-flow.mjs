@@ -40,7 +40,7 @@ export async function checkSurveyPortal(t) {
     const session = await send('/auth/confirm', { token: new URL(link).searchParams.get('token') })
     assert.equal(session.status, 303)
     const account = '/candidate/receipts/' + code + '/account'
-    applicants.push({ name, email, app, account, path: account + '/survey', cookie: session.cookie })
+    applicants.push({ email, app, account, path: account + '/survey', cookie: session.cookie })
   }
   const [anonymous, identified, , , emailed, optedOut, refused] = applicants
   const get = (person, path = person.path) => send(path, undefined, person.cookie)
@@ -121,12 +121,18 @@ export async function checkSurveyPortal(t) {
   assert.equal((await post(anonymous, { action: 'opt-in', questionnaire: outdated })).status, 409, 're-review invalidates the old form')
   const key = questionnaire(await get(anonymous))
   assert.equal((await post(anonymous, { action: 'opt-in', questionnaire: key })).status, 303)
-  assert.equal((await post(anonymous, answer(key))).status, 303)
-  assert.equal((await report(closure)).responses, 1)
   assert.equal((await outbox()).length, mailCount, 'portal participation sends no mail')
 
-  await h.setTime('2030-05-31T12:00:00.000Z')
+  await h.setTime('2030-05-30T23:59:59.999Z')
   anonymous.cookie = await h.signIn(anonymous.email)
-  assert.equal((await get(anonymous)).status, 404, 'the original closure window expires even with the account still active')
-  assert.equal((await report(stage, await h.signIn('owner@example.test'))).responses, 0)
+  const currentOwner = await h.signIn('owner@example.test')
+  const signedInMailCount = (await outbox()).length
+  assert.equal((await post(anonymous, answer(key))).status, 303)
+  assert.equal((await report(closure, currentOwner)).responses, 1, 'the last eligible answer still counts')
+  assert.equal((await outbox()).length, signedInMailCount, 'portal submission sends no mail')
+
+  await h.setTime('2030-05-31T00:00:00.000Z')
+  assert.equal((await get(anonymous)).status, 404, 'the closure window expires with the aggregate bucket')
+  assert.equal((await report(stage, currentOwner)).responses, 0)
+  assert.equal((await report(closure, currentOwner)).responses, 0)
 }

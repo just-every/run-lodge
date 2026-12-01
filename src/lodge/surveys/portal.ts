@@ -1,6 +1,6 @@
 import type { State } from '../core/state'
 import { requireThat, sha256, type Data } from '../core/types'
-import { countSurveyInvitation, recordSurveyResponse, retained, surveyDeadline } from './records'
+import { countSurveyInvitation, recordSurveyResponse, surveyDeadline, surveyExpiryBucket } from './records'
 
 /** Candidate pages have already authorized the current receipt and candidate. */
 export function portalSurvey(s: State, app: Data, candidate: Data) {
@@ -22,14 +22,15 @@ export function portalSurvey(s: State, app: Data, candidate: Data) {
   // lookup already fences. Fence the history row used for this deadline too.
   const reachedAt = Date.parse(s.find('stage-event', arrival?.id)?.at)
   if (!Number.isFinite(reachedAt)) return
-  const expiresAt = surveyDeadline(candidate, reachedAt)
+  // Stop accepting portal answers when their anonymous aggregate bucket closes.
+  const expiresAt = surveyExpiryBucket(surveyDeadline(candidate, reachedAt))
   if (Date.parse(expiresAt) <= Date.now()) return
 
   const id = survey.id + ':' + app.id
   const complete = !!s.find('survey-receipt', id)
   const previous = s.find('survey-invitation', id)
   if (previous?.status === 'sending') return
-  const invitation = previous && previous.candidate === candidate.id && retained(previous)
+  const invitation = previous && previous.candidate === candidate.id && Date.parse(surveyExpiryBucket(previous.expiresAt)) > Date.now()
     && (previous.status === 'handed' || (previous.status === 'portal' && previous.version === survey.version)) ? previous : undefined
   // A handed invitation already counts in its own version. Use its reviewed
   // questions in both doors. A newly reviewed portal version requires opt-in.

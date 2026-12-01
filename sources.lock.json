@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a051b0f9a9bb447e0d1f9d2eeebd8951e9d0da964be284a465f58f9b43a5e5b4",
+      "sha256": "3b69b5b343452bffd4da799d54519571601f507e7de3eec1aa73dffc535ebd9d",
       "executable": false
     },
     "DEMO.md": {
@@ -1999,11 +1999,11 @@
       "executable": false
     },
     "src/lodge/surveys/portal.ts": {
-      "sha256": "2441fe6af360c1d403c253089124968df8a5530e50f5b31517689785966883c2",
+      "sha256": "9ce169db6b04e17ba58c19e20599c7cd53ef33547ecf1028da10b87115265d17",
       "executable": false
     },
     "src/lodge/surveys/records.ts": {
-      "sha256": "1dbce154806c1a8e7229f86c9cff537653cb2ba2e727efa7982be4449f7890f6",
+      "sha256": "f7b8d49f48b8c7b303a002155b8abda79398295f919a76b203e6933405e1b948",
       "executable": false
     },
     "src/lodge/views/activity.ts": {
@@ -5347,7 +5347,7 @@
       "executable": false
     },
     "tests/survey-portal-flow.mjs": {
-      "sha256": "273cb24730166dc1faa8ca57c923e1f2de69dcd8c490601b943794dfca5f8d95",
+      "sha256": "d610922eb24ebc04700518329d4c8f30716da2bde38ea9f4451adbd9d4b248e8",
       "executable": false
     },
     "tests/surveys-driver.mjs": {
