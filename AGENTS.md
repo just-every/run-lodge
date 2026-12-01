@@ -33,7 +33,7 @@ must keep working and [ACCEPTANCE.md](ACCEPTANCE.md) for what is proven.
 - `src/ui`: the `/app` workspace (TanStack Start route `src/routes/app.tsx`).
 - `src/site` and `docs/`: the run site (run-lodge.com) that `rer build --site`
   writes to `dist/site`: the landing (`src/site/landing`, its exact copy in
-  `copy.ts`), Base's Run page at `/run`, and the guides rendered from
+  `copy.ts`), the getting-started guide at `/run`, and the guides rendered from
   `docs/*.md` in the order `docs/site.json` gives. A broken link between guides
   fails the build. `rer dev` serves it as `RER_SITE`. The installed `/` stays the
   Lobby.
