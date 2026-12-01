@@ -5227,11 +5227,11 @@
       "executable": false
     },
     "tests/portability-cli.mjs": {
-      "sha256": "02caa976be13546efa567e56b19abb7c397f96e4e9132f5f1df2c441cc5a93b3",
+      "sha256": "0376e3443fb805e0c9bc7ae4bf2e1948b27e93016bc4da7b5f352dacb12dc683",
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "2beb4efcd9a5f516a0397f535fcf5eca52053843d0217be7eb5971dc7bf02fa4",
+      "sha256": "8a09186dd565e2155bf69857c89281b60b8c3b8ec6b72004e050f2d8cc7feacf",
       "executable": false
     },
     "tests/posts-page.mjs": {
