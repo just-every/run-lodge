@@ -4531,7 +4531,7 @@
       "executable": false
     },
     "src/ui/interviews.tsx": {
-      "sha256": "9da04e3b359c5971bd40ae2416db463d33d2da2315ca0b17682849f589a54a27",
+      "sha256": "8808bd5bcf38ae9bbd046bf6481e3bc02c3c95c13c10f6096a7336bacc67f1e8",
       "executable": false
     },
     "src/ui/job-board.tsx": {
@@ -4879,7 +4879,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "7a63bb8c92eb821a4b0924396fe0020126ec82b92707b8702971209e39347a63",
+      "sha256": "0bce1f7acf37ee84e295792997c282b4d70420ec9e5097664842b9ef0a9dc9a2",
       "executable": false
     },
     "tests/browser-runtime.mjs": {

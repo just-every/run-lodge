@@ -151,8 +151,12 @@ export async function journey(browser, root, origin, width, evidence) {
     await interviewer.page.getByRole('heading', { name: 'What this interview assesses' }).waitFor()
     await shot(interviewer.page, evidence, 'kit', width)
     // NOTE-001: recording consent opens transcript editing and private rubric citations.
-    const kitUrl = origin + '/app?kit=' + kitFor.id
-    await manager.page.goto(kitUrl)
+    await manager.page.clock.setFixedTime(new Date(Date.parse(kitFor.start) + (kitFor.durationMinutes + 1) * 60_000))
+    await manager.page.goto(origin + '/app?application=' + kitFor.application)
+    await record(manager.page, 'Interviews')
+    const heldInterview = manager.page.getByRole('heading', { name: /^Site walk: / }).locator('..')
+    await heldInterview.getByText(/^(held|awaiting scorecards)$/).waitFor()
+    await heldInterview.getByRole('link', { name: 'Open interview kit' }).click()
     await manager.page.getByLabel('Candidate’s decision about recording').selectOption('agreed')
     await manager.page.getByLabel('I confirmed that employer policy permits recording this interview').check()
     await manager.page.getByRole('button', { name: 'Save candidate decision' }).click()
@@ -172,6 +176,7 @@ export async function journey(browser, root, origin, width, evidence) {
     await interviewer.page.getByRole('button', { name: 'Save cited private note' }).click()
     await interviewer.page.locator('blockquote').filter({ hasText: 'Candidate: I ran 50 toolbox talks.' }).waitFor()
     await shot(interviewer.page, evidence, 'transcript-review', width)
+    await manager.page.clock.setFixedTime(new Date())
     await interviewer.page.goto(origin + '/app'); await interviewer.page.getByRole('navigation', { name: 'Workspace' }).waitFor()
 
     // PIPE-001: the panel's only scorecard is in, so the board flags a decision; a source filter stays saved for the manager.
