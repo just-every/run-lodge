@@ -82,7 +82,7 @@ export function jobForm(s: State, v: Data, post?: Data | null) {
     const q = s.find('question', x.question)
     if (!q || (fairChance && CRIMINAL_HISTORY.test(currentVersion(q).text))) return []
     const source = currentVersion(q), translated = post?.language !== 'en' && post?.translation?.questions?.[q.id]
-    return [{ question: q.id, required: x.required, ...source, ...(translated ? { sourceText: source.text, text: translated.text, help: translated.help, optionLabels: translated.options, language: post!.language } : {}) }]
+    return [{ question: q.id, ...source, required: x.required ?? source.required, ...(translated ? { sourceText: source.text, text: translated.text, help: translated.help, optionLabels: translated.options, language: post!.language } : {}) }]
   })
 }
 

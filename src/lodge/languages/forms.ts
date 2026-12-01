@@ -26,8 +26,14 @@ function message(copy: Record<string, string>, key: string, values: Data = {}) {
 
 export type TranslatedQuestions = (questions: Data[], values: Data, copy: Record<string, string>) => string
 
+/** A preview has no public POST target or device-local draft, even if this job is published later. */
+export function applicationForm(action: string | null, copy: Record<string, string>, questions: Data[], fields: string) {
+  const target = action === null ? '' : ` action="${esc(action)}"`
+  return `<form method="post" enctype="multipart/form-data"${target}>${fields}<button type="submit"${action === null ? ' disabled' : ''}>${esc(copy.submit)}</button></form>${action === null ? '' : draftTools(copy, questions)}`
+}
+
 /** Shared translated scaffold; notices, questions and custom labels retain employer-authored translations. */
-export function translatedForm(v: Data, business: Data, error: string, values: Data, questions: Data[], action: string,
+export function translatedForm(v: Data, business: Data, error: string, values: Data, questions: Data[], action: string | null,
   hidden: Record<string, string>, cpra: Data | null, questionFields: TranslatedQuestions, copy: Record<string, string> = uiCopy(v)) {
   const tr = v.translation, notice = business.notices.at(-1)
   const m = (key: string, substitutions: Data = {}) => message(copy, key, substitutions)
@@ -52,11 +58,7 @@ export function translatedForm(v: Data, business: Data, error: string, values: D
     return `<label${f.restricted ? ' data-draft-private' : ''}>${label}${help}<input name="${esc(name)}" type="${f.type === 'text' ? 'text' : esc(f.type)}" value="${esc(values[name])}"${req}></label>`
   }).join('')
   const california = cpra ? `<details><summary>${m('californiaNotice', { version: cpra.version })}</summary>${paragraphs(tr.cpra.intro || '')}<dl>${tr.cpra.categories.map((category: Data) => `<dt>${esc(category.category)}</dt><dd>${esc(category.collected)} ${esc(category.purposes)} ${esc(category.retention)}</dd>`).join('')}</dl><p>${esc(tr.cpra.saleStatement)}</p><p>${m('californiaRequest')}</p></details><input type="hidden" name="cpraNoticeVersion" value="${esc(cpra.version)}">` : ''
-  return `<h1>${esc(v.title)}</h1><p class="meta">${facts}${pay ? `<br>${m('salary', { pay })}` : ''}</p>${v.payTransparency ? paragraphs(v.payTransparency) : ''}${paragraphs(v.description || '')}
-${error ? `<p role="alert" class="error">${m('refusal')}</p>` : ''}
-<h2>${m('apply')}</h2><p>${esc(tr.accommodation)} ${esc(business.accommodationContact)}</p>
-<form method="post" enctype="multipart/form-data" action="${esc(action)}">
-${Object.entries(hidden).map(([name, value]) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}"${name === "submissionKey" ? " data-draft-volatile" : ""}>`).join('')}
+  const fields = `${Object.entries(hidden).map(([name, value]) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}"${name === "submissionKey" ? " data-draft-volatile" : ""}>`).join('')}
 ${field('name', 'name', 'text', 'required autocomplete="name" maxlength="160"')}
 ${field('email', 'email', 'email', 'required autocomplete="email"')}
 ${field('phone', 'phone', 'tel', 'autocomplete="tel"')}
@@ -68,8 +70,11 @@ ${custom}${questions.length ? `<fieldset><legend>${m('questions')}</legend>${que
 <fieldset><legend>${m('monitoring')}</legend><p>${esc(tr.monitoring)}</p><p>${m('monitoringHelp')}</p><label>${m('answer')}<select name="monitoring">${MONITORING_OPTIONS.map((o, i) => `<option value="${esc(o)}"${values.monitoring === o ? ' selected' : ''}>${esc(tr.monitoringOptions[i])}</option>`).join('')}</select></label></fieldset>
 <details><summary>${m('notice', { version: notice.version })}</summary>${paragraphs(tr.notice)}</details><input type="hidden" name="noticeVersion" value="${esc(notice.version)}">${california}
 <label><input type="checkbox" name="consent" value="yes" required> ${m(cpra ? 'consentCalifornia' : 'consent', { version: notice.version, californiaVersion: cpra?.version })}</label>
-<label><input type="checkbox" name="talentPool" value="yes"${values.talentPool === 'yes' ? ' checked' : ''}> ${m('talentPool')}</label>
-<button type="submit">${m('submit')}</button></form>${draftTools(copy, questions)}`
+<label><input type="checkbox" name="talentPool" value="yes"${values.talentPool === 'yes' ? ' checked' : ''}> ${m('talentPool')}</label>`
+  return `<h1>${esc(v.title)}</h1><p class="meta">${facts}${pay ? `<br>${m('salary', { pay })}` : ''}</p>${v.payTransparency ? paragraphs(v.payTransparency) : ''}${paragraphs(v.description || '')}
+${error ? `<p role="alert" class="error">${m('refusal')}</p>` : ''}
+<h2>${m('apply')}</h2><p>${esc(tr.accommodation)} ${esc(business.accommodationContact)}</p>
+${applicationForm(action, copy, questions, fields)}`
 }
 
 export function translatedReceipt(receipt: Data, contact: string, timeZone: string, language: string,

@@ -1,10 +1,9 @@
 import { currentJobPosting, jobPostingData, safeStructuredJson } from '../careers/job-posting'
 import { recoveryUi } from '../careers/recovery-copy'
-import { draftTools } from '../careers/draft'
 import { receiptRecoveryCode, recoverReceipt } from '../careers/receipt'
 import { employerBrand, brandHtml, brandCss } from '../careers/brand'
 import { careersHost } from '../careers/domain'
-import { translatedForm, translatedReceipt, uiCopy, SOURCE_UI } from '../languages/forms'
+import { applicationForm, translatedForm, translatedReceipt, uiCopy, SOURCE_UI } from '../languages/forms'
 import { legacyListing } from '../move-in/legacy-links'
 import { customFieldControls, submittedCustomFields } from '../fields/public'
 import { Hono, type Context } from 'hono'
@@ -37,12 +36,16 @@ publicPages.onError(async error => error instanceof Fault ? page('Not accepted',
 export async function careersDocument(c: C, next: () => Promise<void>) {
   await next()
   if (!c.res.headers.get('content-type')?.includes('text/html') || !/^\/(jobs|embed)(\/|$)/.test(new URL(c.req.url).pathname)) return
-  const s = await load(c.env.DB), brand = employerBrand(s)
-  if (!brand) return
-  let html = await c.res.text()
+  c.res = await brandedDocument(await load(c.env.DB), c.res)
+}
+
+async function brandedDocument(s: State, response: Response) {
+  const brand = employerBrand(s)
+  if (!brand) return response
+  let html = await response.text()
   html = html.replace('class="rer-themed"', 'class="rer-themed employer-careers"').replace('class="lodge-public', 'class="employer-careers lodge-public')
     .replace('</head>', '<link rel="stylesheet" href="/careers/brand.css"></head>').replace(/(<main[^>]*>)/, '$1' + brandHtml(brand, s.find('business', 'main')?.name ?? 'Employer'))
-  c.res = new Response(html, { status: c.res.status, headers: c.res.headers })
+  return new Response(html, { status: response.status, headers: response.headers })
 }
 publicPages.use('*', careersDocument)
 
@@ -122,24 +125,19 @@ export function questionFields(questions: Data[], values: Data, copy: Record<str
 }
 
 /** PRIV-001: the CPRA notice a California job's form shows, or null. */
-export const cpraFor = (s: Parameters<typeof cpraNotice>[0], l: Listing) => inCalifornia(s, l.v, l.post) ? cpraNotice(s) : null
+export const cpraFor = (s: Parameters<typeof cpraNotice>[0], l: Pick<Listing, 'v' | 'post'>) => inCalifornia(s, l.v, l.post) ? cpraNotice(s) : null
 
 /** The CPRA notice as the applicant reads it: each category with what, why and how long, then the sale and sharing statement. */
 export const cpraSection = (n: Data) => `<details><summary>California applicant privacy notice (version ${esc(n.version)})</summary>${n.intro ? paragraphs(n.intro) : ''}<dl>${n.categories.map((c: Data) => `<dt>${esc(c.category)}</dt><dd>${esc(c.collected)} Used for: ${esc(c.purposes)} ${esc(c.retention)}</dd>`).join('')}</dl><p>${esc(n.saleStatement)}</p><p>You may ask to see, correct or delete your information at <a href="/privacy-requests">/privacy-requests</a>.</p></details>
 <input type="hidden" name="cpraNoticeVersion" value="${esc(n.version)}">`
 
-export function form(v: Data, business: Data, error = '', values: Data = {}, questions: Data[] = [], action = `/jobs/${v.slug}`, hidden: Record<string, string> = {}, cpra: Data | null = null) {
+export function form(v: Data, business: Data, error = '', values: Data = {}, questions: Data[] = [], action: string | null = `/jobs/${v.slug}`, hidden: Record<string, string> = {}, cpra: Data | null = null) {
   hidden = { ...hidden, submissionKey: values.submissionKey || crypto.randomUUID() }
   if (v.language && v.language !== 'en') return translatedForm(v, business, error, values, questions, action, hidden, cpra, questionFields)
   const notice = business.notices.at(-1)
   const pay = !v.payTransparency && v.compensation ? payRange(v.compensation) : ''
   const field = (name: string, label: string, type = 'text', extra = '') => `<label>${label}<input name="${name}" type="${type}" value="${esc(values[name])}" ${extra}></label>`
-  return `<h1>${esc(v.title)}</h1><p class="meta">${esc(vacancyFacts(v).join(' · '))}${pay ? `<br>Pay: ${esc(pay)}` : ''}</p>${v.payTransparency ? paragraphs(v.payTransparency) : ''}${paragraphs(v.description || '')}
-${error ? `<p role="alert" class="error">${esc(error)}</p>` : ''}
-<h2>Apply</h2>
-<p>Need an adjustment to apply or interview? Contact ${esc(business.accommodationContact)}, or describe it below. Only the hiring administrators see it.</p>
-<form method="post" enctype="multipart/form-data" action="${esc(action)}">
-${Object.entries(hidden).map(([name, value]) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}"${name === "submissionKey" ? " data-draft-volatile" : ""}>`).join('')}
+  const fields = `${Object.entries(hidden).map(([name, value]) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}"${name === "submissionKey" ? " data-draft-volatile" : ""}>`).join('')}
 ${field('name', 'Full name', 'text', 'required autocomplete="name" maxlength="160"')}
 ${field('email', 'Email', 'email', 'required autocomplete="email"')}
 ${field('phone', 'Phone (optional)', 'tel', 'autocomplete="tel"')}
@@ -154,9 +152,12 @@ ${questions.length ? `<fieldset><legend>Questions from the employer</legend>${qu
 <input type="hidden" name="noticeVersion" value="${esc(notice.version)}">
 ${cpra ? cpraSection(cpra) : ''}
 <label><input type="checkbox" name="consent" value="yes" required> I have read privacy notice version ${esc(notice.version)}${cpra ? ` and California notice version ${esc(cpra.version)}` : ''}.</label>
-<label><input type="checkbox" name="talentPool" value="yes"${values.talentPool === 'yes' ? ' checked' : ''}> You may contact me about other suitable roles while you keep my details.</label>
-<button type="submit">Submit application</button>
-</form>${draftTools(SOURCE_UI, questions)}`
+<label><input type="checkbox" name="talentPool" value="yes"${values.talentPool === 'yes' ? ' checked' : ''}> You may contact me about other suitable roles while you keep my details.</label>`
+  return `<h1>${esc(v.title)}</h1><p class="meta">${esc(vacancyFacts(v).join(' · '))}${pay ? `<br>Pay: ${esc(pay)}` : ''}</p>${v.payTransparency ? paragraphs(v.payTransparency) : ''}${paragraphs(v.description || '')}
+${error ? `<p role="alert" class="error">${esc(error)}</p>` : ''}
+<h2>Apply</h2>
+<p>Need an adjustment to apply or interview? Contact ${esc(business.accommodationContact)}, or describe it below. Only the hiring administrators see it.</p>
+${applicationForm(action, SOURCE_UI, questions, fields)}`
 }
 
 publicPages.get('/careers/logo', async c => {
@@ -193,6 +194,17 @@ export async function recoverPage(c: C, s: State, embed?: { ancestors: string[] 
 }
 publicPages.post('/jobs/receipt', async c => recoverPage(c, await load(c.env.DB)))
 
+function hostedForm(s: State, l: Pick<Listing, 'v' | 'post' | 'offices'>, shown: Data, action: string | null) {
+  return form(shown, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), action, {}, cpraFor(s, l))
+}
+
+export async function draftVacancyPage(s: State, v: Data) {
+  const listing = { v, post: null, offices: [] }
+  const shown = shownJob(s, listing)
+  const banner = '<p><strong>Draft preview</strong> · Applications open after publication.</p>'
+  return brandedDocument(s, await page(shown.title, banner + hostedForm(s, listing, shown, null)))
+}
+
 publicPages.get('/jobs/:slug', async c => {
   const s = await load(c.env.DB)
   const l = listingBySlug(s, 'careers', c.req.param('slug'))
@@ -203,7 +215,7 @@ publicPages.get('/jobs/:slug', async c => {
   const details = reviewed ? `<section aria-label="Reviewed listing details"><h2>Listing details</h2><p>${esc(reviewed.employerName)} · <a href="${esc(reviewed.employerUrl)}">Employer website</a></p><p>Posted ${esc(reviewed.datePosted)} · Listing expires ${esc(reviewed.validThrough)}</p>${reviewed.addresses.map((x: Data) => `<p>${esc(s.get('office', x.officeId).name)}: ${esc([x.streetAddress, x.addressLocality, x.addressRegion, x.postalCode, x.addressCountry].join(', '))}</p>`).join('')}${l.v.workMode === 'remote' ? `<p>Remote applicant countries: ${esc(reviewed.applicantCountries.join(', '))}</p>` : ''}</section>` : ''
   const alternatives = listings(s, 'careers').filter(x => x.v.id === l.v.id)
   const languages = alternatives.length > 1 ? `<nav aria-label="${esc(shown.language && shown.language !== 'en' ? uiCopy(l.post!).language : 'Language')}">${alternatives.map(x => `<a href="/jobs/${esc(x.slug)}" lang="${esc(x.post?.language ?? 'en')}">${esc(new Intl.DisplayNames([x.post?.language ?? 'en'], { type: 'language' }).of(x.post?.language ?? 'en'))}</a>`).join(' · ')}</nav>` : ''
-  return page(shown.title, structured + languages + form({ ...shown, customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), undefined, undefined, cpraFor(s, l)) + details, 200, undefined, shown.language ?? 'en')
+  return page(shown.title, structured + languages + hostedForm(s, l, shown, `/jobs/${l.slug}`) + details, 200, undefined, shown.language ?? 'en')
 })
 
 publicPages.post('/jobs/:slug', c => apply(c, APPLICATION_PAGE))

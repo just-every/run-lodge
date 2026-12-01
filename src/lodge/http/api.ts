@@ -1,3 +1,5 @@
+import { draftVacancyPage } from './public'
+import { vacancyPreviewPath } from '../records/posts'
 import { handoffEvidence } from '../agents/handoff-exceptions'
 import { candidateUpdatesView } from '../agents/candidate-updates'
 import { sourcingEvidence } from '../agents/sourcing'
@@ -171,6 +173,13 @@ api.get('/api/lodge/delay-analysis/:id', async c => {
   const row = report.cases.find(x => x.application === c.req.param('id'))
   requireThat(row, 'Delay case not found', 404)
   return c.json({ cohort: report.cohort, definitions: report.definitions, unknowns: report.unknowns, ...row })
+})
+
+api.get('/api/lodge/vacancies/:id/preview', async c => {
+  const { state, actor } = await context(c)
+  const vacancy = state.find('vacancy', c.req.param('id'))
+  requireThat(vacancy && vacancyPreviewPath(actor, vacancy), 'Vacancy preview not found', 404)
+  return draftVacancyPage(state, vacancy)
 })
 
 api.get('/api/lodge/state', async c => {

@@ -100,6 +100,7 @@ function Detail({ v, w, mutate, go, select }: { v: D; select: (id: string) => vo
     <p className="meta">{[...vacancyFacts(v), pay(v.compensation), `headcount ${v.headcount ?? 'not set'}`, `hires ${v.hires ?? 0}`, `manager ${person(w, v.manager) || 'none'}`].join(' · ')}</p>
     {v.kickoff && (k => k && <p className="hint">From {person(w, k.author)}’s kickoff: {pay(k.payRange)}, headcount {k.headcount}, start {k.targetStart}. Its pay and headcount are part of the approved terms.</p>)(w.kickoffs.find((x: D) => x.id === v.kickoff))}
     {v.imported && <p className="hint">Imported from Workable ({v.sourceState || 'unknown state'}). Kept as history; it cannot be reopened.</p>}
+    {v.previewPath && <p className="page-link"><Icon name="external" size={18} /><a href={v.previewPath} target="_blank" rel="noreferrer">Preview application page (opens in a new tab)</a></p>}
     {v.status === 'open' && <p className="page-link"><Icon name="external" size={18} />Application page: <a href={`/jobs/${v.slug}`}>/jobs/{v.slug}</a> · {apps.length} applications</p>}
     {!v.imported && <Openings v={v} w={w} mutate={mutate} />}
     {!v.imported && v.manages && <Posts v={v} w={w} mutate={mutate} />}

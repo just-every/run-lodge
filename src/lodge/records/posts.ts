@@ -3,7 +3,7 @@ import { publishRecoveryUi } from '../careers/recovery-copy'
 import { requireTranslation, translationReady, translationSource, languageTag } from '../languages/posts'
 import { canonical } from '../core/types'
 import type { State } from '../core/state'
-import { requireCan, requireManages } from '../core/access'
+import { managesVacancy, requireCan, requireManages } from '../core/access'
 import { list, now, oneOf, optionalText, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { publicPosting } from './intake'
 import { attachable } from './questions'
@@ -102,7 +102,13 @@ export const closePosts = (v: Data, by: string) => (v.posts ?? []).map((p: Data)
 /** One way a job reaches applicants on a destination: a live post, or the job's own page. */
 export interface Listing { v: Data; post: Data | null; id: string; slug: string; title: string; description: string; offices: string[] }
 
-const goneLive = (v: Data) => (v.posts ?? []).some((p: Data) => p.status !== 'draft')
+const usesVacancyPage = (v: Data) => v.confidential || !(v.posts ?? []).some((p: Data) => p.status !== 'draft')
+
+/** A manager can preview the vacancy's own candidate page while it is a draft. */
+export function vacancyPreviewPath(a: Actor, v: Data) {
+  if (v.status !== 'draft' || v.imported || !managesVacancy(a, v) || !publicPosting(v) || !usesVacancyPage(v)) return null
+  return `/api/lodge/vacancies/${v.id}/preview`
+}
 
 /**
  * What a destination lists: published jobs that are not internal-only; the
@@ -117,7 +123,7 @@ export function listings(s: State, destination: Destination): Listing[] {
     const shown = publicPosting(v)
     if (!shown || (v.confidential && destination !== 'careers')) continue
     const offices = [...approvedOffices(v), ...(v.openings ?? []).filter((o: Data) => o.status === 'open').map((o: Data) => o.officeId)].filter(Boolean) as string[]
-    if (v.confidential || !goneLive(v)) { out.push({ v, post: null, id: v.id, slug: v.slug, title: shown.title, description: v.description || '', offices: [...new Set(offices)] }); continue }
+    if (usesVacancyPage(v)) { out.push({ v, post: null, id: v.id, slug: v.slug, title: shown.title, description: v.description || '', offices: [...new Set(offices)] }); continue }
     for (const p of v.posts) if (p.status === 'live' && p.destinations.includes(destination) && translationReady(s, v, p)) out.push({ v, post: p, id: p.id, slug: p.slug, title: p.title, description: p.description, offices: p.locations })
   }
   return out.sort((x, y) => x.title.localeCompare(y.title))
@@ -127,7 +133,7 @@ export const listingBySlug = (s: State, destination: Destination, slug: string) 
 export const listingById = (s: State, destination: Destination, id: string) => listings(s, destination).find(l => l.id === id) ?? null
 
 /** The job as one listing shows it: the post's title, description and locations over the job's shared terms. */
-export function shownJob(s: State, l: Listing): Data {
+export function shownJob(s: State, l: Pick<Listing, 'v' | 'post' | 'offices'>): Data {
   const pay = publicPay(s, l.v, l.post), first = pay.ranges[0]
   const shared = first && pay.ranges.every(r => r.currency === first.currency && r.min === first.min && r.max === first.max && r.period === first.period)
   const job = { ...publicPosting(l.v)!, compensation: shared ? { currency: first.currency, min: first.min, max: first.max, period: first.period } : null, payTransparency: pay.text }
