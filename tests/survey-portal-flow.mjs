@@ -8,17 +8,20 @@ const form = fields => {
   return data
 }
 
-export async function checkSurveyPortal(t) {
-  const h = await businessHarness({ clock: '2030-05-01T12:00:00.000Z' })
-  t.after(() => h.close())
+export async function checkSurveyPortal(browser, evidence) {
+  const h = await businessHarness({ clock: '2030-05-01T12:00:00.000Z', inbound: true })
+  try { await exerciseSurveyPortal(h, browser, evidence) } finally { await h.close() }
+}
+
+async function exerciseSurveyPortal(h, browser, evidence) {
   const { command, send, owner, state } = h
   const job = await careersJob(command, 'Portal survey crew')
   const trigger = job.stages.at(-1).id
-  const configure = (event, title) => command('survey-configure', {
+  const configure = (event, title, portalEnabled = true) => command('survey-configure', {
     vacancy: job.id, trigger: event, title, questions: ['How clear was the process?'],
-    language: 'en', subject: 'Experience survey', invitation: 'Share voluntary feedback.', enabled: true,
+    language: 'en', subject: 'Experience survey', invitation: 'Share voluntary feedback.', enabled: true, portalEnabled,
   })
-  const stage = await configure(trigger, 'Interview experience')
+  await configure(trigger, 'Email-only interview experience', false)
   await configure('withdrawn', 'Withdrawal experience')
   const report = async (survey, cookie = owner) => {
     const result = await send('/api/lodge/reports/surveys', undefined, cookie)
@@ -53,12 +56,36 @@ export async function checkSurveyPortal(t) {
   assert.equal((await get(anonymous)).status, 404, 'before the configured stage')
 
   for (const { app } of applicants) await command('move', { application: app.id, to: trigger, reason: 'Interview completed' })
+  assert.equal((await get(anonymous)).status, 404, 'an email-only survey stays private until published')
+  assert.doesNotMatch((await get(anonymous, anonymous.account)).text, /Email-only interview experience/)
+  const published = await send('/surveys/settings', form({
+    target: job.id + '|' + trigger, title: 'Interview experience', questions: 'How clear was the process?',
+    language: 'en', subject: 'Experience survey', invitation: 'Share voluntary feedback.', enabled: 'yes', portalEnabled: 'yes',
+  }), owner)
+  assert.equal(published.status, 303)
+  const stage = { id: job.id + ':' + trigger }
   assert.equal((await send(anonymous.path)).status, 401)
   assert.equal((await get(identified, anonymous.path)).status, 404)
   assert.equal((await post(identified, { action: 'opt-in' }, anonymous.path)).status, 404)
   assert.equal((await send(anonymous.path, form({ action: 'opt-in' }), anonymous.cookie, { origin: 'https://foreign.example.test' })).status, 403)
   assert.ok((await get(anonymous, anonymous.account)).text.includes(anonymous.path))
   assert.equal((await report(stage)).invitations, 0, 'account reads do not opt the candidate in')
+  if (browser) {
+    for (const width of [1440, 390]) {
+      const context = await browser.newContext({ viewport: { width, height: 950 } })
+      try {
+        const [name, ...value] = anonymous.cookie.split('=')
+        await context.addCookies([{ name, value: value.join('='), url: h.origin }])
+        const page = await context.newPage()
+        await page.goto(h.origin + anonymous.account)
+        await page.getByRole('link', { name: 'Interview experience' }).click()
+        const optIn = page.getByRole('button', { name: 'Opt in to this survey' })
+        await optIn.waitFor()
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        await page.screenshot({ path: evidence + '/survey-portal-' + width + '.png', fullPage: true })
+      } finally { await context.close() }
+    }
+  }
 
   await command('survey-consent', { application: emailed.app.id, basis: 'Candidate opted in by phone', enabled: true })
   assert.equal((await send('/surveys/send', form({ application: emailed.app.id, survey: stage.id, confirm: 'yes' }), owner)).status, 200)
@@ -87,6 +114,10 @@ export async function checkSurveyPortal(t) {
       assert.equal((await post(person, { preference: 'none' }, person.account + '/preferences')).status, 303)
       assert.equal((await post(person, answer(key))).status, 404, 'contact opt-out cancels an open survey')
       assert.doesNotMatch((await get(person, person.account)).text, /Candidate experience survey/)
+      assert.equal((await post(person, { preference: 'email' }, person.account + '/preferences')).status, 303)
+      await command('survey-consent', { application: person.app.id, basis: 'Candidate renewed explicit consent', enabled: true })
+      assert.equal((await post(person, answer(key))).status, 409, 'restoring contact still requires a portal opt-in')
+      assert.equal((await post(person, { action: 'opt-in', questionnaire: key })).status, 303)
       continue
     }
     const fields = answer(key, i === 0 ? 'anonymous' : 'identified', i === 0 ? '5' : '3')
@@ -114,6 +145,8 @@ export async function checkSurveyPortal(t) {
   assert.deepEqual(exported.value.surveyResponses, [])
   assert.deepEqual(await candidateRecords(), originalRecords, 'feedback leaves candidate and application records unchanged')
 
+  await h.setTime('2030-05-02T12:00:00.000Z')
+  await command('survey-consent', { application: optedOut.app.id, basis: 'Candidate declined again', enabled: false })
   assert.equal((await post(anonymous, { confirm: 'yes' }, anonymous.account + '/withdraw')).status, 303)
   assert.match((await get(anonymous, anonymous.account)).text, /Withdrawal experience/)
   const outdated = questionnaire(await get(anonymous))
@@ -123,7 +156,7 @@ export async function checkSurveyPortal(t) {
   assert.equal((await post(anonymous, { action: 'opt-in', questionnaire: key })).status, 303)
   assert.equal((await outbox()).length, mailCount, 'portal participation sends no mail')
 
-  await h.setTime('2030-05-30T23:59:59.999Z')
+  await h.setTime('2030-05-31T23:59:59.999Z')
   anonymous.cookie = await h.signIn(anonymous.email)
   const currentOwner = await h.signIn('owner@example.test')
   const signedInMailCount = (await outbox()).length
@@ -131,8 +164,18 @@ export async function checkSurveyPortal(t) {
   assert.equal((await report(closure, currentOwner)).responses, 1, 'the last eligible answer still counts')
   assert.equal((await outbox()).length, signedInMailCount, 'portal submission sends no mail')
 
-  await h.setTime('2030-05-31T00:00:00.000Z')
+  await h.setTime('2030-06-01T00:00:00.000Z')
+  await h.mf.getWorker().then(w => w.scheduled({ scheduledTime: Date.parse('2030-06-01T00:00:00.000Z'), cron: '0 * * * *' }))
   assert.equal((await get(anonymous)).status, 404, 'the closure window expires with the aggregate bucket')
   assert.equal((await report(stage, currentOwner)).responses, 0)
   assert.equal((await report(closure, currentOwner)).responses, 0)
+  assert.equal(await h.db.prepare("SELECT COUNT(*) AS n FROM l_records WHERE kind='survey-receipt'").first('n'), 0)
+  await command('survey-consent', { application: anonymous.app.id, basis: 'Recorded new email consent', enabled: true }, currentOwner)
+  assert.equal((await send('/surveys/send', form({ application: anonymous.app.id, survey: closure.id, confirm: 'yes' }), currentOwner)).status, 409, 'email cannot reopen a survey after receipt deletion')
+
+  await h.setTime('2030-06-03T12:00:00.000Z')
+  await h.mf.getWorker().then(w => w.scheduled({ scheduledTime: Date.parse('2030-06-03T12:00:00.000Z'), cron: '0 * * * *' }))
+  optedOut.cookie = await h.signIn(optedOut.email)
+  assert.equal((await h.send(optedOut.account + '/withdraw', form({ confirm: 'yes' }), optedOut.cookie)).status, 303)
+  assert.equal((await get(optedOut)).status, 404, 'expired refusal evidence still blocks a new survey')
 }

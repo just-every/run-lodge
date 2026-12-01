@@ -289,10 +289,10 @@ test('TEAM-003 personal notification subscriptions, role defaults, the daily dig
   await checkNotifications()
 })
 
-test('REPORT-004 opt-in surveys preserve anonymity, contact refusal, aggregate limits and retention', async t => {
+test('REPORT-004 opt-in surveys preserve anonymity, contact refusal, aggregate limits and retention', async () => {
   const { checkSurveyPortal } = await import('./survey-portal-flow.mjs')
   const { checkSurveys } = await import('./surveys-driver.mjs')
-  await checkSurveyPortal(t)
+  await checkSurveyPortal()
   await checkSurveys()
 })
 

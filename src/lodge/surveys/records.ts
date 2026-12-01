@@ -14,7 +14,7 @@ export function configureSurvey(s: State, a: Actor, b: Data) {
   const questions = list(b.questions, 'Experience questions', 5, x => text(x, 'Question', 240))
   requireThat(questions.length > 0, 'Add an experience question')
   // Experience ratings are process feedback only; no free text or protected-answer collection.
-  const row = s.put('survey', id, { vacancy: v.id, trigger, title: text(b.title, 'Survey title'), questions, language: oneOf(b.language, ['en', 'es'], 'Reviewed language'), subject: text(b.subject, 'Reviewed email subject', 200), invitation: text(b.invitation, 'Reviewed email text', 2000), version: (old?.version ?? 0) + 1, enabled: b.enabled === true, reviewedBy: a.email, reviewedAt: now() })
+  const row = s.put('survey', id, { vacancy: v.id, trigger, title: text(b.title, 'Survey title'), questions, language: oneOf(b.language, ['en', 'es'], 'Reviewed language'), subject: text(b.subject, 'Reviewed email subject', 200), invitation: text(b.invitation, 'Reviewed email text', 2000), version: (old?.version ?? 0) + 1, enabled: b.enabled === true, portalEnabled: b.portalEnabled === true, reviewedBy: a.email, reviewedAt: now() })
   s.audit(a, 'survey-configured', 'vacancy:' + v.id, { survey: id, version: row.version })
   return row
 }
@@ -26,6 +26,10 @@ export function surveyConsent(s: State, a: Actor, b: Data) {
   const enabled = b.enabled === true
   requireThat(!enabled || c.contactPreference?.preference !== 'none', 'The candidate declined contact', 409)
   const row = s.put('survey-consent', c.id, { candidate: c.id, enabled, expiresAt: surveyDeadline(c), basis: text(b.basis, 'Explicit candidate consent or refusal', 1000), by: a.email, at: now() })
+  if (Boolean(c.surveyContactDeclined) !== !enabled) {
+    const { surveyContactDeclined: _, ...candidate } = c
+    s.put('candidate', c.id, enabled ? candidate : { ...candidate, surveyContactDeclined: true })
+  }
   if (!enabled) removeIdentifiedSurveyRecords(s, c.id)
   s.audit(a, 'survey-consent-recorded', 'candidate:' + c.id, { enabled })
   return { enabled: row.enabled }
@@ -38,6 +42,15 @@ const candidateDeadline = (c: Data) => c.retainUntil ? Date.parse(c.retainUntil 
 export const surveyDeadline = (c: Data, from = Date.now()) => new Date(Math.min(from + 30 * 86400000, candidateDeadline(c))).toISOString()
 export const surveyExpiryBucket = (expiresAt: string) => expiresAt.slice(0, 10) + 'T00:00:00.000Z'
 
+export function surveyTriggerCutoff(s: State, app: Data, candidate: Data, trigger: string) {
+  // Native transitions update the fenced application. Fence the first arrival as well.
+  const arrivals = s.all('stage-event').filter(event => event.application === app.id && event.to === trigger)
+  const first = arrivals.sort((a, b) => a.at.localeCompare(b.at))[0]
+  const reachedAt = Date.parse(s.find('stage-event', first?.id)?.at)
+  // A first arrival fixes the window even if the application later returns to this trigger.
+  if (Number.isFinite(reachedAt)) return surveyExpiryBucket(surveyDeadline(candidate, reachedAt))
+}
+
 // A shortened retention period also bounds existing answers. Anonymous cohorts
 // inherit the shortest member deadline without storing an identity on an answer.
 function currentExpiry(s: State, row: Data) {
@@ -48,14 +61,18 @@ function currentExpiry(s: State, row: Data) {
 const readable = (s: State, row: Data) => currentExpiry(s, row) > Date.now()
 
 function removeIdentifiedSurveyRecords(s: State, candidate: string) {
-  for (const kind of ['survey-invitation', 'survey-response']) for (const row of s.scan(kind).filter(x => x.candidate === candidate)) s.remove(kind, row.id)
+  for (const row of s.scan('survey-invitation').filter(x => x.candidate === candidate)) {
+    if (row.status === 'portal') s.put('survey-invitation', row.id, { ...row, status: 'portal-declined' })
+    else if (row.status !== 'portal-declined') s.remove('survey-invitation', row.id)
+  }
+  for (const row of s.scan('survey-response').filter(x => x.candidate === candidate)) s.remove('survey-response', row.id)
 }
 export function declineSurveyContact(s: State, candidate: string) {
   s.put('survey-consent', candidate, { candidate, enabled: false, expiresAt: surveyDeadline(s.get('candidate', candidate)), at: now(), by: 'candidate' })
   removeIdentifiedSurveyRecords(s, candidate)
 }
 export function contactable(s: State, c: Data) {
-  return !c.deleted && !c.mergedInto && !!c.email && (!c.retainUntil || c.retainUntil >= now().slice(0, 10)) && c.contactPreference?.preference !== 'none' && s.find('survey-consent', c.id)?.enabled === true && retained(s.get('survey-consent', c.id))
+  return !c.deleted && !c.mergedInto && !c.surveyContactDeclined && !!c.email && (!c.retainUntil || c.retainUntil >= now().slice(0, 10)) && c.contactPreference?.preference !== 'none' && s.find('survey-consent', c.id)?.enabled === true && retained(s.get('survey-consent', c.id))
 }
 export async function prepareInvitation(s: State, a: Actor, b: Data) {
   requireAdmin(a)
@@ -63,6 +80,8 @@ export async function prepareInvitation(s: State, a: Actor, b: Data) {
   const app = requireApplication(s, a, b.application), c = s.get('candidate', app.candidate)
   const survey = s.get('survey', b.survey)
   requireThat(survey.enabled && survey.vacancy === app.vacancy && survey.trigger === (app.status === 'active' ? app.stage : app.status), 'The application is not at this survey stage or closure', 409)
+  const cutoff = surveyTriggerCutoff(s, app, c, survey.trigger)
+  requireThat(!cutoff || Date.parse(cutoff) > Date.now(), 'The survey window has closed', 409)
   requireThat(contactable(s, c), 'Explicit survey consent and permitted contact are required', 409)
   requireThat((app.language ?? 'en') === survey.language, 'Review the survey and email in the application language first', 409)
   const id = survey.id + ':' + app.id
@@ -147,7 +166,16 @@ export function expireSurveys(s: State) {
   for (const { kind, row, expiry } of rows) {
     const survey = row.survey && s.find('survey', row.survey)
     const held = row.candidate ? holdsFor(s, row.candidate).length > 0 : survey && s.scan('hold').some(h => h.status === 'active' && (h.vacancy === survey.vacancy || s.scan('application').some(app => app.vacancy === survey.vacancy && app.candidate === h.candidate)))
-    if (expiry <= Date.now() && !held) s.remove(kind, row.id)
+    if (expiry <= Date.now() && !held) {
+      // Keep the preference when old external refusal evidence expires.
+      if (kind === 'survey-consent' && row.enabled === false && row.by !== 'candidate') {
+        const candidate = s.find('candidate', row.candidate)
+        if (candidate && !candidate.deleted && !candidate.surveyContactDeclined) {
+          s.put('candidate', candidate.id, { ...candidate, surveyContactDeclined: true })
+        }
+      }
+      s.remove(kind, row.id)
+    }
     else if (expiry < Date.parse(row.expiresAt)) s.put(kind, row.id, { ...row, expiresAt: new Date(expiry).toISOString() })
   }
 }
