@@ -39,9 +39,8 @@ export function cohortReport(s: State, a: Actor, w: WorkspaceRecords, input: Coh
   const rows = apps.map(app => {
     const job = selected.find(v => v.id === app.vacancy)!
     const accepted = w.offers.filter(o => o.application === app.id && o.status === 'accepted')
-    const dated = accepted.filter(o => timestamp(o.outcomeAt)).sort((x, y) => Date.parse(x.outcomeAt) - Date.parse(y.outcomeAt))
-    const offer = dated[0], submittedAt = timestamp(app.submittedAt) ? app.submittedAt : null
-    const acceptedAt = offer?.outcomeAt ?? null
+    const dates = accepted.map(o => o.originalAcceptedAt ?? o.outcomeAt).filter(timestamp).sort((x, y) => Date.parse(x) - Date.parse(y))
+    const acceptedAt = dates[0] ?? null, submittedAt = timestamp(app.submittedAt) ? app.submittedAt : null
     const elapsed = submittedAt && acceptedAt ? Math.round((Date.parse(day(acceptedAt)) - Date.parse(day(submittedAt))) / 86400000) : null
     const daysToHire = elapsed !== null && elapsed >= 0 ? elapsed : null
     const closed = app.status === 'rejected' || app.status === 'withdrawn'

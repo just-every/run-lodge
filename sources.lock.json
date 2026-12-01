@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "695fe6a4411a94a5ba1d540d9e5cc69034a64f753102e06bd39332100c14be76",
+      "sha256": "6aefd13955b4608d417b3ac4ab3086fdb598449f2101ef0eb5b016688b591ad7",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "17350e0783c10daef495cca125e2a0678c464343f246fad7cb7eb7eb5b1e6351",
+      "sha256": "4376e22a97dc1439d73024fd87b2ec0a3e24ae7982d1b972843f4ff78b28fe27",
       "executable": false
     },
     "DEMO.md": {
@@ -215,7 +215,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "59367d8f7392a2f2fa9ff00aea3ff1a4fb3781953176320a42e9cd3506bb0d8b",
+      "sha256": "1266ee6d268beb46ec1e1d7580a43b353f533dd98562f5c164e7a1e4e419bd32",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -2187,7 +2187,7 @@
       "executable": false
     },
     "src/lodge/views/cohort-report.ts": {
-      "sha256": "189600f5c60b33a15a5716413cf2d458db35d975e63e5c3aec3ef9deb42d9376",
+      "sha256": "bb6775ccda1598577101f26a090466bcbfa2a4b5a78155cdd5fc1083052b413b",
       "executable": false
     },
     "src/lodge/views/delay-analysis.ts": {
@@ -5151,7 +5151,7 @@
       "executable": false
     },
     "tests/cohort-report-browser.mjs": {
-      "sha256": "01e33a1e3000f534de84318e57f27d7a5568241c6acd2a25fb8bf38d2de2eb42",
+      "sha256": "9bd736931bf4044e5edd42fb878a84a88cf5d9190c86fc79142b3f6b3f74bb26",
       "executable": false
     },
     "tests/cohort-report-flow.mjs": {
@@ -5259,7 +5259,7 @@
       "executable": false
     },
     "tests/esign-driver.mjs": {
-      "sha256": "0d6cd1fce43638ae4ab6f956a43181f214ac214985eaac257ccb622a5173298a",
+      "sha256": "e97464cf4c95e6b684c1def3ba4cff3348c66ade49e2764bdc754c7e5dd870af",
       "executable": false
     },
     "tests/events-page.mjs": {

@@ -44,7 +44,7 @@ export async function cohortReportPage(browser, { root, origin, run, evidence, o
       await page.getByRole('button', { name: 'Apply cohort filters', exact: true }).click()
       await results.getByText('2 applications · 1 measured hires', { exact: false }).waitFor()
       await page.getByText('Submission dates:', { exact: false }).filter({ hasText: day(-1) + ' to ' + day(1) }).waitFor()
-      if (width === 1440) {
+      if (width === browserWidths[0]) {
         await results.getByText('$1,500 per hire', { exact: false }).waitFor()
         await results.getByText('Add a recruiting expense', { exact: true }).click()
         assert.equal(await results.getByLabel('Expense job').inputValue(), job.id)
@@ -56,7 +56,7 @@ export async function cohortReportPage(browser, { root, origin, run, evidence, o
       await results.getByText('$1,920 per hire', { exact: false }).waitFor()
       await results.getByRole('row').filter({ hasText: 'Assessment expense' }).getByText('Entered expense', { exact: true }).waitFor()
       await results.getByRole('row').filter({ hasText: 'First day bonus' }).getByText('Referral bonus', { exact: true }).waitFor()
-      if (width === 1440) {
+      if (width === browserWidths[0]) {
         assert.equal(await results.getByRole('button', { name: 'Synthetic cohort withdrawal', exact: true }).count(), 0)
         assert.ok((await results.innerText()).includes('2 applications · 1 measured hires'))
         const href = await results.getByRole('link', { name: 'Export cohort report', exact: true }).getAttribute('href')
