@@ -16,6 +16,7 @@ export async function applicationResumePage(browser, { root, origin, run, eviden
   const request = await run('request-vacancy-approval', { id: v.id, approver: ownerEmail })
   await run('decide-approval', { id: request.id, version: request.version, decision: 'approved', reason: 'Budgeted opening' })
   const job = await run('publish', { id: v.id })
+  const jobUrl = origin + '/app?job=' + job.id
   await run('hiring-team', { id: job.id, recruiters: ['manager@dev.localhost'] })
   await run('blind-review', { id: job.id, enabled: true, stages: [job.stages[0].id], revealStage: job.stages[2].id })
 
@@ -56,7 +57,7 @@ export async function applicationResumePage(browser, { root, origin, run, eviden
     reviewer.page.on('request', request => {
      if (request.url().includes('/document/' + original.id)) originalRequests.push(request.url())
     })
-    await reviewer.page.goto(origin + '/app?job=' + job.id)
+    await reviewer.page.goto(jobUrl)
     const queue = reviewer.page.getByRole('region', { name: 'Review queue', exact: true })
     await expect(queue.getByRole('button', { name: /^Application / })).toBeVisible()
     const resume = queue.getByRole('region', { name: 'Blind review resume' })
@@ -73,7 +74,7 @@ export async function applicationResumePage(browser, { root, origin, run, eviden
     }
    } finally { await reviewer.context.close() }
 
-   await page.goto(origin + '/app?job=' + job.id)
+   await page.goto(jobUrl)
    const queue = page.getByRole('region', { name: 'Review queue', exact: true })
    const visibleFacts = queue.getByRole('region', { name: 'Resume facts: ' + original.name, exact: true })
    await expect(visibleFacts.locator('blockquote')).toHaveCount(3)
@@ -83,11 +84,11 @@ export async function applicationResumePage(browser, { root, origin, run, eviden
    for (const action of ['view', 'download']) {
     assert.equal((await context.request.get(origin + `/api/lodge/${action}/document/` + original.id)).status(), 404)
    }
-   await page.reload()
+   await page.goto(jobUrl)
    await expect(queue.getByRole('region', { name: 'Blind review resume' })).toBeVisible()
    await expect(queue.getByRole('region', { name: /^Resume facts:/ })).toHaveCount(0)
    await run('hiring-team', { id: job.id, recruiters: ['manager@dev.localhost'] })
-   await page.reload()
+   await page.goto(jobUrl)
    for (const { name, file } of submissions) {
     await expect(queue.getByRole('button', { name, exact: true })).toBeVisible()
     const facts = queue.getByRole('region', { name: 'Resume facts: ' + file.name, exact: true })
