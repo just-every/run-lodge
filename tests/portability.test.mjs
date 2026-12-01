@@ -24,7 +24,10 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await src.command('decide-approval', { id: approval.id, decision: 'approved', version: approval.version, reason: 'Approved' })
   await src.command('publish', { id: vacancy.id })
   const application = await src.command('apply', { candidate: candidate.id, vacancy: vacancy.id, source: 'Archive test' })
-  await src.command('interview', { application: application.id, planItem: vacancy.plan[0].id, participants: ['owner@example.test'], slots: ['2026-12-15T15:00:00Z'] })
+  const interview = await src.command('interview', { application: application.id, planItem: vacancy.plan[0].id, participants: ['owner@example.test'], slots: ['2026-12-15T15:00:00Z'] })
+  await src.command('schedule', { interview: interview.id, slot: 0 })
+  const interviewEvent = await src.db.prepare('SELECT sequence,id,uri,event FROM agent_door_events WHERE uri=?').bind(`lodge://interview/${interview.id}`).first()
+  assert.equal(JSON.parse(interviewEvent.event).type, 'interview.booked')
   await src.command('note', { application: application.id, text: 'Archive interview evidence' })
   await src.command('scorecard', { application: application.id, ratings: {}, evidence: {} })
   await src.command('message', { application: application.id, purpose: 'other', subject: 'Archive message', body: 'Interview details' })
@@ -95,6 +98,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   for await (const record of readArchive(await service.exports.download(exportId))) records.push(record)
   const originalItems = records.filter(r => r.kind === 'part').flatMap(p => p.items)
   assert.equal(records[0].tables.some(t => t.name === 'l_app_credentials'), false)
+  assert.deepEqual(originalItems.find(item => item.kind === 'row' && item.table === 'agent_door_events' && item.row.id === interviewEvent.id)?.row, interviewEvent)
   assert.equal(JSON.stringify(records).includes(appToken), false)
   assert.equal(JSON.stringify(records).includes(appHash), false)
   for (const item of originalItems.filter(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === 'receipt')) {
@@ -213,6 +217,7 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await target.imports.uploadPart(id, 0, valid.part)
   await target.imports.finalize(id, { contentHash: valid.closing.contentHash, archiveHash: valid.closing.archiveHash })
   assert.equal((await target.imports.status(id)).phase, 'complete')
+  assert.deepEqual(await dst.db.prepare('SELECT sequence,id,uri,event FROM agent_door_events WHERE id=?').bind(interviewEvent.id).first(), interviewEvent, 'Restore preserves every field of the retained event and its cursor position')
   // The restored owner is the same person and signs in with an ordinary emailed link.
   const owner = await dst.signIn('owner@example.test')
   const restoredListing = (await dst.state(owner)).vacancies.find(v => v.id === vacancy.id).jobPostingSettings.find(x => x.post === listingPost.id)

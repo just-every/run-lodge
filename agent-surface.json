@@ -237,6 +237,17 @@
           "pointer": "/application"
         }
       }
+    },
+    {
+      "id": "events",
+      "tool": "lodge.events.list",
+      "args": { "limit": 10 },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": { "measure": 1 }
+        }
+      ]
     }
   ],
   "witness": {

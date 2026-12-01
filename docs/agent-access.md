@@ -58,7 +58,8 @@ existing incomplete product clauses.
 Call `lodge.events.list` with the `events:read` grant. The feed returns an
 `events` array and a `cursor`. Pass the cursor as `after` to resume. `limit`
 accepts 1 to 200 and defaults to 100. Repeating a cursor returns the same event
-IDs in order while access is current. A Worker restart keeps the cursor valid.
+IDs in order while access is current. A Worker restart keeps the cursor valid,
+and the installation archive preserves the retained rows and their order.
 
 Interview events require `lodge:read` and current native access to the linked
 interview. The types are `interview.booked`, `interview.rescheduled` and

@@ -7,6 +7,7 @@ import { run } from '../commands.ts'
 import { workspace, workspaceRecords, workspaceResource } from '../views/workspace.ts'
 import { sourceKinds, sourceRecord } from '../views/proposals.ts'
 import { resourceLink, type ResourceKind } from './resources.ts'
+import { retainEvent } from './events.ts'
 import { fieldResult } from '../views/fields.ts'
 import { blindResult } from '../core/blind.ts'
 import type { Data } from '../core/types.ts'
@@ -59,10 +60,9 @@ export function lodgeTools(env: Bindings): ToolDefinition[] {
       run: async (args, ctx) => native(async () => {
         const { state, actor } = await context(ctx)
         const result = fieldResult(state, actor, blindResult(state, actor, await run(state, actor, op, args)))
-        await save(env.DB, state, actor)
         const kind = op === 'propose' ? 'proposal' : 'debrief'
         const link = resourceLink(kind, result.id)
-        ctx.emit(`${kind}.prepared`, link.uri)
+        await save(env.DB, state, actor, [retainEvent(env.DB, `${kind}.prepared`, link.uri, { kind: 'agent', ...ctx.actor })])
         return { result, resources: workspaceResource(await workspace(state, actor), kind, result.id) ? [link] : [] }
       }),
     })),

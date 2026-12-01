@@ -147,7 +147,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "53aaecb7589d9955a231ecca6d5a1289a16db44c509176691a67ed0b31cebb7a",
+      "sha256": "3b80ff93b28bb159f07a868502acc97e13c6e6fca3a0bb4b2af7f3ae0be6e1ad",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -195,7 +195,7 @@
       "executable": false
     },
     "docs/agent-access.md": {
-      "sha256": "c12e6dcb0e27fbb6e7272ee86f09e2b477b53a181f0de7efbc8c8eaf49801cf0",
+      "sha256": "d054b1b2c5bcbaf0546f0e0a9eb9e6e6a86fc215c9c8b005279b7481b604549a",
       "executable": false
     },
     "docs/applications.md": {
@@ -1182,12 +1182,12 @@
       "sha256": "54c17f357258e817f1a9a0531f372da48c4e3127aa3d2d1fb318da5e5fc4f6db",
       "executable": false
     },
-    "src/lodge/agent-door/index.ts": {
-      "sha256": "d89b6799caf48ae99b3f6ae91a53796687887f95796271d1698d710f365a3f6c",
+    "src/lodge/agent-door/events.ts": {
+      "sha256": "47763957b00b54c6edcf399b749cb40803374c49be7d8ddb21020d5c82a63257",
       "executable": false
     },
-    "src/lodge/agent-door/interview-events.ts": {
-      "sha256": "f9b853bb960e4b72cc9cd4c24794153467def7a8e27001c9f45b3a5817365ef0",
+    "src/lodge/agent-door/index.ts": {
+      "sha256": "d89b6799caf48ae99b3f6ae91a53796687887f95796271d1698d710f365a3f6c",
       "executable": false
     },
     "src/lodge/agent-door/people.ts": {
@@ -1211,7 +1211,7 @@
       "executable": false
     },
     "src/lodge/agent-door/tools.ts": {
-      "sha256": "e1cb6aed09c4881d14af930e8a68b916ca8bec58a8ed3e1994635edb97606a06",
+      "sha256": "79f9f63e0e69819994fb840f3ba816d827a74ea4b37fc477d9b3be27400f74ad",
       "executable": false
     },
     "src/lodge/agents/candidate-updates.ts": {
@@ -1435,7 +1435,7 @@
       "executable": false
     },
     "src/lodge/core/store.ts": {
-      "sha256": "348836d5b448133e050261a4d82bf928fe5583dbd2c5ff10acff620da11bfc2b",
+      "sha256": "9bfc695465cfb7e29f2c076761d55f9b2fb7ef78a50628022c2c8adc0cd38127",
       "executable": false
     },
     "src/lodge/core/time.ts": {
@@ -4779,7 +4779,7 @@
       "executable": false
     },
     "tests/agent-interview-events-flow.mjs": {
-      "sha256": "7033cb95c1a910230b5cd1f2154d431c9f31e836037851bdafc8fceb4bda8fe8",
+      "sha256": "57d436f9a58a712d8ce577df26f5e60504f4f4f46eb3068d097fc4ae0d2a8058",
       "executable": false
     },
     "tests/agent-native-journey.mjs": {
@@ -5235,7 +5235,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "a13a68b803fc890c821d8b41b8e277378980edb0f150a31cf06aac5a9349b2ac",
+      "sha256": "3fa75ba88b967b65ecee6dbfeeac85e7ae9ab445eddaa683417dae53597a38b4",
       "executable": false
     },
     "tests/posts-page.mjs": {
