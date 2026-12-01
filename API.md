@@ -131,9 +131,10 @@ Internal job board (ATTR-005): `vacancy-internal { id, internalOnly }` (the peop
 
 ### Transcript review (NOTE-001)
 
-- `transcript-consent { interview, participant, decision, policyConfirmed? }` records `agreed` or
+- `transcript-consent { interview, participant, decision, version, policyConfirmed? }` records `agreed` or
   `declined` for `participant: "self"` (an interviewer) or `participant: "candidate"` (a manager
-  with job contact permission). Recording candidate agreement requires `policyConfirmed: true`.
+  with job contact permission). Use the decision version from the online kit, which is `0` before
+  the first decision. Recording candidate agreement requires `policyConfirmed: true`.
 - `save-transcript { interview, version, text }` takes one timestamped passage per line. Pass version
   `0` for the first paste or the current version when correcting.
 - `note { application, interview, citation: { version, passage, criterion }, text? }` saves a

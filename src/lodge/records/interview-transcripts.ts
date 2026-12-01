@@ -13,7 +13,10 @@ export function recordTranscriptConsent(s: State, a: Actor, b: Data) {
   const participant = oneOf(b.participant, ['self', 'candidate'] as const, 'Participant')
   requireThat(participant === 'self' ? rights.panel : rights.candidate, 'You cannot record this participant’s consent', 403)
   const decision = oneOf(b.decision, ['agreed', 'declined'] as const, 'Consent decision')
-  const entry = { decision, by: a.email, at: now() }
+  const previous = participant === 'candidate' ? record?.candidate : record?.panel?.[a.email]
+  const version = previous ? previous.version ?? 1 : 0
+  requireThat(b.version === version, 'This consent decision changed. Refresh the review before saving', 409)
+  const entry = { decision, by: a.email, at: now(), version: version + 1 }
   const policyConfirmed = b.policyConfirmed === true
   if (participant === 'candidate' && decision === 'agreed') requireThat(policyConfirmed, 'Confirm that employer policy permits recording this interview')
   const consent = participant === 'candidate'

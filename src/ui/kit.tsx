@@ -61,19 +61,19 @@ const decisionLabel = (value: string | null) => CONSENT.find(option => option.va
 function TranscriptReview({ kit, w, refresh, save }: { kit: D; w: D; refresh: () => Promise<void>; save: (op: string, body: D) => Promise<void> }) {
   const review = kit.transcriptReview, interview = kit.interview.id
   const transcript = review.transcript, version = transcript?.version ?? 0
-  const ownDecision = review.panelDecisions.find((p: D) => p.email === w.actor.email)?.decision
+  const own = review.panelDecisions.find((p: D) => p.email === w.actor.email)
   const contents = transcript?.passages.map((p: D) => `${p.timestamp} ${p.text}`).join('\n') ?? ''
   return <section className="card">
     <h2>Transcript review</h2>
     <ul><li>Candidate — {decisionLabel(review.candidateDecision)}</li>
       {review.panelDecisions.map((p: D) => <li key={p.email}>{person(w, p.email)} — {decisionLabel(p.decision)}</li>)}</ul>
     <button type="button" onClick={refresh}>Refresh transcript review</button>
-    {review.candidate && <Form key={'candidate-' + review.candidateDecision} label="Save candidate decision" compact onSubmit={x => save('transcript-consent', { interview, participant: 'candidate', decision: x.decision, policyConfirmed: x.policyConfirmed })}>
+    {review.candidate && <Form key={'candidate-' + review.candidateVersion} label="Save candidate decision" compact onSubmit={x => save('transcript-consent', { interview, participant: 'candidate', decision: x.decision, policyConfirmed: x.policyConfirmed, version: review.candidateVersion })}>
       <Field label="Candidate’s decision about recording" name="decision" options={CONSENT} defaultValue={review.candidateDecision ?? ''} />
       <Check label="I confirmed that employer policy permits recording this interview" name="policyConfirmed" defaultChecked={review.candidateDecision === 'agreed'} />
     </Form>}
-    {review.panel && <Form key={'self-' + ownDecision} label="Save my consent decision" compact onSubmit={x => save('transcript-consent', { interview, participant: 'self', decision: x.decision })}>
-      <Field label="My decision about recording" name="decision" options={CONSENT} defaultValue={ownDecision ?? ''} />
+    {review.panel && own && <Form key={'self-' + own.version} label="Save my consent decision" compact onSubmit={x => save('transcript-consent', { interview, participant: 'self', decision: x.decision, version: own.version })}>
+      <Field label="My decision about recording" name="decision" options={CONSENT} defaultValue={own.decision ?? ''} />
     </Form>}
     {!review.consented && <p role="status">Transcript entry opens when the candidate and every interviewer agree and a hiring manager confirms employer policy.</p>}
     {review.panel && review.consented && review.editable && <Form key={version} label={version ? 'Save transcript correction' : 'Save transcript'} onSubmit={x => save('save-transcript', { interview, version, text: x.transcript })}>

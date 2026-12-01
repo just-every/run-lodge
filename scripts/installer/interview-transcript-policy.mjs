@@ -6,7 +6,8 @@ const duration = value => {
 const version = value => Number.isSafeInteger(value) && value > 0;
 const dated = entry => typeof entry.by === 'string' && entry.by.length > 0 &&
  typeof entry.at === 'string' && Number.isFinite(Date.parse(entry.at));
-const decision = entry => object(entry) && dated(entry) && ['agreed', 'declined'].includes(entry.decision);
+const decision = entry => object(entry) && dated(entry) && ['agreed', 'declined'].includes(entry.decision) &&
+ (entry.version === undefined || version(entry.version));
 const passageText = value => typeof value === 'string' && value.length > 0 && value === value.trim() && !/[\r\n\u2028\u2029]/.test(value);
 
 export function validateTranscript(value, reference, refuse) {

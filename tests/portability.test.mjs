@@ -26,8 +26,8 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   const application = await src.command('apply', { candidate: candidate.id, vacancy: vacancy.id, source: 'Archive test' })
   const interview = await src.command('interview', { application: application.id, planItem: vacancy.plan[0].id, participants: ['owner@example.test'], slots: ['2026-12-15T15:00:00Z'] })
   await src.command('schedule', { interview: interview.id, slot: 0 })
-  await src.command('transcript-consent', { interview: interview.id, participant: 'candidate', decision: 'agreed', policyConfirmed: true })
-  await src.command('transcript-consent', { interview: interview.id, participant: 'self', decision: 'agreed' })
+  await src.command('transcript-consent', { interview: interview.id, participant: 'candidate', decision: 'agreed', policyConfirmed: true, version: 0 })
+  await src.command('transcript-consent', { interview: interview.id, participant: 'self', decision: 'agreed', version: 0 })
   const review = '/api/lodge/kit/' + interview.id + '?review=transcript'
   const citation = { application: application.id, interview: interview.id, citation: { version: 1, passage: 0, criterion: vacancy.rubrics.at(-1).criteria[0].id } }
   await src.command('save-transcript', { interview: interview.id, version: 0, text: '00:04 Candidate: I supervised 12 staff.' })
