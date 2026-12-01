@@ -343,7 +343,11 @@ if (process.argv.includes('--browser')) {
   assert.ok(evidence, 'Set an evidence directory outside the product repository')
   await mkdir(evidence, { recursive: true })
   const browser = await chromium.launch({ headless: true, executablePath: process.env.LODGE_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'] })
-  try { console.log(await checkSurveys(browser, evidence)) } finally { await browser.close() }
+  try {
+    const { checkSurveyPortal } = await import('./survey-portal-flow.mjs')
+    await checkSurveyPortal(browser, evidence)
+    console.log(await checkSurveys(browser, evidence))
+  } finally { await browser.close() }
 }
 
 export async function surveysWorkspacePage(browser, { root, origin, run, evidence }) {

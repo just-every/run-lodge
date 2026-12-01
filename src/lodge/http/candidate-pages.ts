@@ -18,6 +18,8 @@ import { Fault, requireThat, type Data } from '../core/types'
 import { MAX_REFEREES, nominateReferee, onlineReferencesOpen, referenceInvitation, submitReference } from '../references/online'
 import { translatedReceipt } from '../languages/forms'
 import { submitPrivacyRequest } from '../records/privacy'
+import { portalSurveyForm, portalSurveyLink } from '../surveys/forms'
+import { portalSurvey, portalSurveyVersion, submitPortalSurvey } from '../surveys/portal'
 import { esc, formBody, page } from './public'
 import { privacyRequestForm, privacyRequestStatus } from './privacy-pages'
 
@@ -121,6 +123,8 @@ candidatePages.get('/candidate/receipts/:receipt/account', async c => {
   const path = accountPath(receipt.id), account = app.candidateAccount
   const interviews = state.all('interview').filter(iv => iv.application === app.id && iv.selfScheduling).map(iv => `<li><a href="${base(receipt.id)}/interviews/${encodeURIComponent(iv.id)}">${esc(iv.title)}</a></li>`).join('')
   const takeHome = state.find('take-home', app.id)
+  const survey = portalSurvey(state, app, candidate)
+  const surveyLink = survey && !survey.complete ? portalSurveyLink(path + '/survey', survey.survey) : ''
   const authorizationLink = state.find('background-authorization', app.id) ? `<h2>Background-check authorization</h2><p><a href="${base(receipt.id)}/background-authorization">Review background-check authorization</a></p>` : ''
   const referenceRequest = state.find('reference-request', app.id)
   const references = referenceRequest ? referenceNominations(referenceRequest, path, onlineReferencesOpen(app, state.get('vacancy', app.vacancy))) : ''
@@ -129,7 +133,24 @@ candidatePages.get('/candidate/receipts/:receipt/account', async c => {
     : ''
   const progress = app.candidateWithdrawnAt ? 'Withdrawn' : account?.progress ?? 'No progress update shared yet'
   const questions = (account?.requests ?? []).map((r: Record<string, any>) => `<section><h3>${esc(r.question)}</h3>${r.answeredAt ? `<p>Your answer: ${esc(r.answer)}</p><p>Received ${esc(r.answeredAt)}</p>` : app.status === 'active' ? `<form method="post" action="${path}/answer"><input type="hidden" name="request" value="${esc(r.id)}"><label>Your answer<textarea name="answer" required maxlength="5000"></textarea></label><button type="submit">Send answer</button></form>` : '<p>This request is closed.</p>'}</section>`).join('')
-  return signedPage('Your application', `<h1>Your application</h1><p>${esc(receipt.vacancyTitle)}</p><h2>Progress</h2><p role="status">${esc(progress)}</p>${account?.message ? `<p>${esc(account.message)}</p>` : ''}<h2>Interviews</h2>${interviews ? `<ul>${interviews}</ul>` : '<p>No interview booking offered right now.</p>'}${app.status === 'active' && app.candidateItinerary?.enabled ? `<p><a href="${base(receipt.id)}/itinerary">${esc(app.candidateItinerary.copy.heading)}</a></p>` : ''}${takeHomeLink}${authorizationLink}${references}<h2>Requested information</h2><p>Answers are additional information. Your submitted application stays unchanged. Do not include medical, monitoring or other sensitive information here.</p>${questions || '<p>Nothing requested right now.</p>'}<h2>Contact preferences</h2><form method="post" action="${path}/preferences"><label for="candidate-contact">Preferred contact</label><select id="candidate-contact" name="preference">${[['email','Email'],['phone','Phone'],['none','No optional contact']].map(([value,label]) => `<option value="${value}"${(candidate.contactPreference?.preference ?? 'email') === value ? ' selected' : ''}>${label}</option>`).join('')}</select><label><input type="checkbox" name="talentPool" value="yes"${candidate.consent?.talentPool ? ' checked' : ''}> You may contact me about other suitable roles.</label><button type="submit">Save contact preferences</button></form><h2>Email address</h2><p>${esc(candidate.email)}</p>${app.status === 'active' ? `<p>Changing your email needs a recent sign-in and confirmation sent to the new address. Other sessions and old sign-in links will end.</p><form method="post" action="${path}/email"><label>New email<input name="email" type="email" required maxlength="254" autocomplete="email"></label><button type="submit">Verify new email</button></form><h2>Withdraw application</h2><p>This closes this application and stops its pending contact. It does not delete your records or release legal holds.</p><form method="post" action="${path}/withdraw"><label><input type="checkbox" name="confirm" value="yes" required> I want to withdraw this application.</label><button type="submit">Withdraw application</button></form>` : '<p>This application is closed.</p>'}<p><a href="${base(receipt.id)}">Your original receipt</a></p>`)
+  return signedPage('Your application', `<h1>Your application</h1><p>${esc(receipt.vacancyTitle)}</p><h2>Progress</h2><p role="status">${esc(progress)}</p>${account?.message ? `<p>${esc(account.message)}</p>` : ''}<h2>Interviews</h2>${interviews ? `<ul>${interviews}</ul>` : '<p>No interview booking offered right now.</p>'}${app.status === 'active' && app.candidateItinerary?.enabled ? `<p><a href="${base(receipt.id)}/itinerary">${esc(app.candidateItinerary.copy.heading)}</a></p>` : ''}${takeHomeLink}${authorizationLink}${references}${surveyLink}<h2>Requested information</h2><p>Answers are additional information. Your submitted application stays unchanged. Do not include medical, monitoring or other sensitive information here.</p>${questions || '<p>Nothing requested right now.</p>'}<h2>Contact preferences</h2><form method="post" action="${path}/preferences"><label for="candidate-contact">Preferred contact</label><select id="candidate-contact" name="preference">${[['email','Email'],['phone','Phone'],['none','No optional contact']].map(([value,label]) => `<option value="${value}"${(candidate.contactPreference?.preference ?? 'email') === value ? ' selected' : ''}>${label}</option>`).join('')}</select><label><input type="checkbox" name="talentPool" value="yes"${candidate.consent?.talentPool ? ' checked' : ''}> You may contact me about other suitable roles.</label><button type="submit">Save contact preferences</button></form><h2>Email address</h2><p>${esc(candidate.email)}</p>${app.status === 'active' ? `<p>Changing your email needs a recent sign-in and confirmation sent to the new address. Other sessions and old sign-in links will end.</p><form method="post" action="${path}/email"><label>New email<input name="email" type="email" required maxlength="254" autocomplete="email"></label><button type="submit">Verify new email</button></form><h2>Withdraw application</h2><p>This closes this application and stops its pending contact. It does not delete your records or release legal holds.</p><form method="post" action="${path}/withdraw"><label><input type="checkbox" name="confirm" value="yes" required> I want to withdraw this application.</label><button type="submit">Withdraw application</button></form>` : '<p>This application is closed.</p>'}<p><a href="${base(receipt.id)}">Your original receipt</a></p>`)
+})
+
+candidatePages.get('/candidate/receipts/:receipt/account/survey', async c => {
+  const { state, actor } = await context(c)
+  const { receipt, candidate, app } = ownApplication(state, actor, c.req.param('receipt'))
+  const offer = portalSurvey(state, app, candidate)
+  requireThat(offer, 'This page is not available', 404)
+  const { survey, invitation, complete } = offer
+  return signedPage(survey.title, portalSurveyForm(accountPath(receipt.id), survey, await portalSurveyVersion(offer), !!invitation, complete), survey.language)
+})
+
+candidatePages.post('/candidate/receipts/:receipt/account/survey', async c => {
+  const { state, actor } = await context(c)
+  const { receipt, candidate, app } = ownApplication(state, actor, c.req.param('receipt'))
+  await submitPortalSurvey(state, app, candidate, Object.fromEntries(await formBody(c)))
+  await save(c.env.DB, state, actor)
+  return c.redirect(accountPath(receipt.id) + '/survey', 303)
 })
 
 for (const action of ['answer', 'preferences', 'withdraw', 'email'] as const) candidatePages.post('/candidate/receipts/:receipt/account/' + action, async c => {
