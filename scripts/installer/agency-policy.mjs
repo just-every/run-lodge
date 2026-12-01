@@ -1,3 +1,16 @@
+import { isDeepStrictEqual } from 'node:util';
+
+function validAnswerValue({ type, value }, options) {
+ switch (type) {
+  case 'yes-no': return value === 'yes' || value === 'no';
+  case 'single-choice': return typeof value === 'string' && options.includes(value);
+  case 'multiple-choice': return Array.isArray(value) && value.length > 0 && new Set(value).size === value.length && value.every(choice => typeof choice === 'string' && options.includes(choice));
+  case 'number': return Number.isFinite(value);
+  case 'date': return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + 'T00:00:00Z'));
+  default: return false;
+ }
+}
+
 /** Frozen agency submissions keep originals before any canonical person exists. */
 export function validateAgencyRecords({ rows, get, reference, refuse, original }) {
  const of = kind => rows.filter(row => row.kind === kind).map(row => get(kind, row.id));
@@ -32,6 +45,18 @@ export function validateAgencyRecords({ rows, get, reference, refuse, original }
   refuse(['Under review', 'Accepted-credited', 'Not accepted: duplicate', 'Not accepted'].includes(sub.outcome));
   refuse(['Submitted', 'In review', 'Interviewing', 'Offer', 'Hired', 'Not progressing', 'Withdrawn'].includes(sub.progress));
   refuse(string(sub.feedback, 4000) && Array.isArray(sub.interviews) && Array.isArray(sub.fees) && Array.isArray(sub.files));
+  const answers = sub.answers === undefined ? [] : sub.answers;
+  refuse(Array.isArray(answers) && answers.length <= 20);
+  const answered = new Set();
+  for (const answer of answers) {
+   refuse(answer && !Array.isArray(answer) && typeof answer === 'object' && Object.keys(answer).length === 6);
+   refuse(Number.isSafeInteger(answer.version) && answer.version > 0 && !answered.has(answer.question));
+   const question = reference('question', answer.question);
+   const version = Array.isArray(question.versions) && question.versions[answer.version - 1];
+   refuse(version && version.version === answer.version && version.objective === true && answer.objective === true);
+   refuse(answer.type === version.type && string(answer.text, 300, true) && answer.text === version.text && Array.isArray(version.options) && validAnswerValue(answer, version.options));
+   answered.add(answer.question);
+  }
   for (const interview of sub.interviews) {
    refuse(interview && date(interview.start) && date(interview.end) && interview.end > interview.start && ['phone', 'video', 'in-person'].includes(interview.format));
   }
@@ -48,6 +73,7 @@ export function validateAgencyRecords({ rows, get, reference, refuse, original }
    while (person.mergedInto) person = reference('candidate', person.mergedInto);
    const app = reference('application', sub.application);
    refuse(!person.deleted && app.candidate === person.id && app.vacancy === sub.vacancy && app.agencySubmission === sub.id);
+   refuse(isDeepStrictEqual(app.answers ?? [], answers));
   } else refuse(sub.candidate == null && sub.application == null);
   if (sub.outcome !== 'Under review') refuse(address(sub.decidedBy) && date(sub.decidedAt) && string(sub.decisionReason, 1000, true));
   for (const file of sub.files) {

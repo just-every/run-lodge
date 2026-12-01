@@ -42,11 +42,11 @@ function condition(q: Data, m: Data) {
 
 /** Whether a stored answer satisfies a rule condition: choices by exact value, numbers by [min, below), dates inclusive. */
 export function matches(when: Data, answer: Data | undefined) {
-  if (!answer) return false
+  if (answer?.objective !== true) return false
   const v = answer.value
   if (when.equals) return (Array.isArray(v) ? v : [v]).some((x: unknown) => when.equals.includes(x))
-  if (typeof v === 'number') return (when.min === undefined || v >= when.min) && (when.below === undefined || v < when.below)
-  if (typeof v === 'string' && (when.onOrAfter || when.onOrBefore)) return (!when.onOrAfter || v >= when.onOrAfter) && (!when.onOrBefore || v <= when.onOrBefore)
+  if (typeof v === 'number' && (when.min !== undefined || when.below !== undefined)) return (when.min === undefined || v >= when.min) && (when.below === undefined || v < when.below)
+  if (answer.type === 'date' && typeof v === 'string' && (when.onOrAfter || when.onOrBefore)) return (!when.onOrAfter || v >= when.onOrAfter) && (!when.onOrBefore || v <= when.onOrBefore)
   return false
 }
 
@@ -97,8 +97,8 @@ function reject(s: State, app: Data, then: Data, note: string, actor: string) {
   return closeApplication(s, app, closeChoice(s, 'rejected', { closeReason: then.closeReason, send: then.send, template: then.template, businessDays: then.businessDays, reason: note }), actor)
 }
 
-/** Run one rule version on one application's answers; `live` is false for an explicit apply after a preview, which never rejects on its own. */
-function act(s: State, rule: Data, version: Data, app: Data, path: string, live: boolean) {
+/** An explicit apply after a preview omits the live answer time and never rejects on its own. */
+function act(s: State, rule: Data, version: Data, app: Data, path: string, answeredAt?: string) {
   const answer = (app.answers ?? []).find((x: Data) => x.question === version.question)
   if (app.status !== 'active' || !matches(version.when, answer)) return app
   const by = `rule “${rule.name}” v${version.version}`
@@ -109,13 +109,13 @@ function act(s: State, rule: Data, version: Data, app: Data, path: string, live:
   }
   if (then.kind === 'assign') {
     const next = s.put('application', app.id, { ...app, reviewers: [...new Set([...(app.reviewers ?? []), then.reviewer])] })
-    if (live && !(app.reviewers ?? []).includes(then.reviewer)) notifyAssigned(s, next, [then.reviewer], null)
+    if (answeredAt && !(app.reviewers ?? []).includes(then.reviewer)) notifyAssigned(s, next, [then.reviewer], null)
     return next
   }
   if (then.kind === 'tag') return s.put('application', app.id, { ...app, tags: [...new Set([...(app.tags ?? []), then.tag])] })
   if (then.kind !== 'propose-reject') return app
-  const auto = live ? autoFor(rule, version, app.submittedAt) : null
-  const match = { application: app.id, vacancy: app.vacancy, rule: rule.id, ruleName: rule.name, version: version.version, question: version.questionText, questionVersion: answer.version, answer: answer.value, intakePath: path, reason: then.reason, templateName: then.templateName ?? null, at: now() }
+  const auto = answeredAt ? autoFor(rule, version, answeredAt) : null
+  const match = { application: app.id, vacancy: app.vacancy, rule: rule.id, ruleName: rule.name, version: version.version, question: answer.text, questionVersion: answer.version, answer: answer.value, intakePath: path, reason: then.reason, templateName: then.templateName ?? null, at: now() }
   if (auto) {
     s.put('rule-match', uid(), { ...match, status: 'auto-rejected', approvedBy: auto.approvedBy, decidedAt: now() })
     return reject(s, app, then, `${then.reason} (automatic: ${by}, approved by ${auto.approvedBy})`, by)
@@ -125,9 +125,9 @@ function act(s: State, rule: Data, version: Data, app: Data, path: string, live:
 }
 
 /** Every active rule of the job, in its current version, on a new application. Intake paths call this the same way. */
-export function evaluate(s: State, application: Data, path: string) {
+export function evaluate(s: State, application: Data, path: string, answeredAt: string = application.submittedAt) {
   let app = application
-  for (const rule of s.all('screening-rule').filter(r => r.vacancy === app.vacancy && r.active)) app = act(s, rule, rule.versions.at(-1), app, path, true)
+  for (const rule of s.scan('screening-rule').filter(r => r.vacancy === app.vacancy && r.active)) app = act(s, rule, rule.versions.at(-1), app, path, answeredAt)
   return app
 }
 
@@ -148,7 +148,7 @@ export function applyRule(s: State, a: Actor, b: Data) {
   const chosen = new Set(Array.isArray(b.applications) ? b.applications : [])
   const rule = s.get('screening-rule', b.id), version = rule.versions.at(-1)
   const applied = preview.applications.filter(x => chosen.has(x.application))
-  for (const x of applied) act(s, rule, version, s.get('application', x.application), 'Earlier application (preview and apply)', false)
+  for (const x of applied) act(s, rule, version, s.get('application', x.application), 'Earlier application (preview and apply)')
   s.audit(a, 'rule-applied', 'vacancy:' + rule.vacancy, { rule: rule.id, version: version.version, applications: applied.length })
   return { applied: applied.map(x => x.application) }
 }

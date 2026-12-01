@@ -4,23 +4,8 @@ import { Icon } from './icons'
 import type { PageProps } from './app'
 import { when, amount } from './format'
 import { Check, Field, fileFrom, Form, readFile, Status, type D } from './shared'
+import { readScreeningAnswers, ScreeningQuestionFields } from './questions'
 
-function Questions({ questions }: { questions: D[] }) {
-  return <>{questions.map(q => <label key={q.question}>{q.text}{q.type === 'file' ? <input type="file" name={'answer-' + q.question} required={q.required} />
-    : q.type === 'multiple-choice' ? <select name={'answer-' + q.question} multiple required={q.required}>{q.options.map((o: string) => <option key={o}>{o}</option>)}</select>
-      : q.type === 'yes-no' || q.type === 'single-choice' ? <select name={'answer-' + q.question} required={q.required}><option value="">Choose…</option>{(q.type === 'yes-no' ? ['yes', 'no'] : q.options).map((o: string) => <option key={o}>{o}</option>)}</select>
-        : q.type === 'long-text' ? <textarea name={'answer-' + q.question} required={q.required} maxLength={8000} />
-          : <input name={'answer-' + q.question} type={q.type === 'number' || q.type === 'date' ? q.type : 'text'} required={q.required} maxLength={q.type === 'short-text' ? 300 : undefined} />}</label>)}</>
-}
-async function readAnswers(job: D, form: HTMLFormElement) {
-  const data = new FormData(form), answers: D = {}
-  for (const q of job.questions ?? []) {
-    const key = 'answer-' + q.question
-    if (q.type === 'file') { const f = fileFrom(form, key); if (f) answers[q.question] = await readFile(f) }
-    else answers[q.question] = q.type === 'multiple-choice' ? data.getAll(key) : data.get(key)
-  }
-  return answers
-}
 function Milestones({ rows }: { rows: D[] }) {
   return <>{rows.map(m => <p key={m.id}>{m.label} · {amount(m.amountCents)} USD · {m.status === 'paid' ? 'paid (recorded by the employer)' : m.status}</p>)}</>
 }
@@ -41,12 +26,12 @@ export function Referrals({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {
       <Form label="Submit referral" reset onSubmit={async (x, form) => {
         const resume = fileFrom(form, 'resume')
         if (!resume) throw new Error('A resume is required.')
-        await mutate('referral-submit', { vacancy: job.id, name: x.name, email: x.email, phone: x.phone, consentNote: x.consentNote, confirmed: x.confirmed === true, resume: await readFile(resume), answers: await readAnswers(job, form) })
+        await mutate('referral-submit', { vacancy: job.id, name: x.name, email: x.email, phone: x.phone, consentNote: x.consentNote, confirmed: x.confirmed === true, resume: await readFile(resume), answers: await readScreeningAnswers(job.questions ?? [], form) })
       }}>
         <Field label="Candidate name" name="name" /><Field label="Candidate email" name="email" type="email" /><Field label="Candidate phone" name="phone" required={false} />
         <Field label="Candidate permission statement" name="consentNote" type="textarea" wide />
         <label>Resume<input type="file" name="resume" required /></label>
-        <Questions questions={job.questions ?? []} />
+        <ScreeningQuestionFields questions={job.questions ?? []} />
         <Check name="confirmed" label="The candidate permitted this referral and sharing these details and resume with this employer." />
       </Form>
     </details>)}

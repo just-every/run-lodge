@@ -5,6 +5,8 @@ import { candidateFields, retentionUntil, startApplication } from '../records/ca
 import { storeOriginal } from '../records/documents'
 import { ensureSource } from '../records/sources'
 import { listings } from '../records/posts'
+import { answerForm, jobForm } from '../records/questions'
+import { evaluate } from '../records/rules'
 import { agencyFor, creditedHire, grantId, invited, staffJob, staffSubmission } from './access'
 
 export const OUTCOMES = ['Under review', 'Accepted-credited', 'Not accepted: duplicate', 'Not accepted'] as const
@@ -35,6 +37,17 @@ export function agencyJob(s: State, a: Actor, b: Data) {
   s.audit(a, record.active ? 'agency-job-invited' : 'agency-job-removed', 'vacancy:' + v.id, { agency: agency.id })
   return record
 }
+
+/** Agencies are invited to a vacancy, so the form uses its objective questions. */
+export function agencyScreeningForm(s: State, v: Data) {
+  const questions = jobForm(s, v).filter(q => q.objective).map(q => ({
+    question: q.question, version: q.version, text: q.text, type: q.type,
+    required: q.required, options: q.options, help: q.help, objective: true,
+  }))
+  const questionFormVersion = JSON.stringify(questions.map(q => [q.question, q.version, q.required]))
+  return { questions, questionFormVersion }
+}
+
 export async function agencySubmit(s: State, a: Actor, b: Data) {
   const agency = agencyFor(s, a), grant = invited(s, agency, b.vacancy)
   requireThat(grant, 'Agency record not found', 404)
@@ -44,8 +57,14 @@ export async function agencySubmit(s: State, a: Actor, b: Data) {
   requireThat(b.confirmed === true, 'Confirm the candidate agreed to this agency submission')
   const fields = candidateFields(b)
   requireThat(fields.email, 'Candidate email is required')
+  const { questions, questionFormVersion } = agencyScreeningForm(s, v)
+  const given = b.answers ?? {}
+  requireThat(typeof given === 'object' && !Array.isArray(given), 'Send screening answers as an object')
+  const unversionedEmptyForm = b.questionFormVersion === undefined && !questions.length && !Object.keys(given).length
+  requireThat(unversionedEmptyForm || b.questionFormVersion === questionFormVersion, 'The screening questions changed. Refresh the portal and review the current questions before submitting.', 409)
+  const answers = answerForm(questions, given)
   const files = b.resume ? [await storeOriginal(s, b.resume)] : []
-  const record = s.put('agency-submission', uid(), { agency: agency.id, vacancy: v.id, ...fields, summary: optionalText(b.summary, 'Agency summary', 4000), consentNote: text(b.consentNote, 'Candidate consent note', 1000), submittedAt: now(), files, outcome: 'Under review', progress: 'Submitted', feedback: '', interviews: [], fees: [], feeTerms: grant.feeTerms })
+  const record = s.put('agency-submission', uid(), { agency: agency.id, vacancy: v.id, ...fields, summary: optionalText(b.summary, 'Agency summary', 4000), consentNote: text(b.consentNote, 'Candidate consent note', 1000), submittedAt: now(), files, answers, outcome: 'Under review', progress: 'Submitted', feedback: '', interviews: [], fees: [], feeTerms: grant.feeTerms })
   s.audit(a, 'agency-submitted', 'agency-submission:' + record.id)
   // No canonical match lookup or identifier is returned to the submitting agency.
   return { id: record.id, outcome: record.outcome, progress: record.progress }
@@ -62,8 +81,9 @@ export function agencyReview(s: State, a: Actor, b: Data) {
     } else {
       candidate = s.put('candidate', uid(), { ...candidateFields(sub), source: agency.name, consent: { basis: 'referral', talentPool: false, recordedBy: a.email, at: now(), note: sub.consentNote }, retainUntil: retentionUntil(s), createdAt: now() })
     }
-    app = startApplication(s, a, candidate, v, agency.name, { credit: { kind: 'agency', who: agency.name, by: a.email, at: now(), automatic: true }, agencySubmission: sub.id, customValues: b.customValues ?? {} })
+    app = startApplication(s, a, candidate, v, agency.name, { credit: { kind: 'agency', who: agency.name, by: a.email, at: now(), automatic: true }, agencySubmission: sub.id, answers: sub.answers ?? [], customValues: b.customValues ?? {} })
     for (const f of sub.files) s.put('document', f.id, { ...f, candidate: candidate.id, application: app.id, kind: 'resume', restricted: false, source: 'Agency original: ' + agency.name })
+    if (app.answers.length) evaluate(s, app, 'Agency submission', sub.submittedAt)
   }
   const record = s.put('agency-submission', sub.id, { ...sub, outcome, candidate: candidate?.id ?? null, application: app?.id ?? null, decidedBy: a.email, decidedAt: now(), decisionReason: reason })
   s.audit(a, 'agency-ownership-decided', 'agency-submission:' + sub.id, { outcome, reason, application: app?.id ?? null })
