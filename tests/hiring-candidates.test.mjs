@@ -1353,6 +1353,8 @@ test('Per-job application email reviews remain isolated when another job changes
 
 test('ATTR-015 current office authority controls reviewed native structured publication', checkOfficeJobPosting)
 
+test('ATTR-003 free job-board feeds preserve approved pay, lifecycle and application sources', async t => (await import('./free-job-feeds-flow.mjs')).checkFreeJobFeeds(t))
+
 test('ATTR-004 approved location pay, reviewed rules and salary-history refusals reach public doors', async t => (await import('./pay-transparency-flow.mjs')).checkPayTransparency(t))
 
 test('CAL-002 native interview-day drafts explain constraints and fence human substitute review', async t => (await import('./interview-day-flow.mjs')).checkInterviewDay(t))

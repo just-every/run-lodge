@@ -1,10 +1,12 @@
 import { payProblems, publicPay } from './pay-transparency'
+import { FREE_BOARDS, freeBoard, type FreeBoard } from '../careers/free-boards'
 import { publishRecoveryUi } from '../careers/recovery-copy'
 import { requireTranslation, translationReady, translationSource, languageTag } from '../languages/posts'
 import { canonical } from '../core/types'
 import type { State } from '../core/state'
 import { requireCan, requireManages } from '../core/access'
-import { list, now, oneOf, optionalText, requireThat, text, uid, type Actor, type Data } from '../core/types'
+import { Fault, list, now, oneOf, optionalEmail, optionalText, requireThat, text, uid, type Actor, type Data } from '../core/types'
+import { approvedNow } from './approvals'
 import { publicPosting } from './intake'
 import { attachable } from './questions'
 
@@ -20,9 +22,9 @@ import { attachable } from './questions'
 // (OPS-005) keeps its one neutral listing and its posts never list; an
 // internal-only job (ATTR-005) lists nowhere.
 
-/** Where a post can appear today. Each board joins this list with its own clause (ATTR-002, ATTR-003, ATTR-006). */
-export const DESTINATIONS = ['careers', 'embed', 'api'] as const
-export type Destination = typeof DESTINATIONS[number]
+const WEB_DESTINATIONS = ['careers', 'embed', 'api'] as const
+export type Destination = typeof WEB_DESTINATIONS[number]
+export const DESTINATIONS = [...WEB_DESTINATIONS, ...FREE_BOARDS] as const
 
 /** The offices a job was approved for: its office and the other approved offices in its LDG-001 terms. */
 export const approvedOffices = (v: Data): string[] => [...new Set([v.officeId, ...(v.locations ?? [])].filter(Boolean))] as string[]
@@ -49,6 +51,15 @@ function locations(s: State, v: Data, value: unknown) {
   return ids
 }
 
+/** Only an explicitly entered feed contact or the already public accommodation email. */
+export function feedContact(s: State, post: Data) {
+  if (post.feedContact) return post.feedContact as string
+  try { return optionalEmail(s.find('business', 'main')?.accommodationContact) }
+  catch (error) { if (error instanceof Fault) return ''; throw error }
+}
+
+const hasHostedForm = (p: Data) => p.destinations.some((d: string) => d === 'careers' || d === 'embed' || freeBoard(d))
+
 /** Create a post on a job, or with `post` edit one; title and description change without a new approval. */
 export function jobPost(s: State, a: Actor, b: Data) {
   const v = live(s, a, b.vacancy)
@@ -63,6 +74,7 @@ export function jobPost(s: State, a: Actor, b: Data) {
     questions: attachable(s, v, b.questions ?? []).filter(x => !(v.questions ?? []).some((q: Data) => q.question === x.question)),
     language: languageTag(b.language ?? 'en'),
     destinations: [...new Set(list(b.destinations, 'Destinations', DESTINATIONS.length, x => oneOf(x, DESTINATIONS, 'Destination')))],
+    feedContact: optionalEmail(b.feedContact ?? current?.feedContact, 'Public job-board contact email') || undefined,
   }
   requireThat(fields.destinations.length > 0, 'Choose where this post appears')
   const post: Data = current ? { ...current, ...fields, updatedAt: now(), updatedBy: a.email } : { id: uid().slice(0, 8), slug: slugOf(fields.title), ...fields, status: 'draft', history: [], createdBy: a.email, createdAt: now() }
@@ -71,7 +83,7 @@ export function jobPost(s: State, a: Actor, b: Data) {
     post.translation = { ...b.translation, source: translationSource(s, v, post), reviewedBy: b.translation.reviewed === true ? a.email : null, reviewedAt: now() }
   }
   if (post.status === 'live') requireTranslation(s, v, post)
-  if (post.status === 'live' && !v.confidential && !v.internalOnly && post.destinations.some((d: string) => d === 'careers' || d === 'embed')) publishRecoveryUi(s, post)
+  if (post.status === 'live' && !v.confidential && !v.internalOnly && hasHostedForm(post)) publishRecoveryUi(s, post)
   const record = s.put('vacancy', v.id, { ...v, posts: current ? posts.map(p => p.id === post.id ? post : p) : [...posts, post] })
   s.audit(a, current ? 'post-edited' : 'post-created', 'vacancy:' + v.id, { post: post.id, title: post.title })
   return record
@@ -88,7 +100,7 @@ export function postStatus(s: State, a: Actor, b: Data) {
     requireThat(v.status === 'open', 'Publish the job first; its posts go live on its approved terms', 409)
     locations(s, v, post.locations)
     requireTranslation(s, v, post)
-    if (!v.confidential && !v.internalOnly && post.destinations.some((d: string) => d === 'careers' || d === 'embed')) publishRecoveryUi(s, post)
+    if (!v.confidential && !v.internalOnly && hasHostedForm(post)) publishRecoveryUi(s, post)
   }
   requireThat(status !== 'paused' || post.status === 'live', 'Only a live post pauses', 409)
   const record = s.put('vacancy', v.id, { ...v, posts: v.posts.map((p: Data) => p.id === post.id ? { ...p, status, history: [...p.history, { status, by: a.email, at: now() }] } : p) })
@@ -101,8 +113,29 @@ export const closePosts = (v: Data, by: string) => (v.posts ?? []).map((p: Data)
 
 /** One way a job reaches applicants on a destination: a live post, or the job's own page. */
 export interface Listing { v: Data; post: Data | null; id: string; slug: string; title: string; description: string; offices: string[] }
+export type FeedListing = Listing & { post: Data }
 
 const goneLive = (v: Data) => (v.posts ?? []).some((p: Data) => p.status !== 'draft')
+const postListing = (v: Data, p: Data): FeedListing => ({ v, post: p, id: p.id, slug: p.slug, title: p.title, description: p.description, offices: p.locations })
+
+/** The locally eligible posts of a vacancy. Callers also check its exact-term approval. */
+export function feedPosts(s: State, v: Data): Data[] {
+  if (v.status !== 'open' || v.imported || v.confidential || v.internalOnly) return []
+  const candidates: Data[] = (v.posts ?? []).filter((p: Data) => p.status === 'live' && p.destinations.some(freeBoard))
+  if (!candidates.length || payProblems(s, v).length) return []
+  const offices = approvedOffices(v)
+  return candidates.filter(p => p.locations.length && p.locations.every((id: string) => offices.includes(id)) && feedContact(s, p) && translationReady(s, v, p))
+}
+
+/** Feeds contain opted-in posts only. With a slug, resolve an application through that same feed. */
+export async function feedListings(s: State, board: FreeBoard, slug?: string): Promise<FeedListing[]> {
+  const out: FeedListing[] = []
+  for (const v of s.all('vacancy')) {
+    const posts = feedPosts(s, v).filter(p => p.destinations.includes(board) && (slug === undefined || p.slug === slug))
+    if (posts.length && await approvedNow(s, 'vacancy', s.get('vacancy', v.id))) out.push(...posts.map(p => postListing(v, p)))
+  }
+  return out.sort((x, y) => x.title.localeCompare(y.title))
+}
 
 /**
  * What a destination lists: published jobs that are not internal-only; the
@@ -118,7 +151,7 @@ export function listings(s: State, destination: Destination): Listing[] {
     if (!shown || (v.confidential && destination !== 'careers')) continue
     const offices = [...approvedOffices(v), ...(v.openings ?? []).filter((o: Data) => o.status === 'open').map((o: Data) => o.officeId)].filter(Boolean) as string[]
     if (v.confidential || !goneLive(v)) { out.push({ v, post: null, id: v.id, slug: v.slug, title: shown.title, description: v.description || '', offices: [...new Set(offices)] }); continue }
-    for (const p of v.posts) if (p.status === 'live' && p.destinations.includes(destination) && translationReady(s, v, p)) out.push({ v, post: p, id: p.id, slug: p.slug, title: p.title, description: p.description, offices: p.locations })
+    for (const p of v.posts) if (p.status === 'live' && p.destinations.includes(destination) && translationReady(s, v, p)) out.push(postListing(v, p))
   }
   return out.sort((x, y) => x.title.localeCompare(y.title))
 }
@@ -143,7 +176,7 @@ export function postTranslation(s: State, a: Actor, b: Data) {
   requireThat(b.translation && typeof b.translation === 'object' && !Array.isArray(b.translation) && canonical(b.translation).length <= 100000, 'Send translation text, at most 100 KB')
   const post = { ...p, translation: { ...b.translation, source: translationSource(s, v, p), reviewedBy: b.translation.reviewed === true ? a.email : null, reviewedAt: now() } }
   if (post.status === 'live') requireTranslation(s, v, post)
-  if (post.status === 'live' && !v.confidential && !v.internalOnly && post.destinations.some((d: string) => d === 'careers' || d === 'embed')) publishRecoveryUi(s, post)
+  if (post.status === 'live' && !v.confidential && !v.internalOnly && hasHostedForm(post)) publishRecoveryUi(s, post)
   const record = s.put('vacancy', v.id, { ...v, posts: v.posts.map((x: Data) => x.id === post.id ? post : x) })
   s.audit(a, 'post-translation-reviewed', 'vacancy:' + v.id, { post: post.id, language: post.language, reviewed: !!post.translation.reviewedBy })
   return record

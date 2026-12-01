@@ -7,7 +7,7 @@ import { storeDocument } from './documents'
 import { inCalifornia, requireCpraNotice } from './privacy'
 import { answers, type Answer } from './questions'
 import { evaluate } from './rules'
-import { ensureSource } from './sources'
+import { ensureSource, type SOURCE_TYPES } from './sources'
 
 // Flow 3: the public application page. The applicant sees the privacy notice
 // and accommodation contact; each submission records the notice version and
@@ -23,7 +23,7 @@ export const APPLICATIONS_PER_HOUR = 60
  * SCREEN-002 rules name, the CRM-008 entry the door keeps, and for the board API
  * (ATTR-009) its campaign and the rule that one email applies to a job once.
  */
-export interface Door { source: string; path: string; entry: string; campaign?: Data; oncePerJob?: boolean }
+export interface Door { source: string; path: string; entry: string; sourceType?: typeof SOURCE_TYPES[number]; campaign?: Data; oncePerJob?: boolean }
 export const APPLICATION_PAGE: Door = { source: 'Application page', path: 'Careers page', entry: 'Application page' }
 
 export interface Submission { submissionKey?: unknown; name: unknown; email: unknown; phone?: unknown; location?: unknown; coverNote?: unknown; noticeVersion: unknown; cpraNoticeVersion?: unknown; consent: unknown; talentPool?: unknown; accommodation?: unknown; monitoring?: unknown; customValues?: Data; resume?: { name: string; mediaType: string; base64: string } | null; answers?: Record<string, Answer> }
@@ -57,7 +57,7 @@ function likelySpamReasons(s: State, vacancy: Data, address: string, fingerprint
 export async function submit(s: State, vacancy: Data, input: Submission, door: Door = APPLICATION_PAGE, post: Data | null = null) {
   requireTranslation(s, vacancy, post)
   const submissionKey = input.submissionKey ? text(input.submissionKey, 'Submission key', 100) : ''
-  const submissionId = submissionKey ? await sha256(canonical({ vacancy: vacancy.id, post: post?.id ?? '', path: door.path, submissionKey })) : ''
+  const submissionId = submissionKey ? await sha256(canonical({ vacancy: vacancy.id, post: post?.id ?? '', path: door.path, ...(door.sourceType === 'job-board' ? { source: door.source } : {}), submissionKey })) : ''
   const submissionDigest = submissionId ? await sha256(canonical(input)) : ''
   const previous = submissionId ? s.find('application-submission', submissionId) : null
   if (previous) {
@@ -77,7 +77,7 @@ export async function submit(s: State, vacancy: Data, input: Submission, door: D
   // SCREEN-001: each answer keeps the question version the applicant was shown.
   const answered = answers(s, vacancy, input.answers ?? {}, post)
   const talentPool = input.talentPool === 'yes'
-  ensureSource(s, door.entry, 'careers-site')
+  ensureSource(s, door.entry, door.sourceType ?? 'careers-site')
   // ATTR-009: one email applies to a job once through the board API. A repeat adds
   // no application; it gets its own receipt and is recorded on the earlier one, so
   // the answer never tells a caller whether that email applied before.
