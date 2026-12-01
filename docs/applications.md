@@ -41,8 +41,9 @@ they are new to this job, you can add them using their existing record.
 
 The application shows **Sourced: extension** and credits the signed-in
 recruiter or the job’s assigned sourcer. The **Browser capture** section
-shows the reviewed URL, selection and basis. The extension captures the
-active page on demand and runs without a LinkedIn connection.
+shows the reviewed URL, selection and basis to hiring team members with
+contact access. LinkedIn captures carry the label **Not synchronized with
+LinkedIn**.
 
 ## Move an application
 

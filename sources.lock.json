@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "669b1ce1fcc28643ffb57ff67349b6db29b490fb77da1b4c1842e8a8b49f2184",
+      "sha256": "9d27e80777d5ef4469d76d1a984515d0d468fbf2639deea4a87b935be1f5d3f9",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8dc69c653661876526c5b64d1ced2da79b3f8891319b64fd794f6ae08966f43d",
+      "sha256": "17da7eac9ece0a16f98f78b135d72479962768382e4b59e78e8c209bef098ccd",
       "executable": false
     },
     "DEMO.md": {
@@ -199,7 +199,7 @@
       "executable": false
     },
     "docs/applications.md": {
-      "sha256": "491d556791ebe5d76453fc5c7153700ad5a0d6e047caa05f5dff42a9d5dfcc9f",
+      "sha256": "d875d54e6dec9c0e79abc8034b0e3a736c94664a74255aaf7bf0197fb1a090d8",
       "executable": false
     },
     "docs/backup-and-restore.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7f086ba9d89bf37035c793648c1392f79b1f7f89dc57a45307b9c4bb52c48f16",
+      "sha256": "1756b4d9c0e5211e38fa4c676ad24cca50c93ab1455362220e51f88ea33ded01",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -1583,7 +1583,7 @@
       "executable": false
     },
     "src/lodge/http/api.ts": {
-      "sha256": "a8f36e2f2b5468bbeba640584693a46d6c0ceeacdbf8cca07fa4ec6c428edd9f",
+      "sha256": "598c9c1d8c113d0e9acf431d3ab71f5317781754f327be45cab8f444818c7b5a",
       "executable": false
     },
     "src/lodge/http/application-email-pages.ts": {
@@ -1871,7 +1871,7 @@
       "executable": false
     },
     "src/lodge/records/prospect-capture.ts": {
-      "sha256": "1d21f6cd6f109ea57692ccd6b885f30573a05328716968f2d52b2653d4f45371",
+      "sha256": "262a22bfdf0cfa684e328df16c74fff72a88f85f11c1fce4ee0684ee47214228",
       "executable": false
     },
     "src/lodge/records/questions.ts": {
@@ -4651,7 +4651,7 @@
       "executable": false
     },
     "src/ui/pipeline/record.tsx": {
-      "sha256": "3aa3b15cba4fc32a4e68141165781f61142fbabbea12790efab858207fa5a9e6",
+      "sha256": "dce55a7521226a9d9e2b220d625f6eff68c3e054c630c210e213270c3ea92abd",
       "executable": false
     },
     "src/ui/post-translation.tsx": {
@@ -5127,7 +5127,7 @@
       "executable": false
     },
     "tests/hiring-reports.test.mjs": {
-      "sha256": "d84640faee042f02e8be65b45613ea95d8144522e77d8220d38c469b73ebc6b2",
+      "sha256": "27066c3c23188c866f334ab8e3f8e05acb40eb35dfde41dd570052c9afe7b716",
       "executable": false
     },
     "tests/hiring-security.test.mjs": {

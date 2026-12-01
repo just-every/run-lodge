@@ -62,6 +62,7 @@ export function RecordOverview({ app, v, c, w, mutate }: { app: D; v?: D; c: D; 
     <SourceCredit app={app} w={w} mutate={mutate} />
     {app.prospectCapture && <details><summary>Browser capture</summary>
       <p><a href={app.prospectCapture.pageUrl} target="_blank" rel="noreferrer">{app.prospectCapture.pageUrl}</a></p>
+      {/(^|\.)linkedin\.com$/.test(new URL(app.prospectCapture.pageUrl).hostname) && <p className="meta">Not synchronized with LinkedIn</p>}
       {app.prospectCapture.selectedText && <p className="pre">{app.prospectCapture.selectedText}</p>}
       <p>Basis for keeping their details: {app.prospectCapture.consentNote}</p>
     </details>}

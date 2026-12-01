@@ -23,6 +23,7 @@ function pageUrl(value: unknown) {
 async function review(s: State, a: Actor, b: Data) {
   const vacancy = s.find('vacancy', b.vacancy)
   requireThat(vacancy && canCaptureProspect(s, a, vacancy), 'This job is unavailable for prospect capture', 403)
+  if (a.grants?.departments.length) s.scan('department')
   const fields = candidateFields(b)
   const capture = { pageUrl: pageUrl(b.pageUrl), selectedText: optionalText(b.selectedText, 'Selected text', 4000) }
   const consentNote = text(b.consentNote, 'Basis for keeping their details', 1000)
@@ -38,6 +39,9 @@ async function review(s: State, a: Actor, b: Data) {
   const matches = s.scan('candidate').flatMap(c => {
     if (c.deleted || c.mergedInto) return []
     const apps = byCandidate.get(c.id) ?? []
+    const candidateReasons = duplicateReasons(fields, c)
+    const pageMatches = apps.filter(app => captures.get(app.id)?.pageUrl === capture.pageUrl)
+    if (!candidateReasons.length && !pageMatches.length) return []
     const onJob = apps.find(app => app.vacancy === vacancy.id && app.status === 'active') ??
       apps.find(app => app.vacancy === vacancy.id && app.status !== 'spam')
     if (onJob && blindFor(s, a, onJob)) return []
@@ -51,9 +55,8 @@ async function review(s: State, a: Actor, b: Data) {
       const job = s.find('vacancy', app.vacancy)
       return !!job && managesVacancy(a, job) && can(s, a, job, 'contact') && canSeeApplication(s, a, app)
     }
-    const samePage = apps.some(app => captures.get(app.id)?.pageUrl === capture.pageUrl && showsProfile(app))
-    const reasons = duplicateReasons(fields, contact ? c : { name: c.name })
-    if (samePage) reasons.unshift('same page URL')
+    const reasons = contact ? candidateReasons : candidateReasons.filter(reason => reason === 'same name')
+    if (pageMatches.some(showsProfile)) reasons.unshift('same page URL')
     if (!reasons.length) return []
     return [{
       id: c.id, name: c.name, reasons, onJob: !!onJob,
