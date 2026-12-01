@@ -59,6 +59,10 @@
         {
           "slug": "backup-and-restore",
           "file": "backup-and-restore.md"
+        },
+        {
+          "slug": "upgrading",
+          "file": "upgrading.md"
         }
       ]
     }

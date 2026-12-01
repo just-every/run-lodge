@@ -57,6 +57,7 @@ rer describe
 ```
 
 Full flags, local state and deployment inputs: [RUN-LOCALLY.md](RUN-LOCALLY.md).
+For existing adaptations, see [upgrade an adapted Lodge](docs/upgrading.md).
 
 The owner guides are in [docs/](docs/getting-started.md); `rer dev` also prints
 `RER_SITE`, the run site with the landing, `/run` and those guides, and
