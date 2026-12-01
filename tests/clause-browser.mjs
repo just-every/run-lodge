@@ -27,6 +27,7 @@ try {
     for (const clause of process.argv.slice(2)) {
       if (clause === 'MIG-001') {
         await (await import('./greenhouse-move-in-browser.mjs')).greenhouseMoveInPage(browser, options)
+        await (await import('./greenhouse-browser.mjs')).greenhousePage(browser, options)
         console.log(clause + ': Greenhouse preview, commit and undo passed')
         continue
       }

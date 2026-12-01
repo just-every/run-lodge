@@ -2,6 +2,7 @@
 // driven through Lodge's import routes with the documented-shape fixture.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { BUSINESS, harness } from './harness.mjs'
 import { folderEntries, zip } from './zip.mjs'
@@ -120,6 +121,169 @@ test('LDG-014 Workable package: preview writes nothing, commit is exact and repe
     }
     assert.ok(!s.vacancies.some(x => x.imported), 'unchanged imported vacancies are removed')
     assert.equal((await h.db.prepare("SELECT COUNT(*) AS n FROM l_records WHERE kind='blob' AND id LIKE 'workable:%'").first()).n, 0, 'unchanged document bytes are removed with their records')
+  } finally { await h.close() }
+})
+
+test('MIG-001 Greenhouse snapshot: preview, scoped history, exact originals, replay and edit-preserving undo', async () => {
+  const h = await harness({ clock: '2026-10-12T23:58:00Z' })
+  try {
+    const { command: cmd, send, state, owner } = h
+    await cmd('business', BUSINESS)
+    const admin = await h.member('import-admin@example.test', ['admin'])
+    const manager = await h.member('import-manager@example.test', ['manager'])
+    const json = (name, rows) => ({ name: name + '.json', bytes: Buffer.from(JSON.stringify(rows, null, 2) + '\r\n') })
+    const at = '2026-10-05T13:00:00.000Z'
+    const temporaryLink = 'https://example.test/download/opaque-example'
+    const resume = { name: 'resumes/500/lee.pdf', bytes: Buffer.concat([Buffer.from('%PDF-1.7\r\n'), Buffer.from([0, 255, 128, 10])]) }
+    const candidateResume = { name: 'resumes/502/pat.txt', bytes: Buffer.from('Candidate profile resume\r\n') }
+    const entries = [
+      json('jobs', [{ id: 10, name: 'Estimator', status: 'open' }, { id: 11, name: 'Private search', status: 'closed', confidential: true }]),
+      json('candidates', [
+        { id: 20, first_name: 'Lee', last_name: 'Moreno', created_at: at, email_addresses: [{ value: 'lee@example.test' }, { value: 'lee.other@example.test', type: 'work' }], can_email: true, tags: ['Design'], custom_fields: { sample: 'Preserved value' } },
+        { id: 21, first_name: 'Pat', last_name: 'Vale', private: false },
+      ]),
+      json('applications', [
+        { id: 30, job_id: 10, candidate_id: 20, stage_id: 1, job_interview_stage_id: 100, status: 'in_process', created_at: at },
+        { id: 31, job_id: 10, candidate_id: 20, stage_id: null, job_interview_stage_id: null, stage_name: null, status: 'rejected', rejection_reason_id: 2, rejected_at: at },
+        { id: 32, job_id: 11, candidate_id: 21, stage_id: 3, stage_name: 'Offer', status: 'hired' },
+        { id: 33, job_id: 99, candidate_id: 20, status: 'in_process' },
+      ]),
+      json('job_interview_stages', [
+        { id: 101, job_id: 10, name: 'Onsite', sort_order: 2 },
+        { id: 100, job_id: 10, name: 'Phone Screen', sort_order: 1 },
+        { id: 102, job_id: 11, name: 'Confidential review', sort_order: 1 },
+      ]),
+      json('application_stages', [
+        { id: 400, application_id: 31, job_interview_stage_id: 101, entered_at: at, exited_at: at, current: false },
+        { id: 401, application_id: 31, job_interview_stage_id: 100, entered_at: '2026-10-01T12:00:00Z', exited_at: at, current: false },
+        { id: 402, application_id: 31, job_interview_stage_id: 102, entered_at: at, exited_at: null, current: true },
+      ]),
+      json('attachments', [
+        { id: 500, type: 'resume', application_id: 31, candidate_id: null, filename: 'lee.pdf', url: temporaryLink, created_at: at },
+        { id: 501, type: 'resume', application_id: 30, candidate_id: 20, filename: 'missing.pdf', url: 'https://example.test/missing.pdf' },
+        { id: 502, type: 'resume', application_id: null, candidate_id: 21, filename: 'pat.txt' },
+        { id: 503, type: 'resume', application_id: 30, candidate_id: 21, filename: 'wrong-person.pdf' },
+      ]),
+      json('scorecards', [
+        { id: 60, application_id: 31, interviewer_id: 40, submitter_id: 41, status: 'complete', candidate_rating: 'strong_yes', private_notes: 'Independent feedback', submitted_at: at },
+        { id: 61, application_id: 33, status: 'draft' },
+        { id: 62, application_id: 31, candidate_id: 21, status: 'complete' },
+      ]),
+      json('offers', [{ id: 70, application_id: 31 }]),
+      resume, candidateResume, { name: 'resumes/999/stray.pdf', bytes: Buffer.from('unmatched file') },
+    ]
+    const pkg = { source: 'greenhouse', filename: 'greenhouse-snapshot.zip', base64: zip(entries).toString('base64') }
+    const jobs = async () => (await h.db.prepare('SELECT id FROM ik_jobs ORDER BY id').all()).results
+    const before = await recordSnapshot(h), journalBefore = await jobs()
+    const importAt = (op, body, cookie = owner) => send('/api/lodge/import/' + op, body, cookie)
+    assert.equal((await importAt('preview', pkg, admin)).status, 403)
+    assert.equal((await importAt('preview', pkg, manager)).status, 403)
+
+    const preview = await importAt('preview', pkg)
+    assert.equal(preview.status, 200, JSON.stringify(preview.value))
+    assert.deepEqual(await recordSnapshot(h), before, 'preview writes no rows or audit events')
+    assert.deepEqual(await jobs(), journalBefore, 'preview creates no journal batch')
+    const { plan, report } = preview.value
+    assert.deepEqual(report.areas, { job: 2, candidate: 2, application: 4, 'job-interview-stage': 3, 'application-stage': 3, resume: 4, scorecard: 3 })
+    assert.deepEqual(report.journalFields, [{ file: 'candidates.json', fields: ['can_email', 'custom_fields', 'tags'] }])
+    assert.ok(report.notes.some(note => note.includes('temporary attachment links')))
+    assert.deepEqual(report.missingAttachments, [{ candidate: '20', name: 'Lee Moreno', file: 'resumes/501/missing.pdf' }])
+    assert.deepEqual(report.orphanedAttachments, ['resumes/999/stray.pdf'])
+    assert.deepEqual(report.omitted.map(o => o.file), ['offers.json'])
+    assert.ok(report.notes.some(note => note.includes('1 candidate records have no readable activity or creation date')))
+    assert.equal(plan.counts.effects, 10)
+    assert.equal(plan.counts.rejected, 6)
+    assert.match(plan.rejected.find(r => r.sourceId === '402').reason, /from that application’s job/)
+    assert.match(plan.rejected.find(r => r.sourceId === '503').reason, /imported candidate/)
+    assert.match(plan.rejected.find(r => r.sourceId === '62').reason, /candidate does not match/)
+
+    const packageChanged = zip(entries.map(e => e.name === 'offers.json' ? json('offers', []) : e)).toString('base64')
+    assert.equal((await importAt('commit', { ...pkg, base64: packageChanged, fingerprint: plan.fingerprint })).status, 409)
+    assert.deepEqual(await recordSnapshot(h), before, 'changing an unsupported file also invalidates the review')
+    const committed = await importAt('commit', { ...pkg, fingerprint: plan.fingerprint })
+    assert.equal(committed.status, 200, JSON.stringify(committed.value))
+    const { id } = committed.value.job
+    assert.equal(committed.value.job.state, 'completed')
+    const custody = await h.db.prepare('SELECT plan_json FROM ik_jobs WHERE id=?').bind(id).first()
+    assert.ok(!custody.plan_json.includes(temporaryLink), 'temporary attachment links must stay out of custody')
+    const source = JSON.parse(custody.plan_json).source.records
+    assert.deepEqual(source.find(row => row.kind === 'candidate' && row.sourceId === '20').payload, JSON.parse(entries[1].bytes)[0])
+    assert.equal((await importAt('resume', { id })).value.job.id, id)
+    assert.equal((await importAt('status', { id }, admin)).status, 403)
+
+    const s = await state(), lee = s.candidates.find(c => c.name === 'Lee Moreno')
+    const estimator = s.vacancies.find(v => v.title === 'Estimator')
+    const history = s.applications.filter(a => a.candidate === lee.id)
+    assert.equal(s.importJobs.find(j => j.id === id).source, 'greenhouse')
+    assert.deepEqual([estimator.status, estimator.sourceState, s.totals.openVacancies, s.totals.activeApplications], ['imported', 'open', 0, 0])
+    assert.deepEqual(estimator.stages.map(stage => stage.name), ['Phone Screen', 'Onsite'])
+    assert.deepEqual(history.map(a => [a.vacancy, a.status, a.sourceStatus, a.sourceStage]).sort((a, b) => a[2].localeCompare(b[2])), [
+      [estimator.id, 'imported', 'in_process', 'Phone Screen'], [estimator.id, 'imported', 'rejected', 'Onsite'],
+    ])
+    const rejected = history.find(a => a.sourceStatus === 'rejected'), [card] = s.importedHistory.ratings
+    const doc = s.documents.find(d => d.name === 'lee.pdf'), profileDoc = s.documents.find(d => d.name === 'pat.txt')
+    assert.deepEqual([card.application, card.candidate, card.verdict, card.privateNotes, card.sourceMember], [rejected.id, lee.id, 'strong_yes', 'Independent feedback', '40'])
+    assert.deepEqual([doc.application, doc.candidate, doc.kind, doc.addedAt], [rejected.id, lee.id, 'resume', at])
+    assert.deepEqual([profileDoc.application, profileDoc.candidate, profileDoc.kind], [null, s.candidates.find(c => c.name === 'Pat Vale').id, 'resume'])
+    assert.equal(s.scorecards.length, 0, 'historical feedback does not enter live scoring')
+    assert.equal(s.members.length, 3, 'source users do not become members')
+    assert.deepEqual([lee.consent.basis, lee.consent.talentPool], ['imported', false])
+    assert.equal(lee.retainUntil, '2027-10-05')
+    const publicJobs = await send('/jobs')
+    assert.ok(!publicJobs.text.includes('Estimator') && !publicJobs.text.includes('Private search'))
+    const draft = { application: rejected.id, purpose: 'acknowledgement', subject: 'Hello', body: 'Hello Lee' }
+    assert.equal((await send('/api/lodge/command/message', draft, owner)).status, 409)
+    assert.equal((await send('/api/lodge/command/cutover-preview', { importedJob: estimator.id }, owner)).status, 409)
+
+    const download = await h.mf.dispatchFetch(h.origin + '/api/lodge/download/document/' + doc.id, { headers: { cookie: owner } })
+    assert.equal(download.status, 200)
+    assert.deepEqual(Buffer.from(await download.arrayBuffer()), resume.bytes)
+    const profileDownload = await send('/api/lodge/download/document/' + profileDoc.id, undefined, owner)
+    assert.equal(profileDownload.status, 200)
+    assert.equal(profileDownload.text, candidateResume.bytes.toString())
+    assert.equal((await send('/api/lodge/download/document/' + profileDoc.id, undefined, admin)).status, 404)
+    assert.equal((await send('/api/lodge/download/document/' + doc.id, undefined, manager)).status, 404)
+    const restricted = await state(admin)
+    assert.ok(restricted.applications.some(a => a.id === rejected.id))
+    assert.ok(!restricted.vacancies.some(v => v.title === 'Private search') && !restricted.candidates.some(c => c.name === 'Pat Vale'))
+    assert.deepEqual(restricted.importedHistory.ratings, [], 'source feedback stays with the owner even when an admin sees the application')
+    const exportFor = async cookie => {
+      const result = await send('/api/lodge/download/candidate/' + lee.id, undefined, cookie)
+      assert.equal(result.status, 200)
+      return result.value
+    }
+    const exported = await exportFor(owner)
+    assert.equal(exported['imported-rating'][0].application, rejected.id)
+    assert.equal(exported.document[0].base64, resume.bytes.toString('base64'))
+    assert.deepEqual((await exportFor(admin))['imported-rating'], [])
+
+    const status = await importAt('status', { id })
+    const originals = new Map(status.value.originals.map(o => [o.name, o]))
+    for (const entry of entries.filter(e => e.name !== 'offers.json' && !e.name.includes('stray.pdf'))) {
+      const stored = originals.get(entry.name)
+      assert.equal(stored.sha256, createHash('sha256').update(entry.bytes).digest('hex'))
+      assert.equal(stored.status, entry.name === 'attachments.json' ? 'unavailable' : 'retained')
+    }
+    await cmd('correct-candidate', { id: lee.id, name: 'Lee Moreno', email: 'lee.updated@example.test', reason: 'Corrected address' })
+    await h.setTime('2026-10-13T00:02:00Z')
+    await cmd('business', { ...BUSINESS, retentionDays: 400 })
+    const updatedPreview = await importAt('preview', pkg)
+    assert.equal(updatedPreview.status, 200)
+    assert.notEqual(updatedPreview.value.plan.fingerprint, plan.fingerprint, 'the new default is reflected in a fresh review')
+    const afterEdit = (await recordSnapshot(h)).filter(r => r.kind !== 'audit'), journalAfter = await jobs()
+    assert.equal((await importAt('commit', { ...pkg, fingerprint: plan.fingerprint })).value.job.id, id)
+    assert.equal((await importAt('commit', { ...pkg, fingerprint: updatedPreview.value.plan.fingerprint })).value.job.id, id)
+    assert.deepEqual((await recordSnapshot(h)).filter(r => r.kind !== 'audit'), afterEdit, 'replay preserves the already edited record')
+    assert.deepEqual(await jobs(), journalAfter)
+
+    const undo = await importAt('undo', { id })
+    assert.equal(undo.status, 200, JSON.stringify(undo.value))
+    const undone = (await importAt('status', { id })).value.undo
+    assert.ok(undone.dispositions.some(d => d.targetId === lee.id && d.disposition === 'retained' && d.reason === 'edited'))
+    const remaining = await state()
+    assert.deepEqual(remaining.candidates.map(c => [c.id, c.email]), [[lee.id, 'lee.updated@example.test']])
+    assert.deepEqual([remaining.vacancies.length, remaining.applications.length, remaining.documents.length, remaining.importedHistory.ratings.length], [0, 0, 0, 0])
+    assert.equal((await h.db.prepare("SELECT id FROM l_records WHERE kind='blob' AND id=?").bind(doc.id).first()), null)
   } finally { await h.close() }
 })
 

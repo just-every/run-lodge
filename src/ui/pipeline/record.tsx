@@ -51,6 +51,7 @@ function Decide({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate: PageProps[
 
 export function RecordOverview({ app, v, c, w, mutate }: { app: D; v?: D; c: D; w: D; mutate: PageProps['mutate'] }) {
   const imported = w.importedHistory
+  const ratings = imported.ratings.filter((n: D) => n.application === app.id && n.imported?.source !== 'greenhouse')
   const waiting = openProposals(w).filter((p: D) => proposalApplication(p) === app.id)
   const active = app.status === 'active'
   return <>
@@ -61,10 +62,10 @@ export function RecordOverview({ app, v, c, w, mutate }: { app: D; v?: D; c: D; 
     {c.headline && <p>{c.headline}</p>}
     <SourceCredit app={app} w={w} mutate={mutate} />
     <Answers app={app} />
-    {app.status !== 'imported' && app.manages && (w.actor.owner || w.actor.roles.includes('admin')) && <p><a href={`/candidate/employer/${app.id}`}>Publish candidate progress and request information</a></p>}
+    {!app.imported && app.status !== 'imported' && app.manages && (w.actor.owner || w.actor.roles.includes('admin')) && <p><a href={`/candidate/employer/${app.id}`}>Publish candidate progress and request information</a></p>}
     <ApplicationFields app={app} v={v} c={c} mutate={mutate} />
     {app.coverNote && <details><summary>Cover note</summary><p className="pre">{app.coverNote}</p></details>}
-    {app.imported && <p className="hint">Imported from {importSourceName(app.imported.source)}{app.sourceStage ? `: source stage “${app.sourceStage}”, ` : ': '}{OUTCOMES[app.outcome] ?? app.outcome}{app.disqualificationReason ? ` (${app.disqualificationReason})` : ''}.</p>}
+    {app.imported && <p className="hint">Imported from {importSourceName(app.imported.source)}{app.imported.mappingVersion === 'greenhouse-harvest-v3-1' ? ` at “${app.sourceStage}” with status ${app.sourceStatus?.replace(/_/g, ' ') || (app.outcome === 'open-in-source' ? 'open' : app.outcome)}` : `${app.sourceStage ? `: source stage “${app.sourceStage}”, ` : ': '}${OUTCOMES[app.outcome] ?? app.outcome}`}{app.disqualificationReason ? ` (${app.disqualificationReason})` : ''}.</p>}
     {app.manages && active && <Decide app={app} v={v} w={w} mutate={mutate} />}
     {app.manages && ['rejected', 'withdrawn'].includes(app.status) && <Form label="Reopen" compact reset onSubmit={x => mutate('reopen', { application: app.id, to: x.to, reason: x.reason })}>
       <Field label="Reopen into" name="to" options={(v?.stages ?? []).map((s: D) => ({ value: s.id, label: s.name }))} />
@@ -83,9 +84,9 @@ export function RecordOverview({ app, v, c, w, mutate }: { app: D; v?: D; c: D; 
     {app.manages && active && <Form label="Save reviewers" compact onSubmit={x => mutate('assign-reviewers', { application: app.id, reviewers: x.reviewers.split(',').map((r: string) => r.trim()).filter(Boolean) })}>
       <Field label="Reviewers (emails, comma separated)" name="reviewers" required={false} defaultValue={app.reviewers.join(', ')} hint={'Interviewers available: ' + memberOptions(w.members, 'interviewer').map(m => m.value).join(', ')} />
     </Form>}
-    {['notes', 'ratings', 'messages'].some(k => imported[k].some((n: D) => n.application === app.id)) && <><h3>Imported history</h3><ul className="plain">
+    {(ratings.length > 0 || ['notes', 'messages'].some(k => imported[k].some((n: D) => n.application === app.id))) && <><h3>Imported history</h3><ul className="plain">
       {imported.notes.filter((n: D) => n.application === app.id).map((n: D) => <li key={n.id}>Comment · {n.createdAt}: {n.body}</li>)}
-      {imported.ratings.filter((n: D) => n.application === app.id).map((n: D) => <li key={n.id}>Rating · {n.stage}: {n.verdict} {n.scoreCard}</li>)}
+      {ratings.map((n: D) => <li key={n.id}>Rating · {n.stage}: {n.verdict} {n.scoreCard}</li>)}
       {imported.messages.filter((n: D) => n.application === app.id).map((n: D) => <li key={n.id}>{sentence(n.direction)} · {n.createdAt}: {n.subject}</li>)}
     </ul></>}
   </>

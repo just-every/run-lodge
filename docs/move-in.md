@@ -1,9 +1,26 @@
 # Move in
 
-Bring your hiring history from Workable or Greenhouse. Lodge writes records only
+Bring your hiring history from Workable, Lever or Greenhouse. Lodge writes records only
 when you commit a reviewed preview.
 
-## Get the export
+## Prepare a Greenhouse Harvest V3 snapshot
+
+From an authorized Harvest V3 snapshot, combine the pages for each collection
+into one JSON array. Put `jobs.json`, `candidates.json` and `applications.json`
+at the ZIP root. Add `scorecards.json` and `attachments.json` when available.
+Put each downloaded resume at `resumes/<attachment ID>/<filename>` using the
+ID and filename from its attachment record. Add
+`job_interview_stages.json` and `application_stages.json` to recover the
+last known stage of closed applications.
+
+On **Move in**, select **Greenhouse** and upload the snapshot ZIP. The preview
+reports missing resumes, rows that need correction and fields kept only
+in the import journal. A committed import
+keeps jobs and applications as history. Resumes stay on their source
+application or candidate profile, and only the owner can read the imported
+scorecards. Lodge reads the ZIP offline.
+
+## Get the Workable export
 
 Ask Workable support for the **full data export** ZIP. The candidate CSV report
 is not enough: it leaves out resumes and files.
@@ -20,7 +37,7 @@ Press **Commit this exact preview** to import exactly what you saw. Committing
 the same package again creates nothing new. A batch that stops part way can be
 resumed from **Import batches**.
 
-## What comes across
+## What comes across from Workable
 
 | Workable | Lodge |
 |---|---|
@@ -32,7 +49,7 @@ resumed from **Import batches**.
 
 Imported records never grant access, send anything or reopen a job.
 
-## Move open applications into a live job
+## Move open Workable applications into a live job
 
 Imported Workable applications are history until you move them. On this screen the
 owner prepares the live job first (stages, rubric, interview plan and terms),
@@ -82,7 +99,7 @@ say which were kept and why.
 Packages can be up to 20 MB zipped and 60 MB unpacked, with up to 5,000 files.
 Workable document files can be up to 1 MB each.
 
-## Move in from Greenhouse
+## Move in from Greenhouse CSVs
 
 Download the CSVs from one completed Greenhouse Recruiting **Business
 Intelligence Connector** S3 export and ZIP them without editing the files.

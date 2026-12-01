@@ -37,7 +37,7 @@ const areaOf = (name: string) => name.split('/').pop()!.replace(/\.csv$/i, '').t
 const slug = (v: string) => (v ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '')
 const ids = { job: (id: string) => `workable:job:${id}`, candidate: (id: string) => `workable:candidate:${id}`, application: (c: string, j: string) => `workable:application:${c}:${j}`, member: (id: string) => `workable:member:${id}` }
 const MEDIA: Record<string, string> = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', txt: 'text/plain', rtf: 'application/rtf', odt: 'application/vnd.oasis.opendocument.text', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' }
-const mediaType = (name: string) => MEDIA[name.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream'
+export const mediaType = (name: string) => MEDIA[name.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream'
 // Sparse exports omit columns; source projections preserve that absence as JSON.
 const columns = (row: Data, names: string[]) => Object.fromEntries(names.filter(name => Object.hasOwn(row, name)).map(name => [name, row[name]]))
 const EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]+$/

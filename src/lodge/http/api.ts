@@ -370,7 +370,7 @@ api.post('/api/lodge/invite', async c => {
 api.post('/api/lodge/import/:op', async c => {
   const { state, actor } = await context(c)
   // Refuse before reading a body of up to 30 MB.
-  requireThat(actor.owner, 'Only the owner moves data in', 403)
+  requireThat(actor.owner && !actor.agent, 'Only the owner moves data in', 403)
   const op = c.req.param('op'), input = await body(c, 30_000_000)
   const result = await imports(c.env.DB, actor, op, input, retentionUntil(state), state)
   if (['commit', 'undo', 'resume'].includes(op)) {

@@ -2,7 +2,7 @@ import { canonicalJson, sha256, type SourceBundle, type TargetEffect } from '../
 import { bytesToBase64, requireThat, type Data } from '../core/types'
 import { parseCsv, type CsvRow } from './csv'
 import type { Built, Report } from './types'
-import { readZip } from './zip'
+import type { ZipEntry } from './zip'
 
 export const NAMESPACE = 'greenhouse'
 export const MAPPING_VERSION = 'greenhouse-bic-s3-1'
@@ -64,9 +64,7 @@ function utc(value: string | undefined) {
   return Number.isFinite(date.getTime()) && date.toISOString() === iso ? iso : ''
 }
 
-export async function buildGreenhouse(filename: string, bytes: Uint8Array, retentionDays: number): Promise<Built> {
-  requireThat(bytes.length <= 20_000_000, 'Packages may be at most 20 MB in this release', 413)
-  const entries = await readZip(bytes)
+export async function buildGreenhouse(filename: string, bytes: Uint8Array, entries: ZipEntry[], retentionDays: number): Promise<Built> {
   const csvCoverage: NonNullable<Report['csvCoverage']> = []
   const report: Report = {
     package: { name: filename, files: entries.length, bytes: bytes.length },

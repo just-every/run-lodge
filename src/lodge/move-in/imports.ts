@@ -7,9 +7,12 @@ import { lodgeTargets } from './target'
 import * as workable from './workable'
 import * as lever from './lever'
 import * as greenhouse from './greenhouse'
+import * as greenhouseHarvest from './greenhouse-harvest'
+import { readZip, type ZipEntry } from './zip'
+import { retentionUntil } from '../records/candidates'
 
 const IMPORTERS = { workable, lever, greenhouse }
-type Importer = (typeof IMPORTERS)[keyof typeof IMPORTERS]
+type Importer = (typeof IMPORTERS)[keyof typeof IMPORTERS] | typeof greenhouseHarvest
 
 function importerFor(value: unknown): Importer {
   requireThat(typeof value === 'string' && Object.hasOwn(IMPORTERS, value), 'Choose a supported import source')
@@ -43,7 +46,7 @@ function summary(plan: ImportPlan, fingerprint: string) {
 }
 
 async function planFor(db: D1Database, a: Actor, b: Data, retainUntil: string, state: State) {
-  const importer = b.source === undefined ? workable : importerFor(b.source)
+  let importer = b.source === undefined ? workable : importerFor(b.source)
   const filename = text(b.filename, 'Package file name', 200)
   requireThat(typeof b.base64 === 'string' && b.base64.length > 0, 'Choose the export file')
   requireThat(!b.fieldTemplate || importer === workable, 'Typed field mapping is available for Workable exports')
@@ -53,24 +56,35 @@ async function planFor(db: D1Database, a: Actor, b: Data, retainUntil: string, s
     : importer !== workable ? { kind: 'business', id: 'main', revision: state.revisionOf('business', 'main') }
     : undefined
   const bytes = base64ToBytes(b.base64)
+  let greenhouseEntries: ZipEntry[] = []
+  if (importer === greenhouse) {
+    requireThat(bytes.length <= 20_000_000, 'Packages may be at most 20 MB', 413)
+    greenhouseEntries = await readZip(bytes)
+    const hasCsvOrganization = greenhouseEntries.some(entry => /(^|\/)organizations\.csv$/i.test(entry.name))
+    const hasHarvestCollection = greenhouseEntries.some(entry => ['jobs.json', 'candidates.json', 'applications.json'].includes(entry.name))
+    if (!hasCsvOrganization && hasHarvestCollection) importer = greenhouseHarvest
+  }
   const built = importer === workable
     ? await workable.buildWorkable(filename, bytes, retainUntil, new Date().toISOString().slice(0, 10), template)
     : importer === lever
       ? await lever.buildLever(filename, bytes, business?.retentionDays ?? 365)
-      : await greenhouse.buildGreenhouse(filename, bytes, business?.retentionDays ?? 365)
+      : importer === greenhouseHarvest
+        ? await greenhouseHarvest.buildGreenhouse(filename, bytes, greenhouseEntries, timestamp => retentionUntil(state, undefined, timestamp))
+        : await greenhouse.buildGreenhouse(filename, bytes, greenhouseEntries, business?.retentionDays ?? 365)
   const ctx = context(db, a, importer, fence)
   const plan = await planD1Import(built.source, built.mapping, ctx)
   if (importer === workable) return { report: built.report, plan, ctx, fingerprint: plan.fingerprint, operationKey: plan.fingerprint }
   // Bind the preview to the whole upload, including omitted files.
   const digest = sha256(bytes)
-  const fingerprint = sha256(plan.fingerprint + ':' + digest)
-  const operationKey = importer.NAMESPACE + ':' + digest
-  const prior = await db.prepare("SELECT id,fingerprint FROM ik_jobs WHERE destination='main' AND namespace=? AND principal_id=? AND operation_key=?")
-    .bind(importer.NAMESPACE, a.id, operationKey).first<{ id: string; fingerprint: string }>()
-  if (prior) built.report.notes.push(importer === greenhouse
+  const harvest = importer === greenhouseHarvest
+  const fingerprint = harvest ? plan.fingerprint : sha256(plan.fingerprint + ':' + digest)
+  const operationKey = (harvest ? importer.MAPPING_VERSION : importer.NAMESPACE) + ':' + digest
+  const prior = await db.prepare("SELECT id,fingerprint FROM ik_jobs WHERE destination='main' AND namespace=? AND mapping_version=? AND principal_id=? AND operation_key=?")
+    .bind(importer.NAMESPACE, importer.MAPPING_VERSION, a.id, operationKey).first<{ id: string; fingerprint: string }>()
+  if (prior) built.report.notes.push(importer !== lever
     ? 'This ZIP already has a batch. Committing it again returns that batch and keeps its original mapping.'
     : 'This upload already has a batch. Committing it again uses the original batch and mapping.')
-  return { report: built.report, plan, ctx, fingerprint, operationKey, prior }
+  return { report: built.report, plan, ctx, fingerprint, operationKey, prior, replayFingerprint: harvest ? prior?.fingerprint : undefined }
 }
 
 const kitError = (error: unknown) => {
@@ -81,13 +95,15 @@ const kitError = (error: unknown) => {
 }
 
 async function batchContext(db: D1Database, a: Actor, id: string) {
-  const batch = await db.prepare("SELECT namespace FROM ik_jobs WHERE id=? AND destination='main' AND principal_id=?").bind(id, a.id).first<{ namespace: string }>()
+  const batch = await db.prepare("SELECT namespace, mapping_version FROM ik_jobs WHERE id=? AND destination='main' AND principal_id=?").bind(id, a.id).first<{ namespace: string; mapping_version: string }>()
   requireThat(batch && Object.hasOwn(IMPORTERS, batch.namespace), 'Import batch not found', 409)
-  return context(db, a, importerFor(batch.namespace))
+  const importer = batch.namespace === greenhouseHarvest.NAMESPACE && batch.mapping_version === greenhouseHarvest.MAPPING_VERSION
+    ? greenhouseHarvest : importerFor(batch.namespace)
+  return context(db, a, importer)
 }
 
 export async function importOriginal(db: D1Database, a: Actor, id: string, digest: string) {
-  requireThat(a.owner, 'Only the owner moves data in', 403)
+  requireThat(a.owner && !a.agent, 'Only the owner moves data in', 403)
   try {
     const ctx = await batchContext(db, a, id)
     requireThat(ctx.namespace === lever.NAMESPACE, 'Import file not found', 404)
@@ -99,16 +115,19 @@ export async function importOriginal(db: D1Database, a: Actor, id: string, diges
 }
 
 export async function imports(db: D1Database, a: Actor, op: string, b: Data, retainUntil: string, state: State) {
-  requireThat(a.owner, 'Only the owner moves data in', 403)
+  requireThat(a.owner && !a.agent, 'Only the owner moves data in', 403)
   try {
     if (op === 'preview') {
       const { plan, report, fingerprint } = await planFor(db, a, b, retainUntil, state)
       return { plan: summary(plan, fingerprint), report }
     }
     if (op === 'commit') {
-      const { plan, report, ctx, fingerprint, operationKey, prior } = await planFor(db, a, b, retainUntil, state)
-      requireThat(b.fingerprint === fingerprint, 'The package or mapping changed since your preview; preview it again', 409)
-      if (prior && prior.fingerprint !== plan.fingerprint) return { job: await readD1ImportJob(prior.id, ctx), report }
+      const { plan, report, ctx, fingerprint, operationKey, prior, replayFingerprint } = await planFor(db, a, b, retainUntil, state)
+      requireThat(b.fingerprint === fingerprint || (replayFingerprint && b.fingerprint === replayFingerprint), 'The package or mapping changed since your preview; preview it again', 409)
+      if (prior && prior.fingerprint !== plan.fingerprint) {
+        const job = await readD1ImportJob(prior.id, ctx)
+        return { job: replayFingerprint && ['queued', 'applying', 'failed'].includes(job.state) ? await applyD1ImportBatches(job.id, ctx) : job, report }
+      }
       const job = await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: plan.fingerprint, operationKey })
       return { job: ['queued', 'applying', 'failed', 'completed'].includes(job.state) ? await applyD1ImportBatches(job.id, ctx) : job, report }
     }
@@ -129,7 +148,7 @@ export async function imports(db: D1Database, a: Actor, op: string, b: Data, ret
 
 /** The owner's batches, newest first, without plan contents; each named by the package and day its commit recorded. */
 export async function importJobs(db: D1Database, a: Actor, s: State) {
-  if (!a.owner) return []
+  if (!a.owner || a.agent) return []
   const namespaces = Object.keys(IMPORTERS)
   const { results } = await db.prepare(`SELECT id,namespace AS source,principal_id AS principalId,state,checkpoint,total,error FROM ik_jobs WHERE destination='main' AND namespace IN (${namespaces.map(() => '?').join(',')}) ORDER BY rowid DESC`).bind(...namespaces).all<Data>()
   const commits = new Map(s.all('audit').filter(e => e.action === 'import-commit').map(e => [e.record.slice('import:'.length), e]))

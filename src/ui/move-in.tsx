@@ -5,7 +5,7 @@ import { importSourceName, sentence } from './names'
 import { call, Field, fileFrom, Form, readFile, Table, type D } from './shared'
 import { Cutover } from './cutover'
 
-const AREAS: D = { job: 'Jobs', vacancy: 'Jobs', member: 'Team members', candidate: 'Candidates', 'candidate-row': 'Candidate rows set aside', application: 'Applications', 'stage-event': 'Stage history entries', row: 'Rows set aside', file: 'Files', comment: 'Comments', rating: 'Ratings', event: 'Events', 'inbound-message': 'Messages received', 'outbound-message': 'Messages sent' }
+const AREAS: D = { job: 'Jobs', resume: 'Resumes', scorecard: 'Scorecards', vacancy: 'Jobs', member: 'Team members', candidate: 'Candidates', 'candidate-row': 'Candidate rows set aside', application: 'Applications', 'stage-event': 'Stage history entries', row: 'Rows set aside', file: 'Files', comment: 'Comments', rating: 'Ratings', event: 'Events', 'inbound-message': 'Messages received', 'outbound-message': 'Messages sent' }
 const KINDS: D = { vacancy: 'Job', candidate: 'Candidate', application: 'Application', document: 'File', 'source-member': 'Workable team member', 'imported-note': 'Comment', 'imported-rating': 'Rating', 'imported-message': 'Message' }
 const batchName = (j: D) => [j.package ?? importSourceName(j.source) + ' export', day(j.startedAt)].filter(Boolean).join(' · ')
 
@@ -16,7 +16,8 @@ function imported(w: D, all: D[], d: D) {
   const v = value(d)
   const candidate = v.candidate && (w.candidates.find((c: D) => c.id === v.candidate)?.name ?? named(v.candidate))
   const name = v.name || v.title || v.subject || [candidate, named(v.vacancy)].filter(Boolean).join(' · ')
-  return [KINDS[d.targetKind] ?? sentence(d.targetKind.replace(/-/g, ' ')), name].filter(Boolean).join(' · ')
+  const kind = d.targetKind === 'imported-rating' && v.imported?.source === 'greenhouse' ? 'Scorecard' : KINDS[d.targetKind]
+  return [kind ?? sentence(d.targetKind.replace(/-/g, ' ')), name].filter(Boolean).join(' · ')
 }
 
 /** What the package would bring in; the headline counts set-aside records, and a line that never became a record is listed on its own. */
@@ -30,7 +31,7 @@ function Preview({ preview, onCommit }: { preview: D; onCommit: () => Promise<vo
     <Table heads={['Area', 'Records']}>{Object.entries(preview.report.areas).map(([k, n]) => <tr key={k}><td>{AREAS[k] ?? sentence(k.replace(/-/g, ' '))}</td><td>{n as number}</td></tr>)}</Table>
     {rows.length > 0 && <><h3>Rows set aside, not imported ({rows.length})</h3><ul>{rows.map(line)}</ul></>}
     {unread.length > 0 && <><h3>Lines Lodge could not read ({unread.length})</h3><ul>{unread.map(line)}</ul></>}
-    {preview.report.missingAttachments.length > 0 && <><h3>Resumes named but missing from the package</h3><ul>{preview.report.missingAttachments.map((m: D) => <li key={m.candidate + m.file}>{m.name}: {m.file}</li>)}</ul></>}
+    {preview.report.missingAttachments.length > 0 && <><h3>Resumes named but missing from the package</h3><ul>{preview.report.missingAttachments.map((m: D, i: number) => <li key={i}>{m.name}: {m.file}</li>)}</ul></>}
     {preview.report.orphanedAttachments.length > 0 && <><h3>Files that match no candidate</h3><ul>{preview.report.orphanedAttachments.map((f: string) => <li key={f}>{f}</li>)}</ul></>}
     {preview.report.omitted.length > 0 && <><h3>Not carried over</h3><ul>{preview.report.omitted.map((o: D) => <li key={o.file}>{o.file}: {o.reason}</li>)}</ul></>}
     {preview.report.csvCoverage && <details><summary>CSV row counts and fields without a Lodge mapping</summary>
@@ -40,6 +41,9 @@ function Preview({ preview, onCommit }: { preview: D; onCommit: () => Promise<vo
           <td>{table.unmapped.length ? table.unmapped.map((field: D) => `${field.column} (${field.populated})`).join(', ') : 'None'}</td></tr>)}
       </Table>
     </details>}
+    {preview.report.journalFields?.length > 0 && <details><summary>Fields kept in the journal only</summary><ul>
+      {preview.report.journalFields.map((row: D) => <li key={row.file}>{row.file} · {row.fields.join(', ')}</li>)}
+    </ul></details>}
     {preview.report.notes.map((n: string) => <p key={n} className="hint">{n}</p>)}
     <Form label="Commit this exact preview" onSubmit={onCommit} />
   </section>
@@ -71,7 +75,7 @@ export function MoveIn({ w, mutate, reload, setNotice }: PageProps) {
       <option value="lever">Lever</option>
       <option value="greenhouse">Greenhouse</option>
     </select></label>
-    <p className="hint">{lever ? 'In Lever Visual Insights, download all rows of the Opportunities CSV. For posting descriptions and jobs without applications, ZIP it together with the Job Postings CSV.' : source === 'greenhouse' ? 'ZIP the CSV files from one Greenhouse Business Intelligence Connector S3 export.' : 'Ask Workable support for the full data export ZIP to include resumes.'} Preview the package before committing the records as hiring history.</p>
+    <p className="hint">{lever ? 'In Lever Visual Insights, download all rows of the Opportunities CSV. For posting descriptions and jobs without applications, ZIP it together with the Job Postings CSV.' : source === 'greenhouse' ? 'Upload either a Business Intelligence Connector S3 CSV ZIP or a Harvest V3 JSON ZIP assembled from one Greenhouse snapshot.' : 'Ask Workable support for the full data export ZIP to include resumes.'} Preview the package before committing the records as hiring history.</p>
     <Form key={source} label="Preview package" onSubmit={async (values, form) => {
       const f = fileFrom(form, 'package')
       if (!f) throw new Error('Choose the export file')

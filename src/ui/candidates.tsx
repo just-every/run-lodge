@@ -65,7 +65,9 @@ export function Candidates({ w, mutate, go }: PageProps) {
     <Table heads={['Name', 'Stage', 'Scorecards', 'Next step', 'Source', 'Applied for']} empty="No candidates yet.">{w.candidates.map((c: D) => {
       const apps = w.applications.filter((a: D) => a.candidate === c.id).sort((x: D, y: D) => (x.status === 'active' ? 0 : 1) - (y.status === 'active' ? 0 : 1) || lastMove(y).localeCompare(lastMove(x)))
       const a = apps[0], v = a && w.vacancies.find((x: D) => x.id === a.vacancy), done = a?.panel?.filter((p: D) => p.submitted).length ?? 0
-      return <tr key={c.id}><td><strong>{c.name}</strong><small>{[c.headline, c.email].filter(Boolean).join(' · ')}</small></td>
+      const profileResumes = a ? [] : w.documents.filter((d: D) => d.candidate === c.id && !d.application && d.kind === 'resume')
+      return <tr key={c.id}><td><strong>{c.name}</strong><small>{[c.headline, c.email].filter(Boolean).join(' · ')}</small>
+        {profileResumes.map((d: D) => <small key={d.id}><a href={`/api/lodge/download/document/${d.id}`}>{d.name}</a></small>)}</td>
         <td>{a ? <span className="stage-cell"><Status tone={a.status === 'active' ? 'good' : 'neutral'}>{a.status === 'active' ? stageName(v, a.stage) : closedLabel(a)}</Status><small>{since(lastMove(a))}</small></span> : <small>No application</small>}</td>
         <td>{a?.panel?.length ? <span className="bar"><span className="track"><i style={{ width: `${done / a.panel.length * 100}%` }} /></span>{done} of {a.panel.length}</span> : <small>None yet</small>}</td>
         <td>{a ? nextStep(w, a) : ''}</td><td>{c.source}</td>
