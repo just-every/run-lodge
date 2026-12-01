@@ -63,7 +63,9 @@ export function Interviews({ app, v, w, mutate }: { app: D; v?: D; w: D; mutate:
         <Field label={`Proposed time 1 (${zoneName()})`} name="slot1" type="datetime-local" />
         <Field label={`Proposed time 2 (${zoneName()})`} name="slot2" type="datetime-local" required={false} />
         <Field label={`Proposed time 3 (${zoneName()})`} name="slot3" type="datetime-local" required={false} />
-        {v!.interviewRooms?.length > 0 && <Field label="Room" name="room" options={v!.interviewRooms.map((name: string) => ({ value: name, label: name }))} required={false} />}
+        {v!.interviewRooms?.length > 0
+          ? <Field label="Room" name="room" options={v!.interviewRooms.map((name: string) => ({ value: name, label: name }))} required={false} />
+          : <p className="wide">Add rooms for this job under Interviewer pools in Settings to check room bookings.</p>}
         <Field label="Location or video link" name="location" required={false} />
       </Form></details>}
   </section>

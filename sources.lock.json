@@ -4531,7 +4531,7 @@
       "executable": false
     },
     "src/ui/interviews.tsx": {
-      "sha256": "20bb1b67dd04656c354a5f1f7e5928b6ae72a219a40797e478f5534c6506a8f6",
+      "sha256": "8293c4133eef181a5caa168a23a9f90c835d91599bfb954ded2c8e66b2d29c35",
       "executable": false
     },
     "src/ui/job-board.tsx": {
@@ -4879,7 +4879,7 @@
       "executable": false
     },
     "tests/booking-conflicts-browser.mjs": {
-      "sha256": "d5eda84d956831fd09a936f8d2e89ac4ee09bd7e65aeca9b98b9d086e0e55dbd",
+      "sha256": "7aa615378bc12a9ba98d2427b3cedd755e421a8523289f02dc5fe11b5fa5ac0c",
       "executable": false
     },
     "tests/booking-conflicts-flow.mjs": {
@@ -4899,7 +4899,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "90f1b6b656de9b6482c5406dbfe380718b70f23c2f58f8a278fba4a314e9e5c1",
+      "sha256": "2a04f8f53600517a42deb7772dade85df6a0cfc75b2dccf7f6fe6ed97ac6425e",
       "executable": false
     },
     "tests/bulk-invitations-browser.mjs": {

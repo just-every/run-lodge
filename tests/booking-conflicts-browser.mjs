@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict'
 import { declareRoom } from './booking-conflicts-flow.mjs'
-import { session } from './browser-journey.mjs'
+import { current } from './browser-journey.mjs'
 import { browserWidths } from './browser-widths.mjs'
 import { careersJob } from './careers-driver.mjs'
 
-export async function bookingConflictsPage(browser, { root, origin, run, ownerEmail }) {
+export async function bookingConflictsPage({ context, origin, run }) {
+  const { actor, business } = await current(context, origin)
+  const ownerEmail = actor.email
+  const wallClock = new Intl.DateTimeFormat('en-US', { timeZone: business.timeZone ?? 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const local = start => {
+    const { year, month, day, hour, minute } = Object.fromEntries(wallClock.formatToParts(new Date(start)).map(({ type, value }) => [type, value]))
+    return `${year}-${month}-${day}T${hour}:${minute}`
+  }
   const job = await careersJob((op, body) => {
     if (op === 'vacancy') return run(op, { ...body, manager: ownerEmail })
     if (op === 'request-vacancy-approval') return run(op, { ...body, approver: ownerEmail })
@@ -19,30 +26,31 @@ export async function bookingConflictsPage(browser, { root, origin, run, ownerEm
 
   for (const width of browserWidths) {
     const applicant = await candidate('Applicant awaiting booking', `booking-${width}@example.test`)
-    const owner = await session(browser, root, origin, 'owner', width), { page } = owner
+    const page = await context.newPage()
     try {
+      await page.setViewportSize({ width, height: 1000 })
       await page.goto(origin + '/app?application=' + applicant.id)
       await page.getByRole('tab', { name: 'Interviews', exact: true }).click()
       await page.getByText('Plan an interview', { exact: true }).click()
-      await page.getByLabel('Interview', { exact: true }).selectOption(job.plan[0].id)
+      await page.locator('select[name="planItem"]').selectOption(job.plan[0].id)
       await page.getByLabel('Interviewers (emails, comma separated)', { exact: true }).fill(ownerEmail)
-      const local = start => page.evaluate(start => {
-        const time = new Date(start)
-        return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-      }, start)
-      await page.getByLabel(/^Proposed time 1/).fill(await local('2099-01-05T15:15:00.000Z'))
+      await page.getByLabel(/^Proposed time 1/).fill(local('2099-01-05T15:15:00.000Z'))
       const next = width === 1440 ? '2099-01-05T15:30:00.000Z' : '2099-01-05T17:00:00.000Z'
-      await page.getByLabel(/^Proposed time 2/).fill(await local(next))
-      await page.getByLabel('Room', { exact: true }).selectOption('North room')
-      await page.getByRole('button', { name: 'Propose interview', exact: true }).click()
+      await page.getByLabel(/^Proposed time 2/).fill(local(next))
+      await page.locator('select[name="room"]').selectOption('North room')
+      const [proposed] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/command/interview')),
+        page.getByRole('button', { name: 'Propose interview', exact: true }).click(),
+      ])
+      assert.equal(proposed.status(), 200)
       const reasons = page.getByRole('list', { name: 'Booking conflicts' }).first()
       await reasons.getByText('Room North room already has a Lodge booking', { exact: true }).waitFor()
       await reasons.getByText(`Panellist ${ownerEmail} already has a Lodge booking`, { exact: true }).waitFor()
-      const confirmed = page.getByLabel('Confirmed time', { exact: true })
+      const confirmed = page.getByLabel('Confirmed time')
       assert.deepEqual(await confirmed.locator('option').evaluateAll(options => options.map(option => option.value)), ['', '1'])
       await confirmed.selectOption('1')
       await page.getByRole('button', { name: 'Schedule', exact: true }).click()
       await page.getByRole('link', { name: 'Download calendar invitation (.ics)' }).waitFor()
-    } finally { await owner.context.close() }
+    } finally { await page.close() }
   }
 }

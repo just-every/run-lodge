@@ -112,7 +112,7 @@ try {
   await takeHomePage(browser, { root, origin: server.origin, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
   await backgroundAuthorizationPage(browser, { root, origin: server.origin, evidence: resolve(evidence, 'background-authorization'), ownerEmail: (await current(owner.context, server.origin)).actor.email })
   await interviewDayPage(browser, { root, origin: server.origin, run: (op, body) => api(owner.context, server.origin, op, body), evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
-  await bookingConflictsPage(browser, { root, origin: server.origin, run: (op, body) => api(owner.context, server.origin, op, body), ownerEmail: (await current(owner.context, server.origin)).actor.email })
+  await bookingConflictsPage({ context: owner.context, origin: server.origin, run: (op, body) => api(owner.context, server.origin, op, body) })
   await cohortReportPage(browser, { root, origin: server.origin, run: (op, body) => api(owner.context, server.origin, op, body), evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
   await integrationsPage(browser, { root, origin: server.origin, run: (op, body) => api(owner.context, server.origin, op, body), evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email })
   await handoffExceptionPage(browser, { root, origin: server.origin, evidence: resolve(evidence, 'handoff-exceptions'), ownerEmail: (await current(owner.context, server.origin)).actor.email })
