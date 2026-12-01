@@ -42,7 +42,7 @@ export function markHtml(html: string, term: string) {
 }
 
 /** Genuine local decoding; unsupported/corrupt files report the failure and keep the original download. */
-export async function readDocument(bytes: ArrayBuffer, name: string, mediaType: string): Promise<Reading> {
+export async function readDocument(bytes: ArrayBuffer, name: string, mediaType: string, textOnly = false): Promise<Reading> {
   if (mediaType === 'application/pdf' || /\.pdf$/i.test(name)) {
     const pdf = await import('pdfjs-dist/legacy/build/pdf.mjs')
     pdf.GlobalWorkerOptions.workerSrc = workerUrl
@@ -50,25 +50,35 @@ export async function readDocument(bytes: ArrayBuffer, name: string, mediaType: 
     try {
       const doc = await task.promise, pages: ReadingPage[] = []
       for (let n = 1; n <= doc.numPages; n++) {
-        const page = await doc.getPage(n), viewport = page.getViewport({ scale: 1.25 })
-        const canvas = document.createElement('canvas'); canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height)
-        await page.render({ canvas, viewport }).promise
+        const page = await doc.getPage(n)
         const content = await page.getTextContent()
         const text = content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '').join('')
-        pages.push({ text, image: canvas.toDataURL('image/png') }); canvas.width = canvas.height = 0; page.cleanup()
+        if (textOnly) pages.push({ text })
+        else {
+          const viewport = page.getViewport({ scale: 1.25 })
+          const canvas = document.createElement('canvas'); canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height)
+          await page.render({ canvas, viewport }).promise
+          pages.push({ text, image: canvas.toDataURL('image/png') }); canvas.width = canvas.height = 0
+        }
+        page.cleanup()
       }
       return { pages, dispose: () => { void task.destroy() } }
     } catch (error) { await task.destroy(); throw error }
   }
   if (/\.docx$/i.test(name) || mediaType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
     const { default: mammoth } = await import('mammoth/mammoth.browser')
-    const result = await mammoth.convertToHtml({ arrayBuffer: bytes }, { externalFileAccess: false })
+    // Mammoth's raw text converter drops manual line breaks, which can join section headings to their contents.
+    const result = await mammoth.convertToHtml({ arrayBuffer: bytes }, {
+      externalFileAccess: false,
+      convertImage: textOnly ? mammoth.images.imgElement(async () => ({ src: '' })) : undefined,
+    })
     const html = readableHtml(result.value), dom = new DOMParser().parseFromString(html, 'text/html')
     for (const element of dom.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,tr')) element.append('\n')
     for (const element of dom.querySelectorAll('br')) element.replaceWith('\n')
-    return { pages: [{ html, text: dom.body.textContent ?? '' }], dispose() {} }
+    const text = dom.body.textContent ?? ''
+    return { pages: [textOnly ? { text } : { html, text }], dispose() {} }
   }
-  if (/^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(mediaType)) {
+  if (!textOnly && /^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(mediaType)) {
     const image = URL.createObjectURL(new Blob([bytes], { type: mediaType }))
     return { pages: [{ image, text: '' }], dispose: () => URL.revokeObjectURL(image) }
   }

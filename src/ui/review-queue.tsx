@@ -7,6 +7,7 @@ import { Field, Form, Status, type D } from './shared'
 import { Answers } from './questions'
 import { BlindResume } from './blind-review'
 import { EmailChoice, emailBody, reasonOptions } from './rejections'
+import { ResumeFacts } from './resumes/facts'
 
 // REVIEW-001: a job's review queue, one application at a time. People who run the job advance, reject with a
 // DISP-001 reason or skip; an assigned reviewer records yes, no or maybe for them.
@@ -29,6 +30,7 @@ export function ReviewQueue({ v, w, mutate, open }: { v: D; open: (id: string) =
     <p className="meta">{[app.source, `received ${when(app.submittedAt) || app.submittedAt}`].filter(Boolean).join(' · ')}</p>
     {app.blind ? <BlindResume app={app} /> : <>
       {resumes.length > 0 ? <p>Resume: {resumes.map((d: D) => <a key={d.id} href={`/api/lodge/download/document/${d.id}`}>{d.name}</a>)}</p> : <p className="hint">No resume on file.</p>}
+      {resumes.filter(d => d.application === app.id && !d.restricted).map(d => <ResumeFacts key={d.id} doc={d} />)}
       <DocumentViewer documents={documents} />
     </>}
     <Answers app={app} />

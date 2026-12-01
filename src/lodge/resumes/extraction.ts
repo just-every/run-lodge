@@ -1,6 +1,8 @@
 /** Literal source extraction. No model, demographic classification, ranking or inferred qualifications. */
 export interface ResumeFact { value: string; passage: string; uncertain: boolean; reason: string }
 export interface ResumeExtraction { name: ResumeFact; email: ResumeFact; phone: ResumeFact; employment: ResumeFact[]; education: ResumeFact[]; skills: ResumeFact[] }
+export const MAX_RESUME_TEXT_LENGTH = 100_000
+export const hasReadableResumeText = (source: string) => /[\p{L}]/u.test(source) && !source.includes('\0')
 const fact = (value: string, passage: string, uncertain = false, reason = ''): ResumeFact => ({ value, passage, uncertain, reason })
 const missing = (label: string) => fact('', '', true, `No ${label} found; review the original`)
 const sections: Record<string, 'employment' | 'education' | 'skills' | 'ignore'> = {
@@ -20,12 +22,12 @@ export function extractResume(source: string): ResumeExtraction {
  result.phone = contact(phones, 'phone')
  const named = lines.find(x => /^(?:full name|name)\s*:/i.test(x))
  if (named) result.name = fact(named.replace(/^(?:full name|name)\s*:\s*/i, ''), named)
- else if (lines[0] && /^[\p{L}][\p{L}\p{M} .'-]{1,159}$/u.test(lines[0]) && !sections[lines[0].toLowerCase()] && !/^(resume|curriculum vitae|cv)$/i.test(lines[0])) result.name = fact(lines[0], lines[0], true, 'First line may be a name; confirm it')
+ else if (lines[0] && /^[\p{L}][\p{L}\p{M} .'-]{1,159}$/u.test(lines[0]) && !Object.hasOwn(sections, lines[0].toLowerCase()) && !/^(resume|curriculum vitae|cv)$/i.test(lines[0])) result.name = fact(lines[0], lines[0], true, 'First line may be a name; confirm it')
  let section: keyof Pick<ResumeExtraction, 'employment' | 'education' | 'skills'> | 'ignore' = 'ignore'
  for (const line of lines) {
   const match = line.match(/^([^:]{2,60}):(?:\s*(.*))?$/)
   const heading = (match?.[1] ?? line).toLowerCase().replace(/[：:]$/, '').trim()
-  if (sections[heading]) {
+  if (Object.hasOwn(sections, heading)) {
    section = sections[heading]
    if (section !== 'ignore' && match?.[2]) result[section].push(fact(match[2], line, true, 'Literal section text; verify its meaning and dates'))
   } else if (section !== 'ignore') {
