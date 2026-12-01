@@ -68,6 +68,8 @@ export async function checkCandidateItinerary() {
     await h.command('candidate-itinerary-review', review)
     const page = await read('?zone=America%2FNew_York'), la = await read('?zone=America%2FLos_Angeles')
     assert.equal(page.status, 200); assert.equal(la.status, 200)
+    assert.match(page.text, /<h2 id="interview-notices">Interview notices<\/h2>/)
+    assert.equal([...page.text.matchAll(/Interview confirmed · Synthetic reviewed session/g)].length, 3)
     // Independently specified instants across the spring gap: no local 02:30 exists.
     for (const value of ['1:30 AM EST', '3:30 AM EDT', '11:00 AM EDT', '30 minutes', '45 minutes', '60 minutes', 'Synthetic approved interviewer', 'Safety lead']) assert.ok(page.text.includes(value), value)
     for (const value of ['10:30 PM PST', '11:30 PM PST', '8:00 AM PDT']) assert.ok(la.text.includes(value), value)

@@ -14,7 +14,7 @@ import { candidateActor, ownReceipt, ownReceipts } from '../candidate/access'
 import { recoveryUi } from '../careers/recovery-copy'
 import { load, save, signedIn } from '../core/store'
 import { businessZone } from '../core/time'
-import { Fault, requireThat } from '../core/types'
+import { Fault, requireThat, type Data } from '../core/types'
 import { translatedReceipt } from '../languages/forms'
 import { submitPrivacyRequest } from '../records/privacy'
 import { esc, formBody, page } from './public'
@@ -183,14 +183,26 @@ candidatePages.post('/candidate/receipts/:receipt/interviews/:interview', async 
 })
 
 
-for (const calendar of [false, true]) candidatePages.get('/candidate/receipts/:receipt/itinerary' + (calendar ? '/calendar.ics' : ''), async c => {
+for (const suffix of ['', '/calendar.ics', '/notices/:notice/calendar.ics']) candidatePages.get('/candidate/receipts/:receipt/itinerary' + suffix, async c => {
   const { state, actor } = await context(c)
   const { receipt, app } = ownApplication(state, actor, c.req.param('receipt') ?? '')
   const view = await ownItinerary(state, app), copy = view.copy
   const zone = c.req.query('zone') ?? 'UTC'
   requireThat(isZone(zone), 'Choose a valid time zone')
-  if (calendar) return new Response(candidateCalendar(view, zone), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="interview-itinerary.ics"', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } })
+  if (suffix) {
+    const noticeId = c.req.param('notice')
+    const notice = view.notices.find(item => item.noticeId === noticeId)
+    requireThat(suffix === '/calendar.ics' || notice, 'This page is not available', 404)
+    const calendar = notice ? { ...view, version: notice.version, at: notice.at, sessions: [notice] } : view
+    const filename = notice ? 'interview-notice.ics' : 'interview-itinerary.ics'
+    return new Response(candidateCalendar(calendar, zone), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': `attachment; filename="${filename}"`, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } })
+  }
   const path = base(receipt.id) + '/itinerary'
-  const format = (iso: string) => new Intl.DateTimeFormat(view.language, { timeZone: zone, year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso))
-  return signedPage(copy.heading, `<h1>${esc(copy.heading)}</h1><form method="get"><label>${esc(copy.zone)}<input name="zone" value="${esc(zone)}" required maxlength="80"></label><button type="submit">${esc(copy.applyZone)}</button></form><p>${esc(zone)}</p>${view.sessions.map((iv: Record<string, any>) => `<section aria-label="${esc(iv.title)}"><h2>${esc(iv.title)}</h2><p role="status">${esc(copy[iv.state])}</p><p><time datetime="${esc(iv.start)}">${esc(format(iv.start))}</time> – <time datetime="${esc(new Date(Date.parse(iv.start) + iv.durationMinutes * 60000).toISOString())}">${esc(format(new Date(Date.parse(iv.start) + iv.durationMinutes * 60000).toISOString()))}</time></p><p>${iv.durationMinutes} ${esc(copy.minutes)}</p><p>${esc(iv.location)}</p>${iv.panel.length ? `<ul>${iv.panel.map((p: Record<string, any>) => `<li>${esc(p.name)} · ${esc(p.title)}</li>`).join('')}</ul>` : ''}</section>`).join('')}<p><a href="${path}/calendar.ics?zone=${encodeURIComponent(zone)}">${esc(copy.download)}</a></p><p>${esc(copy.boundary)}</p><p><a href="${accountPath(receipt.id)}">${esc(copy.back)}</a></p>`, view.language)
+  const zoneQuery = '?zone=' + encodeURIComponent(zone)
+  const format = new Intl.DateTimeFormat(view.language, { timeZone: zone, year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+  const stamp = (iso: string) => `<time datetime="${esc(iso)}">${esc(format.format(new Date(iso)))}</time>`
+  const range = (iv: Data) => `${stamp(iv.start)} – ${stamp(new Date(Date.parse(iv.start) + iv.durationMinutes * 60000).toISOString())}`
+  const notices = view.notices.map(notice => `<article aria-labelledby="notice-${notice.noticeId}"><h3 id="notice-${notice.noticeId}">${esc(copy[notice.state])} · ${esc(notice.title)}</h3><p>${range(notice)}</p><p><a href="${path}/notices/${notice.noticeId}/calendar.ics${zoneQuery}">${esc(copy.download)}</a></p></article>`).join('')
+  const sessions = view.sessions.map((iv: Data) => `<section aria-label="${esc(iv.title)}"><h2>${esc(iv.title)}</h2><p role="status">${esc(copy[iv.state])}</p><p>${range(iv)}</p><p>${iv.durationMinutes} ${esc(copy.minutes)}</p><p>${esc(iv.location)}</p>${iv.panel.length ? `<ul>${iv.panel.map((p: Data) => `<li>${esc(p.name)} · ${esc(p.title)}</li>`).join('')}</ul>` : ''}</section>`).join('')
+  return signedPage(copy.heading, `<h1>${esc(copy.heading)}</h1><form method="get"><label>${esc(copy.zone)}<input name="zone" value="${esc(zone)}" required maxlength="80"></label><button type="submit">${esc(copy.applyZone)}</button></form><p>${esc(zone)}</p>${sessions}<p><a href="${path}/calendar.ics${zoneQuery}">${esc(copy.download)}</a></p>${notices ? `<section aria-labelledby="interview-notices"><h2 id="interview-notices">${esc(copy.noticeHeading)}</h2>${notices}</section>` : ''}<p>${esc(copy.boundary)}</p><p><a href="${accountPath(receipt.id)}">${esc(copy.back)}</a></p>`, view.language)
 })

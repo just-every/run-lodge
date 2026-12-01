@@ -22,6 +22,6 @@ export function CandidateItinerarySettings({ w, nav, mutate }: PageProps) {
       <label className="check"><input type="checkbox" name="reviewed" required /> I reviewed the exact candidate fields, language, times, durations and states shown here.</label>
     </Form>}
     {config.enabled && <Form label="Disable itinerary sharing" onSubmit={() => mutate('candidate-itinerary-review', { application: app.id, enabled: false, version: config.version })} />}
-    <p>No notices are sent. Provider calendars, video creation and delivered reminders remain separate.</p><p><a href={'/app?application=' + app.id}>Back to application</a></p>
+    <p>Lodge posts confirmations and schedule changes in the candidate’s signed-in account after review.</p><p><a href={'/app?application=' + app.id}>Back to application</a></p>
   </section>
 }
