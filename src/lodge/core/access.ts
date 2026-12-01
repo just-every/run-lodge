@@ -261,7 +261,8 @@ export function requireMember(s: State, emailAddress: string, role?: Role) {
 
 export function transcriptPermissions(s: State, a: Actor, app: Data, interview: Data) {
   const vacancy = s.get('vacancy', app.vacancy)
-  const eligible = !a.agent && !app.imported && interview.application === app.id && interview.status === 'scheduled' && !blindFor(s, a, app)
+  const eligible = !a.agent && !app.imported && interview.application === app.id && interview.status === 'scheduled'
+    && cleared(a, vacancy, 'confidential') && !blindFor(s, a, app)
   return {
     panel: eligible && onPanel(a, interview) && can(s, a, vacancy, 'scorecards'),
     candidate: eligible && managesVacancy(a, vacancy) && can(s, a, vacancy, 'contact'),

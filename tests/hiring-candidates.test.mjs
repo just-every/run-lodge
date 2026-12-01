@@ -297,6 +297,11 @@ test('Lodge hiring flows through native sessions and real D1', async t => {
       assert.ok(!visible.includes(privateText) && !visible.includes(saved.citation.quote))
     }
     assert.ok(!(await send('/api/lodge/download/vacancy/' + vacancy.id, undefined, manager)).text.includes(saved.citation.quote))
+    await cmd('vacancy-privacy', { id: vacancy.id, confidential: true, namedPeople: ['ivy@example.test'] })
+    assert.equal((await kit(ian)).transcriptReview, null, 'an earlier panel assignment does not clear a confidential job')
+    await cmd('save-transcript', { ...input, version: 3 }, ian, 403)
+    assert.equal((await kit(ivy)).transcriptReview.transcript.version, 3)
+    await cmd('vacancy-privacy', { id: vacancy.id, confidential: false })
     const ianVersion = (await kit(ian)).transcriptReview.panelDecisions.find(p => p.email === 'ian@example.test').version
     await consent(ian, 'self', 'declined', undefined, 200, ianVersion)
     assert.match((await consent(ian, 'self', 'agreed', undefined, 409, ianVersion)).error, /decision changed/)

@@ -1403,7 +1403,7 @@
       "executable": false
     },
     "src/lodge/core/access.ts": {
-      "sha256": "6ef40fd0fabe8f1172ff5300e03ecba1dc109920bd1dc1040e3a606854d31328",
+      "sha256": "cc15b698f3f24f55312e3da55ca3d2a7a10b4215c70c4e0eaf33a70695ff1f22",
       "executable": false
     },
     "src/lodge/core/blind.ts": {
@@ -5099,7 +5099,7 @@
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
-      "sha256": "6b7bbb3f04661e604b3bf3c9d82d87675cdd4230a3f9e99170cc148186b90075",
+      "sha256": "357af16066e411050ac0945a9af95b6c777908c19cf188e6f9f44a57f099250d",
       "executable": false
     },
     "tests/hiring-fixture.mjs": {
