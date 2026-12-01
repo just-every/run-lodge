@@ -39,6 +39,8 @@ export const lodgeTargets: D1TargetAdapter = {
     const native = snapshots.get(row)
     const value = native?.value ?? JSON.stringify(row.value)
     const record = 'EXISTS(SELECT 1 FROM l_records WHERE kind=? AND id=? AND revision=? AND value=?)'
+    // Resume intake can own a blob with the same ID. Only document snapshots include blob custody.
+    if (kind !== 'document') return sql(record, kind, id, row.revision, value)
     if (!row.attachment) return sql(`(${record} AND NOT EXISTS(SELECT 1 FROM l_records WHERE kind='blob' AND id=?))`, kind, id, row.revision, value, id)
     if (native?.blob) return sql(`(${record} AND EXISTS(SELECT 1 FROM l_records WHERE kind='blob' AND id=? AND revision=? AND value=?))`, kind, id, row.revision, value, id, native.blob.revision, native.blob.value)
     return sql(`(${record} AND EXISTS(SELECT 1 FROM l_records WHERE kind='blob' AND id=? AND value=?))`, kind, id, row.revision, value, id, blobJson(row))

@@ -40,7 +40,12 @@ export async function greenhouseMoveInPage(browser, { root, origin }) {
     await page.locator('tr').filter({ hasText: 'Inés Muñoz' }).getByRole('button', { name: 'Project Engineer, Rail & Transit' }).click()
     await page.getByText(/Imported from Greenhouse: source stage “Onsite, "Panel"”/).waitFor()
     await navigate('Move in')
-    await batch.getByRole('button', { name: 'Undo unchanged records' }).click()
+    const [undo] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/lodge/import/undo'),
+      batch.getByRole('button', { name: 'Undo unchanged records' }).click(),
+    ])
+    assert.equal(undo.status(), 200, await undo.text())
+    assert.equal((await undo.json()).job.state, 'undone')
     await batch.getByText('Undone', { exact: true }).waitFor()
     assert.ok(!(await current(context, origin)).candidates.some(c => c.imported?.source === 'greenhouse'))
     await batch.getByRole('button', { name: 'Details' }).click()

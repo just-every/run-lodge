@@ -309,6 +309,8 @@ test('MIG-001 Greenhouse S3 snapshot imports linked recruiting history once, wit
     await h.command('business', BUSINESS)
     const admin = await h.member('hiring-admin@example.test', ['admin'])
     const moveIn = (op, data, cookie = h.owner) => h.send('/api/lodge/import/' + op, data, cookie)
+    const resumeText = 'Original resume awaiting a native intake review.'
+    const intake = await h.command('resume-upload', { file: { name: 'pending.txt', mediaType: 'text/plain', base64: Buffer.from(resumeText).toString('base64') } })
     const count = async () => (await h.db.prepare("SELECT (SELECT COUNT(*) FROM l_records WHERE kind <> 'audit') + (SELECT COUNT(*) FROM ik_jobs) AS n").first()).n
     const before = await count()
 
@@ -448,6 +450,9 @@ test('MIG-001 Greenhouse S3 snapshot imports linked recruiting history once, wit
     assert.deepEqual((await h.state()).candidates.map(c => [c.id, c.email]), [[person.id, 'ines.corrected@example.test']])
     assert.deepEqual((await h.state()).vacancies, [])
     assert.deepEqual((await h.state()).applications, [])
+    const original = await h.send('/api/lodge/download/resume-intake/' + intake.id, undefined, h.owner)
+    assert.equal(original.status, 200)
+    assert.equal(original.text, resumeText, 'undo preserves the unrelated native upload and original')
     const afterUndoRepeat = await moveIn('commit', { ...upload, fingerprint: afterPolicyChange.value.plan.fingerprint })
     assert.equal(afterUndoRepeat.status, 200, afterUndoRepeat.text)
     assert.equal(afterUndoRepeat.value.job.state, 'undone')

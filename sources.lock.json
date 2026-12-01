@@ -1803,7 +1803,7 @@
       "executable": false
     },
     "src/lodge/move-in/target.ts": {
-      "sha256": "e22a44476ece070263d9e4951f85b093d080caa22a97e81aec5ea5402c8f5873",
+      "sha256": "ff519ccff975c3b9df7aa8527dd3a9efa68aa549475ac1902f1fe34fbde96927",
       "executable": false
     },
     "src/lodge/move-in/types.ts": {
@@ -5287,7 +5287,7 @@
       "executable": false
     },
     "tests/greenhouse-move-in-browser.mjs": {
-      "sha256": "9d5178c9c9431f8305d02396ae9e97674253c4637025baf37aac5d59ccf9a95a",
+      "sha256": "29f5024ee1bbb2843dd6592037df215846e415b92581fb3ef44c859f8333672e",
       "executable": false
     },
     "tests/handoff-exception-browser.mjs": {
@@ -5407,7 +5407,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "33959d58d8f9419fb4f773d73dfc0c534471be01c694103174e3929019d89f17",
+      "sha256": "ba0157f2ae2c86395c8e9679d58ce5e2dc55e7b20b541805adb1018e448181ab",
       "executable": false
     },
     "tests/notify-driver.mjs": {
