@@ -1,6 +1,6 @@
 {
   "version": "0.1.3",
-  "publicReleaseNotes": "The signed-in workspace, portals, agent door, browser title and staff email subjects use the company name from src/branding.json, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.161.",
+  "publicReleaseNotes": "The signed-in workspace, portals, agent door, browser title and staff email subjects use the company name from src/branding.json, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.161. Owner sign-in mail now goes through the managed Business relay on an unchanged deploy: deploy.json declares MAIL_RELAY_URL, and the deploy asks the Business for the relay sender.",
   "previousVersion": "0.1.2",
   "migrations": [],
   "breaking": false,
