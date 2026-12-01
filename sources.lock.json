@@ -5435,7 +5435,7 @@
       "executable": false
     },
     "tests/portability-cli.mjs": {
-      "sha256": "f3e1d7e6e30890e844425c3aea741eea2327dea0899777a9382d4fe5dbda139d",
+      "sha256": "b595cc2c5449cb31e133752a001d49ced5d624892ba22135e748753503300e66",
       "executable": false
     },
     "tests/portability.test.mjs": {
