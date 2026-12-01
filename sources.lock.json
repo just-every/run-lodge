@@ -4915,7 +4915,7 @@
       "executable": false
     },
     "tests/candidate-update-browser.mjs": {
-      "sha256": "822ef764eb4832bd1133a49fc3e4a2943dee9e2637b5ec94c97548806df0ffee",
+      "sha256": "f1c087cb59ac9d05b4539d7d44a47302ee4fd26214f954d5197b1f1c5fbfd8b7",
       "executable": false
     },
     "tests/candidate-update-flow.mjs": {

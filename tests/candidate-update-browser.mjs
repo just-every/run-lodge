@@ -92,7 +92,7 @@ export async function candidateUpdatePage(browser, { root, origin, evidence, own
     assert.equal((await context.request.get(origin + '/api/lodge/download/message/' + message.id)).status(), 409)
     await capture('candidate-update-accepted-unsent')
     await overdueLink.click()
-    await page.getByRole('heading', { name: active.candidate.name, exact: true }).waitFor()
+    await page.getByRole('heading', { name: active.candidate.name, exact: true, level: 2 }).waitFor()
     await page.getByRole('tab', { name: 'Decisions', exact: true }).click()
     await page.getByRole('heading', { name: message.subject, exact: false }).waitFor()
     // The existing approval door stays distinct from accepting the agent's proposal.
