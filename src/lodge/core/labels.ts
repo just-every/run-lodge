@@ -1,6 +1,7 @@
 // How a vacancy's stored keys read to people, in the workspace and on the application pages.
 export const WORK_MODES: Record<string, string> = { onsite: 'On site', hybrid: 'Hybrid', remote: 'Remote' }
 export const EMPLOYMENT_TYPES: Record<string, string> = { 'full-time': 'Full-time', 'part-time': 'Part-time', contract: 'Contract', temporary: 'Temporary' }
+export const JOB_BOARDS = ['Indeed', 'LinkedIn Jobs', 'ZipRecruiter'] as const
 /** "Design · Columbus, OH · Hybrid · Full-time"; a work mode the location already names ("Remote, US") is not repeated. */
 export function vacancyFacts(v: { department?: string; location?: string; workMode?: string; employmentType?: string }, withDepartment = true) {
   const mode = v.workMode && (WORK_MODES[v.workMode] ?? v.workMode)

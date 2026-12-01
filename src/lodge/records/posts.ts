@@ -2,11 +2,13 @@ import { payProblems, publicPay } from './pay-transparency'
 import { publishRecoveryUi } from '../careers/recovery-copy'
 import { requireTranslation, translationReady, translationSource, languageTag } from '../languages/posts'
 import { canonical } from '../core/types'
+import { JOB_BOARDS } from '../core/labels'
 import type { State } from '../core/state'
 import { requireCan, requireManages } from '../core/access'
 import { list, now, oneOf, optionalText, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { publicPosting } from './intake'
 import { attachable } from './questions'
+import { approvedNow } from './approvals'
 
 // ATTR-012: one job carries several job posts. Each post has its own title,
 // description, locations (drawn from the job's approved offices), extra
@@ -125,6 +127,33 @@ export function listings(s: State, destination: Destination): Listing[] {
 
 export const listingBySlug = (s: State, destination: Destination, slug: string) => listings(s, destination).find(l => l.slug === slug) ?? null
 export const listingById = (s: State, destination: Destination, id: string) => listings(s, destination).find(l => l.id === id) ?? null
+
+export interface ApplicationLink { id: string; board: typeof JOB_BOARDS[number]; campaign: string; path: string }
+
+/** Make a shareable link for a board and campaign on one approved hosted post. */
+export async function createApplicationLink(s: State, a: Actor, b: Data) {
+  const v = live(s, a, b.vacancy)
+  const posts: Data[] = v.posts ?? []
+  const post = posts.find(p => p.id === b.post)
+  requireThat(post, 'Post not found', 404)
+  requireThat(listingBySlug(s, 'careers', post.slug)?.post?.id === post.id, 'Publish this post on the hosted careers page first', 409)
+  requireThat(await approvedNow(s, 'vacancy', v), 'Get the job’s current terms approved before creating a link', 409)
+  const board = oneOf(b.board, JOB_BOARDS, 'Job board')
+  const campaign = text(b.campaign, 'Campaign name', 120)
+  const links: ApplicationLink[] = post.applicationLinks ?? []
+  const existing = links.find(l => l.board === board && l.campaign === campaign)
+  if (existing) return existing
+  const id = uid()
+  const link: ApplicationLink = { id, board, campaign, path: `/jobs/${post.slug}?via=${id}` }
+  s.put('vacancy', v.id, { ...v, posts: posts.map(p => p.id === post.id ? { ...p, applicationLinks: [...links, link] } : p) })
+  s.audit(a, 'post-application-link-created', 'vacancy:' + v.id, { post: post.id, link: id, board, campaign })
+  return link
+}
+
+/** Only a link issued for the current public post can set hosted attribution. */
+export function trackedApplicationLink(listing: Listing, id: string): ApplicationLink | undefined {
+  return listing.post?.applicationLinks?.find((link: ApplicationLink) => link.id === id)
+}
 
 /** The job as one listing shows it: the post's title, description and locations over the job's shared terms. */
 export function shownJob(s: State, l: Listing): Data {

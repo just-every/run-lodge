@@ -32,7 +32,7 @@ import { blindIdentity, blindReview } from './records/blind-review'
 import { business, member } from './records/people'
 import { close, kit, plan, privacy, publish, requestOpening, requestVacancyApproval, rubric, stages, unpublish, vacancy } from './records/vacancies'
 import { closeOpening, editOpening } from './records/openings'
-import { jobPost, postStatus, postTranslation } from './records/posts'
+import { createApplicationLink, jobPost, postStatus, postTranslation } from './records/posts'
 import { jobQuestions, question } from './records/questions'
 import { deleteOrg, department, memberOrg, office } from './records/org'
 import { applyRule, approveAutoReject, decideRuleMatches, previewRule, screeningRule } from './records/rules'
@@ -87,6 +87,7 @@ export type Command = (s: State, a: Actor, b: Data) => Data | Promise<Data>
  */
 export const commands: Record<string, Command> = {
   'review-job-posting': reviewJobPosting,
+  'post-application-link': createApplicationLink,
   'handoff-policy': configureHandoff, 'handoff-progress': updateHandoff,
   'candidate-update-policy': configureCandidateUpdates,
   'sourcing-brief': sourcingBrief,

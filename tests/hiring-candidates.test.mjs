@@ -766,6 +766,75 @@ test('Candidate intake, job setup and reviewed bulk flows through real HTTP and 
     assert.equal(report.external.hires, report.funnel.hired - report.internal.moves, 'external hires leave out internal moves')
   })
 
+  await t.test('ATTR-002 tracked job-board applications keep their campaign through form errors and replay', async () => {
+    const office = await cmd('office', { name: 'Milwaukee, WI' })
+    const job = await cmd('vacancy', { title: 'Warehouse lead', officeId: office.id, headcount: 1, manager: 'morgan@example.test', compensation: RANGE }, manager)
+    await cmd('rubric', { id: job.id, criteria: RUBRIC }, manager)
+    await cmd('interview-plan', { id: job.id, plan: [{ name: 'Floor walk', stageName: 'Interview', durationMinutes: 30 }] }, manager)
+    await approve((await cmd('request-vacancy-approval', { id: job.id, approver: 'parker@example.test' }, manager)).id)
+    const published = await cmd('publish', { id: job.id }, manager)
+    const post = (await cmd('job-post', { vacancy: job.id, title: 'Warehouse lead — Milwaukee', locations: [office.id], destinations: ['careers'] }, manager)).posts[0]
+    const campaign = 'Spring & summer hiring'
+    const linkInput = { vacancy: job.id, post: post.id, board: 'ZipRecruiter', campaign }
+    const create = (input, cookie = manager) => send('/api/lodge/command/post-application-link', input, cookie)
+    assert.equal((await create(linkInput)).status, 409, 'a draft post cannot be shared')
+    await cmd('post-status', { vacancy: job.id, post: post.id, status: 'live' }, manager)
+    assert.equal((await create(linkInput, ivy)).status, 403, 'only staff who manage the post can create links')
+    assert.equal((await create({ ...linkInput, board: 'Unknown board' })).status, 400)
+    const link = await cmd('post-application-link', linkInput, manager)
+    assert.equal((await cmd('post-application-link', linkInput, manager)).path, link.path, 'creating the same campaign again returns its saved link')
+    const other = await cmd('post-application-link', { ...linkInput, campaign: 'Autumn hiring' }, manager)
+    assert.notEqual(other.path, link.path)
+    const storedPost = (await state(manager)).vacancies.find(v => v.id === job.id).posts[0]
+    assert.deepEqual(storedPost.applicationLinks.map(x => x.path), [link.path, other.path])
+
+    const page = await send(link.path + '&utm_campaign=edited')
+    assert.equal(page.status, 200)
+    assert.ok(page.text.includes(post.title))
+    const fieldsFrom = html => ({
+      noticeVersion: html.match(/name="noticeVersion" value="(\d+)"/)[1],
+      submissionKey: html.match(/name="submissionKey" value="([^"]+)"/)[1],
+    })
+    const actionFrom = html => html.match(/<form method="post" enctype="multipart\/form-data" action="([^"]+)"/)[1]
+    const body = (fields, consent = 'yes') => {
+      const form = new FormData()
+      for (const [k, v] of Object.entries({ ...fields, name: 'Lee Stone', email: 'lee.zip@example.test', consent })) form.set(k, v)
+      return form
+    }
+    assert.equal(actionFrom(page.text), link.path)
+    const invalid = await send(actionFrom(page.text), body(fieldsFrom(page.text), ''))
+    assert.equal(invalid.status, 400)
+    assert.match(invalid.text, /Confirm you have read the privacy notice/)
+    assert.equal(actionFrom(invalid.text), link.path)
+    assert.deepEqual(fieldsFrom(invalid.text), fieldsFrom(page.text))
+    const submitPath = actionFrom(invalid.text), submission = body(fieldsFrom(invalid.text))
+    const receipt = await send(submitPath, submission)
+    const replay = await send(submitPath, submission)
+    assert.deepEqual([receipt.status, replay.status], [200, 200])
+    const receiptCode = html => html.match(/LDG-[0-9A-F]{8}/)?.[0]
+    assert.ok(receiptCode(receipt.text))
+    assert.equal(receiptCode(replay.text), receiptCode(receipt.text))
+    assert.equal((await send(other.path, submission)).status, 409, 'a replay cannot switch campaigns')
+    assert.equal((await send(`/jobs/${published.slug}?via=${link.id}`, submission)).status, 404)
+    assert.equal((await send(`/jobs/${post.slug}?via=unknown`)).status, 404)
+
+    await cmd('post-status', { vacancy: job.id, post: post.id, status: 'paused' }, manager)
+    assert.equal((await send(link.path)).status, 404)
+    assert.equal((await send(link.path, submission)).status, 404, 'a paused post refuses even an exact replay')
+    assert.equal((await send(link.path, body({ ...fieldsFrom(page.text), submissionKey: 'new-attempt-after-pause' }))).status, 404)
+    const { applications, sources } = await state(manager)
+    const apps = applications.filter(a => a.vacancy === job.id)
+    assert.deepEqual(apps.map(a => [a.source, a.post, a.applicationLink, a.campaign]), [
+      ['ZipRecruiter', post.id, link.id, { utm_source: 'ziprecruiter', utm_campaign: campaign }],
+    ])
+    assert.ok(sources.some(x => x.name === 'ZipRecruiter' && x.type === 'job-board' && x.automatic))
+    const report = await send('/api/lodge/reports/sources', undefined, manager)
+    assert.equal(report.status, 200)
+    assert.deepEqual(report.value.byCampaign.map(r => [r.name, r.type, r.campaign, r.applications, r.hires]), [['ZipRecruiter', 'job-board', campaign, 1, 0]])
+    const outsider = await h.member('other-recruiter@example.test', ['manager'], 'Other Recruiter')
+    assert.deepEqual((await send('/api/lodge/reports/sources', undefined, outsider)).value.byCampaign, [])
+  })
+
   await t.test('ATTR-012 several posts per job: each post lists with its own title and approved locations on its destinations; applications land on the one job with the post; pausing, an unapproved location and closing the job', async () => {
     const offices = (await state()).offices, denver = offices.find(o => o.name === 'Denver, CO'), aurora = offices.find(o => o.name === 'Aurora, CO')
     const boulder = await cmd('office', { name: 'Boulder, CO' })

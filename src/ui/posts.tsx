@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { JOB_BOARDS } from '../lodge/core/labels'
+import type { ApplicationLink } from '../lodge/records/posts'
 import { PostTranslation } from './post-translation'
 import type { PageProps } from './app'
 import { when } from './format'
@@ -33,6 +36,34 @@ function PostForm({ v, w, post, mutate }: { v: D; w: D; post?: D; mutate: PagePr
   </Form>
 }
 
+function TrackedLinks({ v, post, mutate }: { v: D; post: D; mutate: PageProps['mutate'] }) {
+  const [status, setStatus] = useState('')
+  const links: ApplicationLink[] = post.applicationLinks ?? []
+  return <section aria-label="Tracked application links">
+    <h4>Tracked application links</h4>
+    <p className="hint">Copy a link to share on the job board. Applications through the link count toward its campaign.</p>
+    <Form label="Create tracked link" reset onSubmit={x => mutate('post-application-link', { vacancy: v.id, post: post.id, board: x.board, campaign: x.campaign })}>
+      <Field label="Job board" name="board" options={JOB_BOARDS.map(board => ({ value: board, label: board }))} />
+      <Field label="Campaign name" name="campaign" />
+    </Form>
+    {links.length > 0 && <Table heads={['Job board', 'Campaign', 'Application link']}>{links.map(link => {
+      const url = new URL(link.path, window.location.origin).href
+      return <tr key={link.id}><td>{link.board}</td><td>{link.campaign}</td><td>
+        <input type="url" aria-label={`Application link for ${link.board}, ${link.campaign}`} value={url} readOnly onFocus={e => e.currentTarget.select()} />
+        <button type="button" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(url)
+            setStatus(`Copied the ${link.board} link for ${link.campaign}.`)
+          } catch {
+            setStatus('Select the application link and copy it manually.')
+          }
+        }}>Copy link</button>
+      </td></tr>
+    })}</Table>}
+    <p role="status">{status}</p>
+  </section>
+}
+
 export function Posts({ v, w, mutate }: { v: D } & Pick<PageProps, 'w' | 'mutate'>) {
   const posts: D[] = v.posts ?? []
   const live = !v.imported && v.status !== 'closed'
@@ -54,6 +85,7 @@ export function Posts({ v, w, mutate }: { v: D } & Pick<PageProps, 'w' | 'mutate
         <Form label="Close post" compact onSubmit={() => mutate('post-status', { vacancy: v.id, post: p.id, status: 'closed' })} />
       </div>
       <PostForm v={v} w={w} post={p} mutate={mutate} />
+      {p.status === 'live' && v.status === 'open' && v.approvedNow && !v.confidential && !v.internalOnly && p.destinations.includes('careers') && v.permissions?.includes('settings') && <TrackedLinks v={v} post={p} mutate={mutate} />}
       {v.jobPostingSettings?.some((x: D) => x.post === p.id) && <p><a href={'/app?settings=job-posting#job-posting-' + p.id}>Structured listing settings</a></p>}
       {p.language !== 'en' && <PostTranslation v={v} w={w} post={p} mutate={mutate} />}
     </details>)}

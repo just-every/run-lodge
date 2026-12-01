@@ -1,7 +1,7 @@
 import { browserWidths } from './browser-widths.mjs'
 // ATTR-012 in a browser: the people who run a job add a post with its own title
 // and one of the job's approved offices, put it live, and the careers page lists
-// the post in place of the job, at each width.
+// the post in place of the job. ATTR-002 adds a clipboard link to that post.
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { current, session } from './browser-journey.mjs'
@@ -19,7 +19,9 @@ export async function postsPage(browser, { root, origin, run, offices, evidence 
   await run('publish', { id: job.id })
   for (const width of browserWidths) {
     const title = `Yard hand — ${offices[1].name} ${width}`
+    const campaign = `Summer crew ${width}`
     const owner = await session(browser, root, origin, 'owner', width)
+    let shareUrl
     try {
       const page = owner.page
       await page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name: 'Vacancies', exact: true }).click()
@@ -31,8 +33,19 @@ export async function postsPage(browser, { root, origin, run, offices, evidence 
       await add.getByLabel(offices[1].name, { exact: true }).check()
       await add.getByRole('button', { name: 'Add post' }).click()
       await posts.getByText(`Change post “${title}”`).click()
-      await posts.locator('details', { has: page.getByText(`Change post “${title}”`) }).getByRole('button', { name: 'Go live' }).click()
+      const edit = posts.locator('details', { has: page.getByText(`Change post “${title}”`) })
+      await edit.getByRole('button', { name: 'Go live' }).click()
       await posts.locator('tr', { hasText: title }).getByText('live', { exact: true }).waitFor()
+      const links = edit.getByRole('region', { name: 'Tracked application links' })
+      await links.getByLabel('Job board', { exact: true }).selectOption('ZipRecruiter')
+      await links.getByLabel('Campaign name').fill(campaign)
+      await links.getByRole('button', { name: 'Create tracked link' }).click()
+      const url = links.getByLabel(`Application link for ZipRecruiter, ${campaign}`)
+      await owner.context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
+      await links.getByRole('button', { name: 'Copy link' }).click()
+      await links.getByRole('status').filter({ hasText: 'Copied the ZipRecruiter link' }).waitFor()
+      shareUrl = await page.evaluate(() => navigator.clipboard.readText())
+      assert.equal(shareUrl, await url.inputValue())
       const { scroll, inner } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }))
       assert.ok(scroll <= inner + 1, `job posts at ${width}: no sideways scrolling (${scroll} > ${inner})`)
       await page.screenshot({ path: join(evidence, `job-posts-${width}.png`), fullPage: true })
@@ -46,6 +59,9 @@ export async function postsPage(browser, { root, origin, run, offices, evidence 
       await page.getByRole('heading', { name: title }).waitFor()
       assert.ok((await page.textContent('main')).includes(offices[1].name), 'the post shows its own office')
       await page.screenshot({ path: join(evidence, `job-post-page-${width}.png`), fullPage: true })
+      await page.goto(shareUrl)
+      await page.getByRole('heading', { name: title }).waitFor()
+      assert.equal(await page.locator('form').getAttribute('action'), shareUrl.slice(origin.length))
     } finally { await visitor.close() }
   }
   return job

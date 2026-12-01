@@ -18,8 +18,8 @@ import { load, save } from '../core/store'
 import type { State } from '../core/state'
 import { Fault, bytesToBase64, requireThat, type Data } from '../core/types'
 import { MAX_DOCUMENT_BYTES } from '../records/documents'
-import { APPLICATIONS_PER_HOUR, APPLICATION_PAGE, MONITORING_OPTIONS, interviewByToken, submit, type Door } from '../records/intake'
-import { listingBySlug, listings, shownJob } from '../records/posts'
+import { APPLICATIONS_PER_HOUR, APPLICATION_PAGE, MONITORING_OPTIONS, interviewByToken, submit, trackedApplicationDoor, type Door } from '../records/intake'
+import { listingBySlug, listings, shownJob, trackedApplicationLink } from '../records/posts'
 import { RESUME_TYPES, countAttempt } from '../records/job-board'
 import { candidateAvailability } from '../records/interviews'
 import { jobForm } from '../records/questions'
@@ -197,13 +197,16 @@ publicPages.get('/jobs/:slug', async c => {
   const s = await load(c.env.DB)
   const l = listingBySlug(s, 'careers', c.req.param('slug'))
   if (!l) return notFound()
+  const via = c.req.query('via')
+  const link = via === undefined ? undefined : trackedApplicationLink(l, via)
+  if (via !== undefined && !link) return notFound()
   const shown = shownJob(s, l)
   const reviewed = await currentJobPosting(s, l)
   const structured = reviewed ? `<script type="application/ld+json">${safeStructuredJson(jobPostingData(s, l, reviewed, runtimeBindings(c.env).AUTH_ORIGIN))}</script>` : ''
   const details = reviewed ? `<section aria-label="Reviewed listing details"><h2>Listing details</h2><p>${esc(reviewed.employerName)} · <a href="${esc(reviewed.employerUrl)}">Employer website</a></p><p>Posted ${esc(reviewed.datePosted)} · Listing expires ${esc(reviewed.validThrough)}</p>${reviewed.addresses.map((x: Data) => `<p>${esc(s.get('office', x.officeId).name)}: ${esc([x.streetAddress, x.addressLocality, x.addressRegion, x.postalCode, x.addressCountry].join(', '))}</p>`).join('')}${l.v.workMode === 'remote' ? `<p>Remote applicant countries: ${esc(reviewed.applicantCountries.join(', '))}</p>` : ''}</section>` : ''
   const alternatives = listings(s, 'careers').filter(x => x.v.id === l.v.id)
   const languages = alternatives.length > 1 ? `<nav aria-label="${esc(shown.language && shown.language !== 'en' ? uiCopy(l.post!).language : 'Language')}">${alternatives.map(x => `<a href="/jobs/${esc(x.slug)}" lang="${esc(x.post?.language ?? 'en')}">${esc(new Intl.DisplayNames([x.post?.language ?? 'en'], { type: 'language' }).of(x.post?.language ?? 'en'))}</a>`).join(' · ')}</nav>` : ''
-  return page(shown.title, structured + languages + form({ ...shown, customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), undefined, undefined, cpraFor(s, l)) + details, 200, undefined, shown.language ?? 'en')
+  return page(shown.title, structured + languages + form({ ...shown, customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }, s.get('business', 'main'), '', {}, jobForm(s, l.v, l.post), link?.path, undefined, cpraFor(s, l)) + details, 200, undefined, shown.language ?? 'en')
 })
 
 publicPages.post('/jobs/:slug', c => apply(c, APPLICATION_PAGE))
@@ -225,6 +228,10 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
   // ATTR-012: the slug names the job's own page or one of its live posts on this destination.
   const l = listingBySlug(s, embed ? 'embed' : 'careers', c.req.param('slug') ?? '')
   if (!l) return embed ? page('Not found', '<h1>This role is not available</h1>', 404, embed) : notFound()
+  const via = embed ? undefined : c.req.query('via')
+  const link = via === undefined ? undefined : trackedApplicationLink(l, via)
+  if (via !== undefined && !link) return notFound()
+  const action = embed?.action ?? link?.path
   const v = s.get('vacancy', l.v.id)
   const data = await formBody(c)
   const values: Data = Object.fromEntries([...data.entries()].filter(([, x]) => typeof x === 'string'))
@@ -239,7 +246,7 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
     const resume = await upload(data.get('resume'))
     // A resume restored from a saved draft is held to the same type and size rules as one chosen just now.
     if (resume) requireThat(RESUME_TYPES[resume.name.split('.').pop()?.toLowerCase() ?? ''] !== undefined, `Resumes may be ${Object.keys(RESUME_TYPES).join(', ')} files`)
-    const { receipt, accommodationContact } = await submit(s, v, { ...values, noticeVersion: values.noticeVersion, cpraNoticeVersion: values.cpraNoticeVersion, consent: values.consent, resume, answers: given, customValues: submittedCustomFields(v, values) } as any, door, l.post)
+    const { receipt, accommodationContact } = await submit(s, v, { ...values, noticeVersion: values.noticeVersion, cpraNoticeVersion: values.cpraNoticeVersion, consent: values.consent, resume, answers: given, customValues: submittedCustomFields(v, values) } as any, link ? trackedApplicationDoor(link) : door, l.post)
     const copy = receipt.language !== 'en' ? uiCopy(l.post!) : SOURCE_UI
     const code = await receiptRecoveryCode(s, receipt, copy)
     await save(c.env.DB, s, null)
@@ -247,7 +254,7 @@ export async function apply(c: C, door: Door, embed?: { ancestors: string[]; act
   } catch (error) {
     if (!(error instanceof Fault)) throw error
     const shown: Data = { ...shownJob(s, l), customSchema: l.v.customSchema, stages: l.v.stages, slug: l.slug }
-    return page(shown.title, form(shown, s.get('business', 'main'), error.message, values, questions, embed?.action, embed?.hidden, cpraFor(s, l)), error.status, embed, shown.language ?? 'en')
+    return page(shown.title, form(shown, s.get('business', 'main'), error.message, values, questions, action, embed?.hidden, cpraFor(s, l)), error.status, embed, shown.language ?? 'en')
   }
 }
 

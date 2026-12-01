@@ -8,6 +8,7 @@ import { inCalifornia, requireCpraNotice } from './privacy'
 import { answers, type Answer } from './questions'
 import { evaluate } from './rules'
 import { ensureSource } from './sources'
+import type { ApplicationLink } from './posts'
 
 // Flow 3: the public application page. The applicant sees the privacy notice
 // and accommodation contact; each submission records the notice version and
@@ -20,11 +21,16 @@ export const APPLICATIONS_PER_HOUR = 60
 
 /**
  * The door an application came through: the source it records, the intake path
- * SCREEN-002 rules name, the CRM-008 entry the door keeps, and for the board API
- * (ATTR-009) its campaign and the rule that one email applies to a job once.
+ * SCREEN-002 rules name, the CRM-008 entry the door keeps, and its campaign when
+ * present. The board API (ATTR-009) also limits one email to one application per job.
  */
-export interface Door { source: string; path: string; entry: string; campaign?: Data; oncePerJob?: boolean }
+export interface Door { source: string; path: string; entry: string; campaign?: Data; applicationLink?: string; oncePerJob?: boolean }
 export const APPLICATION_PAGE: Door = { source: 'Application page', path: 'Careers page', entry: 'Application page' }
+
+export function trackedApplicationDoor(link: ApplicationLink): Door {
+  return { ...APPLICATION_PAGE, source: link.board, entry: link.board, applicationLink: link.id,
+    campaign: { utm_source: link.board.toLowerCase().replaceAll(' ', '-'), utm_campaign: link.campaign } }
+}
 
 export interface Submission { submissionKey?: unknown; name: unknown; email: unknown; phone?: unknown; location?: unknown; coverNote?: unknown; noticeVersion: unknown; cpraNoticeVersion?: unknown; consent: unknown; talentPool?: unknown; accommodation?: unknown; monitoring?: unknown; customValues?: Data; resume?: { name: string; mediaType: string; base64: string } | null; answers?: Record<string, Answer> }
 
@@ -57,8 +63,9 @@ function likelySpamReasons(s: State, vacancy: Data, address: string, fingerprint
 export async function submit(s: State, vacancy: Data, input: Submission, door: Door = APPLICATION_PAGE, post: Data | null = null) {
   requireTranslation(s, vacancy, post)
   const submissionKey = input.submissionKey ? text(input.submissionKey, 'Submission key', 100) : ''
+  requireThat(!door.applicationLink || submissionKey, 'Reload the application form before submitting', 409)
   const submissionId = submissionKey ? await sha256(canonical({ vacancy: vacancy.id, post: post?.id ?? '', path: door.path, submissionKey })) : ''
-  const submissionDigest = submissionId ? await sha256(canonical(input)) : ''
+  const submissionDigest = submissionId ? await sha256(canonical(door.applicationLink ? { input, applicationLink: door.applicationLink } : input)) : ''
   const previous = submissionId ? s.find('application-submission', submissionId) : null
   if (previous) {
     requireThat(previous.digest === submissionDigest, 'This submission changed; reload the application form', 409)
@@ -77,7 +84,7 @@ export async function submit(s: State, vacancy: Data, input: Submission, door: D
   // SCREEN-001: each answer keeps the question version the applicant was shown.
   const answered = answers(s, vacancy, input.answers ?? {}, post)
   const talentPool = input.talentPool === 'yes'
-  ensureSource(s, door.entry, 'careers-site')
+  ensureSource(s, door.entry, door.applicationLink ? 'job-board' : 'careers-site')
   // ATTR-009: one email applies to a job once through the board API. A repeat adds
   // no application; it gets its own receipt and is recorded on the earlier one, so
   // the answer never tells a caller whether that email applied before.
@@ -90,7 +97,7 @@ export async function submit(s: State, vacancy: Data, input: Submission, door: D
   const coverNote = optionalText(input.coverNote, 'Cover note', 8000)
   const fingerprint = await sha256(canonical({ name: fields.name.toLowerCase().replace(/\s+/g, ' '), phone: fields.phone.replace(/\D/g, ''), coverNote, resume: input.resume?.base64 ?? null }))
   const likelySpam = likelySpamReasons(s, vacancy, fields.email, fingerprint)
-  const application = startApplication(s, null, candidate, vacancy, door.source, { language: post?.language ?? 'en', ...(post?.translation?.ui ? { languageUi: post.translation.ui } : {}), coverNote, fingerprint, customValues: input.customValues ?? {}, ...(cpra ? { cpraNoticeVersion: cpra.version } : {}), ...(post ? { post: post.id, postTitle: post.title } : {}), ...(door.campaign ? { campaign: door.campaign } : {}), ...(likelySpam.length ? { likelySpam: { reasons: likelySpam, at: now() } } : {}) })
+  const application = startApplication(s, null, candidate, vacancy, door.source, { language: post?.language ?? 'en', ...(post?.translation?.ui ? { languageUi: post.translation.ui } : {}), coverNote, fingerprint, customValues: input.customValues ?? {}, ...(cpra ? { cpraNoticeVersion: cpra.version } : {}), ...(post ? { post: post.id, postTitle: post.title } : {}), ...(door.campaign ? { campaign: door.campaign } : {}), ...(door.applicationLink ? { applicationLink: door.applicationLink } : {}), ...(likelySpam.length ? { likelySpam: { reasons: likelySpam, at: now() } } : {}) })
   if (input.resume) await stored('resume', () => storeDocument(s, { candidate: candidate.id, application: application.id, name: input.resume!.name, mediaType: input.resume!.mediaType, base64: input.resume!.base64, kind: 'resume', source: door.source }))
   if (answered.length) {
     for (const x of answered) if (x.type === 'file') {
