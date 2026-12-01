@@ -6,17 +6,37 @@ import { suspendOwnedWork } from '../enterprise/work'
 
 // The business's hiring settings and the people who can work in Lodge.
 
+const MIN_RETENTION_DAYS = 30
+const MAX_RETENTION_DAYS = 3650
+const retentionIsSet = (days: number) => Number.isSafeInteger(days) && days >= MIN_RETENTION_DAYS && days <= MAX_RETENTION_DAYS
+
+export function requireApplicantSettings(s: State) {
+  const business = s.find('business', 'main')
+  const notice = business?.notices?.at(-1)
+  const missing: string[] = []
+  if (!notice?.text?.trim()) missing.push('applicant privacy notice')
+  if (!business?.accommodationContact?.trim()) missing.push('accommodation contact')
+  if (!retentionIsSet(business?.retentionDays)) missing.push('applicant data retention period')
+  requireThat(business && notice && !missing.length, `Ask the owner to set the following under People → Business before publishing: ${missing.join(', ')}.`, 409)
+  return notice
+}
+
 export function business(s: State, a: Actor, b: Data) {
   requireThat(a.owner, 'Only the owner can change business settings', 403)
   const current = s.find('business', 'main')
-  const notice = text(b.privacyNotice, 'Applicant privacy notice', 20000)
-  const notices: Data[] = current?.notices ?? []
+  const notice = optionalText(b.privacyNotice, 'Applicant privacy notice', 20000)
+  const contact = optionalText(b.accommodationContact, 'Accommodation contact', 300)
+  const days = b.retentionDays == null || b.retentionDays === '' ? null : integer(b.retentionDays, 'Applicant data retention period in days', MIN_RETENTION_DAYS, MAX_RETENTION_DAYS)
+  const notices: Data[] = [...(current?.notices ?? [])]
+  requireThat(notice || !notices.at(-1)?.text?.trim(), 'Applicant privacy notice is required')
+  requireThat(contact || !current?.accommodationContact?.trim(), 'Accommodation contact is required')
+  requireThat(days !== null || !retentionIsSet(current?.retentionDays), 'Applicant data retention period is required')
   // Each wording change is a new notice version; submissions record the version they saw.
-  if (notices.at(-1)?.text !== notice) notices.push({ version: notices.length + 1, text: notice, at: now() })
+  if (notice && notices.at(-1)?.text !== notice) notices.push({ version: notices.length + 1, text: notice, at: now() })
   const record = s.put('business', 'main', {
     name: text(b.name, 'Business name', 120),
-    accommodationContact: text(b.accommodationContact, 'Accommodation contact', 300),
-    retentionDays: integer(b.retentionDays, 'Retention period in days', 30, 3650),
+    accommodationContact: contact,
+    retentionDays: days,
     jurisdiction: optionalText(b.jurisdiction, 'Jurisdiction note', 500),
     // Every time Lodge shows or writes (interviews, history, receipts) reads in this zone, wherever it is opened.
     timeZone: zone(b.timeZone),

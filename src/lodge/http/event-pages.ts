@@ -6,7 +6,7 @@ import { MAX_DOCUMENT_BYTES } from '../records/documents'
 import { REGISTRATIONS_PER_HOUR, eventByToken, selfRegister } from '../records/events'
 import { countAttempt } from '../records/job-board'
 import { cpraNotice, inCalifornia } from '../records/privacy'
-import { cpraSection, esc, formBody, page, sameOrigin } from './public'
+import { cpraSection, esc, formBody, page, privacyNoticeHtml, sameOrigin } from './public'
 
 // CRM-009: the page an attendee opens from the event's QR code. Plain HTML that
 // works without JavaScript, every field labelled, the current privacy notice and
@@ -34,7 +34,7 @@ ${field('phone', 'Phone (optional)', 'tel', 'autocomplete="tel"')}
 <label>What work interests you (optional)<textarea name="interests" rows="3" maxlength="1000">${esc(values.interests)}</textarea></label>
 <label>Resume or a photo of it (optional, up to 1 MB)<input name="resume" type="file" accept=".pdf,.doc,.docx,.txt,.rtf,.odt,image/*"></label>
 <label class="trap" aria-hidden="true">Leave this empty<input name="website" type="text" tabindex="-1" autocomplete="off"></label>
-<details><summary>Privacy notice (version ${esc(notice.version)})</summary>${esc(notice.text).split(/\n{2,}/).map(p => `<p>${p}</p>`).join('')}</details>
+<details><summary>Privacy notice (version ${esc(notice.version)})</summary>${privacyNoticeHtml(notice.text)}</details>
 <input type="hidden" name="noticeVersion" value="${esc(notice.version)}">
 ${cpra ? cpraSection(cpra) : ''}
 <label><input type="checkbox" name="noticeShown" value="yes" required> I have read privacy notice version ${esc(notice.version)}${cpra ? ` and California notice version ${esc(cpra.version)}` : ''}.</label>
@@ -47,8 +47,9 @@ eventPages.get('/events/:token', async c => {
   const s = await load(c.env.DB)
   let e: Data
   try { e = eventByToken(s, c.req.param('token')) } catch { return notFound() }
-  if (e.status !== 'open') return closed()
-  return page(e.name, form(e, s.get('business', 'main'), '', {}, inCalifornia(s, e) ? cpraNotice(s) : null))
+  const business = s.find('business', 'main')
+  if (e.status !== 'open' || !business?.notices?.at(-1)?.text?.trim() || !business.retentionDays) return closed()
+  return page(e.name, form(e, business, '', {}, inCalifornia(s, e) ? cpraNotice(s) : null))
 })
 
 eventPages.post('/events/:token', async c => {
@@ -62,7 +63,8 @@ eventPages.post('/events/:token', async c => {
   const s = await load(c.env.DB)
   let e: Data
   try { e = eventByToken(s, c.req.param('token')) } catch { return notFound() }
-  if (e.status !== 'open') return closed()
+  const business = s.find('business', 'main')
+  if (e.status !== 'open' || !business?.notices?.at(-1)?.text?.trim() || !business.retentionDays) return closed()
   const data = await formBody(c)
   const values: Data = Object.fromEntries([...data.entries()].filter(([, x]) => typeof x === 'string'))
   if (typeof values.website === 'string' && values.website.trim()) return page('Not accepted', '<h1>That did not go through</h1><p role="alert">This field must stay empty.</p>', 400)
@@ -74,6 +76,6 @@ eventPages.post('/events/:token', async c => {
     return page('Registered', `<h1>Thank you, you are registered</h1><p>${esc(e.name)} · ${esc(e.date)}</p><p>Your details are kept under privacy notice version ${esc(noticeVersion)}. A recruiter will be in touch if a role fits.</p>`)
   } catch (error) {
     if (!(error instanceof Fault)) throw error
-    return page(e.name, form(e, s.get('business', 'main'), error.message, values, inCalifornia(s, e) ? cpraNotice(s) : null), error.status)
+    return page(e.name, form(e, business, error.message, values, inCalifornia(s, e) ? cpraNotice(s) : null), error.status)
   }
 })

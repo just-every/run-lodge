@@ -45,7 +45,7 @@ import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { command, freePort, fresh, report, start } from './browser-runtime.mjs'
+import { command, setup, freePort, fresh, report, start } from './browser-runtime.mjs'
 import { api, current, journey, screens, session } from './browser-journey.mjs'
 import { careersPage, careersSite, embedFallback, embedPage, embedRefused } from './board-page.mjs'
 import { offersPage } from './offer-driver.mjs'
@@ -76,7 +76,7 @@ try {
   const root = first.root
   await command(root, ['install'])
   const port = await freePort()
-  await command(root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--non-interactive'])
+  await setup(root, port)
   await command(root, ['check', '--profile', 'first-party'])
   await command(root, ['describe'])
   server = await start(root, port)
@@ -98,6 +98,7 @@ try {
   await owner.page.getByLabel('Business name').fill('Example Builders')
   await owner.page.getByLabel('Accommodation contact', { exact: false }).fill('adjustments@example.test')
   await owner.page.getByLabel('Applicant privacy notice', { exact: false }).fill('We use your application only to assess you for this role and keep it for one year.')
+  await owner.page.getByLabel('Applicant data retention period', { exact: false }).fill('365')
   await owner.page.getByRole('button', { name: 'Save business settings' }).click()
   await owner.page.getByRole('heading', { name: 'Example Builders' }).waitFor()
   await owner.page.screenshot({ path: join(evidence, 'owner-overview-1440.png'), fullPage: true })
@@ -205,7 +206,7 @@ try {
   await server.close(); server = undefined
 
   // Setup again keeps everything; the production build serves with the same boundary.
-  await command(root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--non-interactive'])
+  await setup(root, port)
   await command(root, ['build'])
   server = await start(root, port, 'preview')
   assert.equal((await fetch(server.origin + '/health')).status, 200)
@@ -243,7 +244,7 @@ try {
   await command(second.root, ['import', '--input', 'exports/damaged.rer', '--yes'], { expected: 2 })
   await copyFile(join(root, 'exports/lodge.rer'), join(second.root, 'exports/lodge.rer'))
   await command(second.root, ['import', '--input', 'exports/lodge.rer', '--yes'])
-  await command(second.root, ['setup', '--owner-email', 'owner@example.test', '--port', String(secondPort), '--non-interactive'])
+  await setup(second.root, secondPort)
   server = await start(second.root, secondPort)
   browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] })
   const restored = await session(browser, second.root, server.origin, 'owner', 1440)
