@@ -11,6 +11,16 @@ export function onlineReferencesOpen(app: Data, vacancy: Data) {
   return app.status === 'active' && !app.imported && vacancy.status !== 'closed'
 }
 
+function applicationReactivation(app: Data) {
+  return app.unmarkedSpam?.at(-1)?.unmarkedAt > (app.reopenedAt ?? '')
+    ? app.unmarkedSpam.at(-1).unmarkedAt
+    : app.reopenedAt
+}
+
+export function currentReferenceLink(app: Data, referee: Data) {
+  return !!referee.invite?.hash && referee.invite.reactivatedAt === applicationReactivation(app)
+}
+
 export function canManageOnlineReferences(s: State, a: Actor, app: Data, vacancy: Data) {
   return !a.agent && !app.imported && !blindFor(s, a, app) && canSeeApplication(s, a, app)
     && managesVacancy(a, vacancy) && can(s, a, vacancy, 'contact')
@@ -63,7 +73,7 @@ export async function issueReferenceLink(s: State, a: Actor, b: Data) {
   const days = integer(b.days ?? REFERENCE_LINK_DAYS, 'Link lifetime in days', 1, 30)
   const expiresAt = new Date(Date.now() + days * 86_400_000).toISOString()
   const token = uid() + uid()
-  const invite = { hash: await sha256(token), expiresAt }
+  const invite = { hash: await sha256(token), expiresAt, reactivatedAt: applicationReactivation(app) }
   s.put('reference-request', request.id, {
     ...request, referees: request.referees.map((r: Data) => r.id === referee.id ? { ...r, invite } : r),
   })
@@ -77,9 +87,9 @@ export async function referenceInvitation(s: State, id: string, token: string) {
   const referee = request?.referees.find((r: Data) => r.invite?.hash === hash)
   requireThat(request && referee, 'This reference link is unavailable', 404)
   requireThat(!s.find('reference-record', referee.id), 'Your reference has already been submitted', 409)
-  requireThat(Date.now() < Date.parse(referee.invite.expiresAt), 'This reference link has expired', 410)
   const app = s.get('application', request.application)
-  requireThat(onlineReferencesOpen(app, s.get('vacancy', app.vacancy)), 'This reference link is no longer accepting answers', 410)
+  requireThat(currentReferenceLink(app, referee) && onlineReferencesOpen(app, s.get('vacancy', app.vacancy)), 'This reference link is no longer accepting answers', 410)
+  requireThat(Date.now() < Date.parse(referee.invite.expiresAt), 'This reference link has expired', 410)
   const form = s.get('reference-questionnaire', app.id).versions.find((v: Data) => v.version === request.questionnaireVersion)
   requireThat(form, 'This reference link is unavailable', 404)
   return { app, referee, form }
@@ -91,10 +101,11 @@ export function submitReference(s: State, invitation: Awaited<ReturnType<typeof 
   data.delete('consent')
   requireThat([...data.keys()].length === form.questions.length, 'Answer exactly the questionnaire')
   const answers = referenceAnswers(form, Object.fromEntries(data))
+  const submittedAt = now()
   const version = {
     version: 1, questionnaireVersion: form.version, method: 'online-submission',
     referee: { name: referee.name, email: referee.email, relationship: referee.relationship },
-    nominatedWithConsentAt: referee.consentRecordedAt, at: now(), answers,
+    nominatedWithConsentAt: referee.consentRecordedAt, consentConfirmedAt: submittedAt, at: submittedAt, answers,
   }
   s.put('reference-record', referee.id, { application: app.id, candidate: app.candidate, versions: [version] })
   s.audit(null, 'reference-answers-submitted', 'application:' + app.id, { referee: referee.id, questionnaireVersion: form.version })

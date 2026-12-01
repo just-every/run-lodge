@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "53392f02abadd4cc882183bbbfb3feb965fe7a5792bfa3e6b15a2ae707792a71",
+      "sha256": "ead774a8487228e2374dcfe18d0de1281beb393163d51e35c44886a04573712b",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3f85e6b8f1d8a1bb327861460676f474b7d6e8686c465ae832340d85a28cf318",
+      "sha256": "3f912fbff7c1b8fc8bfe5e9eb33ab15d3c730715f36960cc42c5a700f01bcf7e",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "133e70a7efe2200bc94fc6c8fa0c20b3298b58920c46c41fe91cf2b0b64914ac",
+      "sha256": "b997274b927802331908cf5a9526c53e351693544de8ada52ac105f69092aeeb",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -971,7 +971,11 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "7f8871f34f18f854b753bae3286c64b48f4279d9a5f0fefe4fb1512e22540a44",
+      "sha256": "b2d7d9c9acb35afe4b1d9a10937ec3730a9b79eff9b2d90a40acbc9188a8d04e",
+      "executable": false
+    },
+    "scripts/installer/reference-policy.mjs": {
+      "sha256": "fd8038675c1c26346c68a557c8341a512e0b3d3737d672d008c120925028c89f",
       "executable": false
     },
     "scripts/installer/referral-policy.mjs": {
@@ -1755,7 +1759,7 @@
       "executable": false
     },
     "src/lodge/records/candidates.ts": {
-      "sha256": "7af191b741e91a745c95053d34dab32f0bf2861838837463ac0bcee4845f05bc",
+      "sha256": "f603a0f9c0dbb01395134ed4e4528dd0d7f6f4ff214b019c29f9308ef3a2a645",
       "executable": false
     },
     "src/lodge/records/capture.ts": {
@@ -1899,7 +1903,7 @@
       "executable": false
     },
     "src/lodge/references/online.ts": {
-      "sha256": "3069944b8039e42ee6cbbf70bfe599a156426f544043a5edd5c56fe725f88df0",
+      "sha256": "4630c2880a34059700b5cca94902df959361dafc558403385519d15a734c6867",
       "executable": false
     },
     "src/lodge/references/records.ts": {
@@ -1907,7 +1911,7 @@
       "executable": false
     },
     "src/lodge/references/views.ts": {
-      "sha256": "94696908f6944b9c777ac79838f2a3d4fa8433937155dcf87e25cb4414ec570e",
+      "sha256": "53d7bde9bafccc1676bf3adc70fb7da7c69030219ff891ab1e7cc8151fc97fd7",
       "executable": false
     },
     "src/lodge/referrals/access.ts": {
@@ -4663,7 +4667,7 @@
       "executable": false
     },
     "src/ui/references.tsx": {
-      "sha256": "c2dd9c5fcbfc7da5fc3ea7f07ac8596cc4985cf595320581bd3defb3eb4deec3",
+      "sha256": "e5502cd41b60c341b604a3a9ff152c5d7711a329a90aead6bf191ce08330cc0a",
       "executable": false
     },
     "src/ui/referrals.tsx": {
@@ -5227,7 +5231,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "a13a68b803fc890c821d8b41b8e277378980edb0f150a31cf06aac5a9349b2ac",
+      "sha256": "818201dea565effa251fe1e9683ec1bf0b954cbb9488d85441503fdc5979c48c",
       "executable": false
     },
     "tests/posts-page.mjs": {
@@ -5247,7 +5251,7 @@
       "executable": false
     },
     "tests/reference-flow.mjs": {
-      "sha256": "1cab9499e80bee5468af37a0a0f6905083702f2f7f568d941917c308c4957ad8",
+      "sha256": "2a3f6d143531594522c6f6201a55259ecc3df0decc450eee1634f0906c5a4caf",
       "executable": false
     },
     "tests/referrals-driver.mjs": {

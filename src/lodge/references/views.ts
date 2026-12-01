@@ -2,7 +2,7 @@ import type { State } from '../core/state'
 import { can, managesVacancy } from '../core/access'
 import { requireThat, type Actor, type Data } from '../core/types'
 import { canReadReference } from './records'
-import { canManageOnlineReferences, onlineReferencesOpen } from './online'
+import { canManageOnlineReferences, currentReferenceLink, onlineReferencesOpen } from './online'
 
 export function referenceView(s: State, a: Actor, visible: Set<string>) {
   const tasks: Data[] = [], configurations: Data[] = [], questionnaires: Data[] = [], records: Data[] = [], editable: string[] = []
@@ -21,6 +21,7 @@ export function referenceView(s: State, a: Actor, visible: Set<string>) {
         application: appId, questionnaireVersion: request.questionnaireVersion, requestedAt: request.requestedAt, open,
         referees: request.referees.map((r: Data) => ({
           id: r.id, name: r.name, email: r.email, relationship: r.relationship, expiresAt: r.invite?.expiresAt,
+          needsNewLink: !!r.invite && (!open || !currentReferenceLink(app, r)),
           submitted: !!s.find('reference-record', r.id),
         })),
       })

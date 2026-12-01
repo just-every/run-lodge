@@ -38,7 +38,7 @@ function OnlineReferences({ app, w, mutate }: { app: D; w: D; mutate: PageProps[
       {request.referees.map((referee: D) => <section key={referee.id}>
         <h4>{referee.name}</h4>
         <p>{referee.email} · {referee.relationship}</p>
-        <p>{referee.submitted ? 'Submitted' : referee.expiresAt ? (Date.parse(referee.expiresAt) <= Date.now() ? 'Link expired ' : 'Link expires ') + when(referee.expiresAt) : 'No link created'}</p>
+        <p>{referee.submitted ? 'Submitted' : referee.needsNewLink ? 'Previous link is no longer active' : referee.expiresAt ? (Date.parse(referee.expiresAt) <= Date.now() ? 'Link expired ' : 'Link expires ') + when(referee.expiresAt) : 'No link created'}</p>
         {request.open && !referee.submitted && <ReferenceLink application={app.id} referee={referee} mutate={mutate} />}
       </section>)}
     </>}

@@ -1,6 +1,6 @@
 import { authorizationReview, authorizationPath } from './background-authorization-flow.mjs'
 import { structuredListings } from './office-job-posting-flow.mjs'
-import { seedTakeHome, file as assessmentFile, original as assessmentOriginal } from './take-home-flow.mjs'
+import { form as formFields, seedTakeHome, file as assessmentFile, original as assessmentOriginal } from './take-home-flow.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -73,8 +73,26 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   await src.command('background-authorization-review', authorizationReview(assessment.app))
   const authorizationAnswer = { version: 1, responseId: 'synthetic-lodge-archived-agreement', action: 'agreed', agreement: true }
   assert.equal((await src.send(authorizationPath(assessment.receipt), authorizationAnswer, assessment.cookie)).status, 303)
+  const referenceApp = assessment.app.id, account = '/candidate/receipts/' + assessment.receipt.id + '/account/references'
+  const question = 'Describe this person’s work on your team'
+  await src.command('reference-questionnaire', { application: referenceApp, version: 0, questions: [question], roles: ['owner'] })
+  await src.command('reference-request', { application: referenceApp, stage: assessment.app.stage })
+  for (const name of ['Answered', 'Pending']) {
+   assert.equal((await src.send(account, formFields({ name, email: name.toLowerCase() + '@example.test', relationship: 'Supervisor', consent: 'yes' }), assessment.cookie)).status, 303)
+  }
+  const referenceBefore = (await src.state()).references.requests.find(r => r.application === referenceApp)
+  const [answeredReferee, pendingReferee] = referenceBefore.referees
+  const answeredLink = await src.command('reference-link', { application: referenceApp, referee: answeredReferee.id })
+  const pendingLink = await src.command('reference-link', { application: referenceApp, referee: pendingReferee.id })
+  const answer = 'Synthetic archive reference evidence'
+  const referenceForm = await src.send(answeredLink.path)
+  assert.equal(referenceForm.status, 200)
+  const questionId = /<textarea name="([^"]+)"/.exec(referenceForm.text)[1]
+  assert.equal((await src.send(answeredLink.path, formFields({ [questionId]: answer, consent: 'yes' }))).status, 200)
+  assert.equal((await src.send(pendingLink.path)).status, 200)
   const assessmentSurvivor = (await src.command('candidate', { name: 'Synthetic merged assessment applicant', email: assessment.person.email, source: 'Direct', consentBasis: 'manual' })).candidate
   await src.command('review-duplicate', { keep: assessmentSurvivor.id, other: assessment.person.id, decision: 'merge', reason: 'Synthetic same person' })
+  const referenceResponse = (await src.state()).references.records.find(r => r.id === answeredReferee.id)
   const people=[]
   for (const name of ['Lineage A','Lineage B','Lineage C','Deleted person']) people.push((await src.command('candidate',{name,source:'Direct',consentBasis:'manual'})).candidate)
   const [a,b,c,deleted]=people
@@ -94,6 +112,10 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   const records = []
   for await (const record of readArchive(await service.exports.download(exportId))) records.push(record)
   const originalItems = records.filter(r => r.kind === 'part').flatMap(p => p.items)
+  const archiveReference = originalItems.find(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === 'reference-request' && i.row.id === referenceApp)
+  const archivedRequest = JSON.parse(archiveReference.row.value)
+  assert.equal(archivedRequest.candidate, assessmentSurvivor.id)
+  assert.deepEqual(archivedRequest.referees.map(r => r.invite), [{ expiresAt: answeredLink.expiresAt }, { expiresAt: pendingLink.expiresAt }])
   assert.equal(records[0].tables.some(t => t.name === 'l_app_credentials'), false)
   assert.equal(JSON.stringify(records).includes(appToken), false)
   assert.equal(JSON.stringify(records).includes(appHash), false)
@@ -117,6 +139,10 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   }
   const removeAgency = (items, kind, id) => items.splice(items.findIndex(i => i.kind === 'row' && i.table === 'l_records' && i.row.kind === kind && i.row.id === id), 1)
   const mutations = [
+   ['missing reference questionnaire', (_d,_b,items) => removeAgency(items, 'reference-questionnaire', referenceApp)],
+   ['reference request linked to another candidate', (_d,_b,items) => changeAgency(items, 'reference-request', referenceApp, { candidate: candidate.id })],
+   ['response detached from its nomination', (_d,_b,items) => changeAgency(items, 'reference-request', referenceApp, { referees: archivedRequest.referees.slice(1) })],
+   ['restored reference link credential', (_d,_b,items) => changeAgency(items, 'reference-request', referenceApp, { referees: archivedRequest.referees.map(r => ({ ...r, invite: { ...r.invite, hash: 'a'.repeat(64) } })) })],
    ['missing listing post', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { post: 'missing-post' })],
    ['missing listing reviewer', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { reviewedBy: 'missing-reviewer' })],
    ['active restored listing review', (_d,_b,items) => changeAgency(items, 'job-posting-review', listingReview.id, { enabled: true })],
@@ -215,6 +241,16 @@ test('LDG-015 actual seed restore policy rejects broken records and lineage befo
   assert.equal((await target.imports.status(id)).phase, 'complete')
   // The restored owner is the same person and signs in with an ordinary emailed link.
   const owner = await dst.signIn('owner@example.test')
+  const restoredReferences = (await dst.state(owner)).references
+  assert.deepEqual(restoredReferences.records.find(r => r.id === answeredReferee.id), referenceResponse)
+  const restoredRequest = restoredReferences.requests.find(r => r.application === referenceApp)
+  assert.deepEqual(restoredRequest.referees.map(r => [r.id, r.submitted, r.needsNewLink]), [
+   [answeredReferee.id, true, true], [pendingReferee.id, false, true],
+  ])
+  assert.equal((await dst.send(pendingLink.path)).status, 404)
+  assert.equal((await dst.send(pendingLink.path, formFields({ [questionId]: answer, consent: 'yes' }))).status, 404)
+  const reissued = await dst.command('reference-link', { application: referenceApp, referee: pendingReferee.id }, owner)
+  assert.equal((await dst.send(reissued.path)).status, 200)
   const restoredListing = (await dst.state(owner)).vacancies.find(v => v.id === vacancy.id).jobPostingSettings.find(x => x.post === listingPost.id)
   assert.equal(restoredListing.review.enabled, false, 'restored metadata is historical until fresh human review')
   assert.equal(restoredListing.review.metadata.addresses[0].streetAddress, '100 Synthetic Street')

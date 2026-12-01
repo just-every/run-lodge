@@ -230,6 +230,7 @@ export async function checkOnlineReferences(t) {
   const response = records[0].versions[0]
   assert.deepEqual(response.referee, first)
   assert.deepEqual([response.method, response.questionnaireVersion, response.answers[0].answer], ['online-submission', 1, answer])
+  assert.equal(response.consentConfirmedAt, response.at)
   assert.equal((await state(recruiter)).references.records.find(r => r.id === supervisor.id).versions[0].answers[0].answer, answer)
   for (const who of [ivy, ian]) {
     assert.equal((await send(exportPath, undefined, who)).status, 404)
@@ -247,8 +248,15 @@ export async function checkOnlineReferences(t) {
   const replacement = await issue(colleague, 7)
   await cmd('move', { application, to: 'withdrawn', closeReason: 'other-offer', reason: 'Candidate withdrew' }, recruiter)
   assert.equal((await send(replacement.path, submission())).status, 410, 'a closed application no longer accepts references')
+  await h.setTime(new Date(Date.parse(expiring.expiresAt) + 60_000).toISOString())
+  await cmd('reopen', { application, to: stage, reason: 'Candidate returned' }, recruiter)
+  assert.equal((await send(replacement.path)).status, 410, 'reopening never reactivates an old link')
+  assert.equal((await state(recruiter)).references.requests.find(r => r.application === application).referees.find(r => r.id === colleague.id).needsNewLink, true)
+  const reissued = await issue(colleague, 7)
+  assert.equal((await send(reissued.path)).status, 200)
+  await cmd('move', { application, to: 'withdrawn', closeReason: 'other-offer', reason: 'Candidate withdrew again' }, recruiter)
   const erased = await send('/api/lodge/delete-candidate', { candidate: before.candidate, confirm: name, reason: 'Applicant asked' }, owner)
   assert.equal(erased.status, 200)
   assert.deepEqual([erased.value.counts['reference-request'], erased.value.counts['reference-record']], [1, 1])
-  assert.equal((await send(replacement.path)).status, 404)
+  assert.equal((await send(reissued.path)).status, 404)
 }
