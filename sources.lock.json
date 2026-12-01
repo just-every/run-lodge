@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1519b168de6031a9ab480b15c8ee28c625ce9efffc7b961a872c71fd31afabe5",
+      "sha256": "fc7dfe7a996b5d6317346eef582020403c94e78232376bb378d986f67901f24c",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a5cbbe31cc3b9e3d67d1689cf0d33d805cfcb851f8b997b3484111f4c7e034f0",
+      "sha256": "ff918928ac8ed6c05cb22f2867a0f4dcc97a0b2ae840c50238557e81a302d0ed",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "12bbd4c94fb8f123531e4a255c2ad0dba013f2008015befaa0a4f42d9782657a",
+      "sha256": "f648e3cf1d8e186d60e9f8551fbfbdf978eb07ef6c81e227a93570e2d805186f",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -4951,7 +4951,7 @@
       "executable": false
     },
     "tests/cohort-report-browser.mjs": {
-      "sha256": "fb796c45da816666c0216acd19aa7ed2da84cf53b4b7a5d6a40818d979a286ff",
+      "sha256": "97ae6ad0a736eaa407f047637396107e34b0a7e20a68bfd27d4dcbde1e9af233",
       "executable": false
     },
     "tests/cohort-report-flow.mjs": {
