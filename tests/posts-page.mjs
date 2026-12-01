@@ -37,7 +37,7 @@ export async function postsPage(browser, { root, origin, run, offices, evidence 
       await edit.getByRole('button', { name: 'Go live' }).click()
       await posts.locator('tr', { hasText: title }).getByText('live', { exact: true }).waitFor()
       const links = edit.getByRole('region', { name: 'Tracked application links' })
-      await links.getByLabel('Job board', { exact: true }).selectOption('ZipRecruiter')
+      await links.getByLabel('Job board').selectOption('ZipRecruiter')
       await links.getByLabel('Campaign name').fill(campaign)
       await links.getByRole('button', { name: 'Create tracked link' }).click()
       const url = links.getByLabel(`Application link for ZipRecruiter, ${campaign}`)

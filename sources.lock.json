@@ -5227,7 +5227,7 @@
       "executable": false
     },
     "tests/posts-page.mjs": {
-      "sha256": "a9b4f5eb47ac3c3d364a3ddc4dd46de995489268eb5830fb6aece1db76c5371d",
+      "sha256": "d09ef66b0304c051e67b0bd27cc7dc69433903e637f6257079e0489184079dbe",
       "executable": false
     },
     "tests/README.md": {
