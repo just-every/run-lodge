@@ -36,6 +36,7 @@ test('Company first run opens an employer careers page and a private, reviewable
     ['business-created', 'careers-brand-updated', 'vacancy-created'])
 
   const draft = first.vacancies[0]
+  assert.deepEqual(draft.compensation, company.vacancies[0].compensation)
   await h.command('rubric', { id: draft.id, criteria: [{ name: 'Diagnosis', description: 'Explains a repair from fault to test.' }] })
   await h.command('interview-plan', { id: draft.id, plan: [{ name: 'Repair review', stageName: 'Interview' }] })
   const approval = await h.command('request-vacancy-approval', { id: draft.id, approver: first.actor.email })
@@ -70,4 +71,30 @@ test('Company first run opens an employer careers page and a private, reviewable
   assert.match(later.text, /Bench Technician/)
   assert.doesNotMatch(later.text, /A later setup answer|northline\.example/)
   assert.deepEqual((await records()).results, saved)
+})
+
+test('Company vacancy pay preserves the value of a currency with no fractional units', async t => {
+  const company = {
+    name: 'Northline Japan', timeZone: 'Asia/Tokyo', currency: 'JPY',
+    vacancies: [{ name: 'Bench Technician', location: 'Tokyo', headcount: 1,
+      compensation: { currency: 'JPY', min: 3600000, max: 4200000, period: 'year' } }],
+  }
+  const h = await harness({ bindings: {
+    TEST_FIRST_RUN: JSON.stringify(company),
+    APPLICANT_PRIVACY_NOTICE: 'We keep applications for 120 days.',
+    ACCOMMODATION_CONTACT: 'access@northline.example',
+    APPLICANT_RETENTION_DAYS: '120',
+  } })
+  t.after(() => h.close())
+  const state = await h.state()
+  const [draft] = state.vacancies
+  assert.deepEqual(draft.compensation, { currency: 'JPY', min: 360000000, max: 420000000, period: 'year' })
+  await h.command('rubric', { id: draft.id, criteria: [{ name: 'Diagnosis', description: 'Explains a repair from fault to test.' }] })
+  await h.command('interview-plan', { id: draft.id, plan: [{ name: 'Repair review', stageName: 'Interview' }] })
+  const approval = await h.command('request-vacancy-approval', { id: draft.id, approver: state.actor.email })
+  await h.command('decide-approval', { id: approval.id, decision: 'approved', reason: 'Reviewed pay range', version: approval.version })
+  const open = await h.command('publish', { id: draft.id })
+  const listing = await h.send('/jobs/' + open.slug)
+  assert.equal(listing.status, 200)
+  assert.match(listing.text, /JPY[\s\u00a0]3,600,000–JPY[\s\u00a0]4,200,000/)
 })

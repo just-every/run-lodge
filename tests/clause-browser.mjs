@@ -2,11 +2,12 @@ import { browserWidths } from './browser-widths.mjs'
 // Narrow committed journeys for builder landings; the full fresh-install journey remains in browser.mjs.
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
-import { mkdir, rm } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { fresh, command, setup, freePort, start } from './browser-runtime.mjs'
 import { api, applicantSettingsJourney, current, journey, session } from './browser-journey.mjs'
 import { BUSINESS } from './harness.mjs'
+import { readDevKey, signInAs } from '../src/modules/operator-auth/dev/sign-in-as.mjs'
 
 const { chromium } = await import(process.env.LODGE_PLAYWRIGHT_MODULE ? pathToFileURL(resolve(process.env.LODGE_PLAYWRIGHT_MODULE)).href : '@playwright/test')
 const evidence = resolve(process.env.LODGE_EVIDENCE ?? '.cache/clause-browser')
@@ -14,17 +15,57 @@ await mkdir(evidence, { recursive: true })
 const clone = await fresh()
 let server, browser
 try {
-  await command(clone.root, ['install'])
-  const port = await freePort()
+  browser = await chromium.launch({ headless: true, executablePath: process.env.LODGE_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'] })
   if (process.argv.includes('LDG-003')) {
-    const missing = await command(clone.root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--non-interactive'], { expected: 3 })
-    for (const name of ['APPLICANT_PRIVACY_NOTICE', 'ACCOMMODATION_CONTACT', 'APPLICANT_RETENTION_DAYS']) {
-      assert.match(missing, new RegExp(`Missing or invalid active setup fields:[^\n]*\\b${name}\\b`))
+    const companyClone = await fresh()
+    let companyServer
+    try {
+      await command(companyClone.root, ['install'])
+      const companyPort = await freePort()
+      const company = { name: 'Northline Fixture Works', timeZone: 'America/Vancouver', currency: 'CAD',
+        about: 'We build repairable lighting fixtures.', vacancies: [{ name: 'Bench Technician', headcount: 0 }] }
+      await mkdir(join(companyClone.root, '.cache'), { recursive: true })
+      const answers = '.cache/company-answers.json'
+      const writeAnswers = () => writeFile(join(companyClone.root, answers), JSON.stringify({ OWNER_EMAIL: 'owner@example.test', company }), { mode: 0o600 })
+      const args = ['setup', '--port', String(companyPort), '--answers', answers, '--non-interactive']
+      await writeAnswers()
+      const refused = await command(companyClone.root, args, { expected: 1 })
+      assert.match(refused, /HTTP 400 \(invalid_company_setup\)/)
+      assert.doesNotMatch(refused, /RER_SETUP_READY/)
+      company.vacancies[0].headcount = 1
+      await writeAnswers()
+      await command(companyClone.root, args)
+      companyServer = await start(companyClone.root, companyPort)
+      const { origin } = companyServer
+      const jobs = await fetch(origin + '/jobs')
+      assert.equal(jobs.status, 200)
+      const listing = await jobs.text()
+      assert.match(listing, /Open roles at Northline Fixture Works/)
+      assert.match(listing, /We build repairable lighting fixtures\./)
+      assert.doesNotMatch(listing, /Bench Technician/)
+      const key = await readDevKey(companyClone.root)
+      const login = await signInAs({ origin, key, as: 'owner', returnTo: '/app' })
+      const owner = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+      try {
+        await owner.addCookies(login.cookies.map(cookie => ({ ...cookie, url: origin })))
+        const page = await owner.newPage()
+        await page.goto(origin + '/app')
+        assert.equal(new URL(page.url()).pathname, '/app')
+        await page.getByRole('navigation', { name: 'Workspace' }).waitFor()
+        const state = await current(owner, origin)
+        assert.equal(state.business.name, company.name)
+        assert.equal(state.business.retentionDays, null)
+        assert.deepEqual(state.vacancies.map(job => [job.title, job.status, job.headcount]), [['Bench Technician', 'draft', 1]])
+      } finally { await owner.close() }
+    } finally {
+      await companyServer?.close()
+      await rm(companyClone.root, { recursive: true, force: true })
     }
   }
+  await command(clone.root, ['install'])
+  const port = await freePort()
   await setup(clone.root, port)
   server = await start(clone.root, port)
-  browser = await chromium.launch({ headless: true, executablePath: process.env.LODGE_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'] })
   const owner = await session(browser, clone.root, server.origin, 'owner', 1440)
   try {
     const run = (op, body, context = owner.context) => api(context, server.origin, op, body)

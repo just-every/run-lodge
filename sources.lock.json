@@ -791,7 +791,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "15e8ccfc940c57dd56f984c2cb2f7cb00d350e0747689261621289006f908111",
+      "sha256": "158fa74778693d857504349ad36e702943bb2e39f3aee8b78cd6678ba3bfda98",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1575,7 +1575,7 @@
       "executable": false
     },
     "src/lodge/first-run.ts": {
-      "sha256": "be6ef2b58af478b91224328e44d41ea7babf34134e2500c54265f22e97d53fb7",
+      "sha256": "b23ef1f06c13f49dd23fe7c595141b0b47645b93fde75291a3f893417b846036",
       "executable": false
     },
     "src/lodge/http/api.ts": {
@@ -4959,7 +4959,7 @@
       "executable": false
     },
     "tests/clause-browser.mjs": {
-      "sha256": "1c8e38300850cbdc1fc1d4f6b56985da09f869594d4fbf045a777c2245fddaaa",
+      "sha256": "94c2b201d3fb4ed7038e1ceddcb121b03a115f20330f77122ee67da92841b79a",
       "executable": false
     },
     "tests/cohort-report-browser.mjs": {
@@ -5087,7 +5087,7 @@
       "executable": false
     },
     "tests/first-run.test.mjs": {
-      "sha256": "31fea7032d22975c72f1cfadd8aa6eb30ad6db58ef920f3bf7e405b1ee1b9622",
+      "sha256": "abee4aade1dc0afa270f9c96e7fdd9d38c18f201aa4eb5ded594b425cabd7c00",
       "executable": false
     },
     "tests/fixtures/careers-employer.png": {
