@@ -1799,7 +1799,7 @@
       "executable": false
     },
     "src/lodge/records/interviews.ts": {
-      "sha256": "38d95d8eb4ed74ddfbd6eadcde6a757c62350e97ce6d08cd0866938780c73cfa",
+      "sha256": "2cfcf8a32b29b416010f4bb5e24bdbb658f3b639dddbc1bfbd3ab792e70e8715",
       "executable": false
     },
     "src/lodge/records/job-board.ts": {
