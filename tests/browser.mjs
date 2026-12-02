@@ -236,8 +236,13 @@ try {
   }
   const settings = values => Object.entries(values).map(([key, value]) => `${key}=${value}\n`).join('')
   const missingInputs = settings(Object.fromEntries(Object.keys(applicantInputs).map(key => [key, ''])))
-  await writeFile(join(root, deployEnv), noCredentials + missingInputs + 'MAIL_PROVIDER=none\nMAIL_FROM=\nMAIL_API_KEY=\n', { mode: 0o600 })
-  const mailOff = await command(root, ['deploy', '--dry-run', '--env-file', deployEnv])
+  // A setup now supplies persisted applicant inputs to deploy. Use the unconfigured
+  // restore checkout for the case where no answers exist yet.
+  second = await fresh()
+  await command(second.root, ['install'])
+  await mkdir(join(second.root, '.cache'), { recursive: true })
+  await writeFile(join(second.root, deployEnv), noCredentials + missingInputs + 'MAIL_PROVIDER=none\nMAIL_FROM=\nMAIL_API_KEY=\n', { mode: 0o600 })
+  const mailOff = await command(second.root, ['deploy', '--dry-run', '--env-file', deployEnv])
   assert.match(mailOff, /MAIL_PROVIDER=none[^\n]*rer(?:\.mjs)? signin/)
   assert.doesNotMatch(mailOff, /production sign-in mail:/)
   for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']) assert.ok(mailOff.includes(name), mailOff)
@@ -253,9 +258,7 @@ try {
   await rm(join(root, 'exports'), { recursive: true, force: true })
   await command(root, ['export', '--output', 'exports/lodge.rer'])
   await command(root, ['import', '--input', 'exports/lodge.rer', '--yes'], { expected: 4 })
-  second = await fresh()
-  // Base's restore order: import into the empty checkout, then setup establishes the owner.
-  await command(second.root, ['install'])
+  // Import into the unconfigured checkout before setup establishes the receiving owner.
   const secondPort = await freePort()
   await mkdir(join(second.root, 'exports'), { recursive: true })
   const bytes = await readFile(join(root, 'exports/lodge.rer'))

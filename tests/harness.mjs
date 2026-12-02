@@ -94,22 +94,34 @@ export async function harness({ claim = true, bindings = {}, outboundService, cl
       assert.equal(confirmed.status, 303, JSON.stringify(confirmed.value))
       return confirmed.cookie
     }
-    /** An existing person signs in through the ordinary emailed link. */
-    async function signIn(email) {
-      assert.equal((await send('/auth/magic-link', { email })).status, 202)
+    async function confirmMail(email) {
       const rows = await db.prepare('SELECT message FROM rer_mail_development_outbox ORDER BY sequence DESC').all()
       const message = rows.results.map(r => JSON.parse(r.message)).find(m => m.to.includes(email))
+      assert.ok(message, 'native sign-in email was sent to the test mail edge')
       const token = new URL(message.text.match(/http:\/\/\S+\/auth\/confirm\?token=\S+/)[0]).searchParams.get('token')
       const confirmed = await send('/auth/confirm', { token })
       assert.equal(confirmed.status, 303, JSON.stringify(confirmed.value))
       return confirmed.cookie
+    }
+    /** An existing person signs in through the ordinary emailed link. */
+    async function signIn(email) {
+      assert.equal((await send('/auth/magic-link', { email })).status, 202)
+      return confirmMail(email)
+    }
+    /** An archive holds restored non-owner logins until the owner invites them again. */
+    async function reinvite(email, ownerCookie, returnTo = '/app') {
+      const restored = await db.prepare('SELECT display_name,role,status FROM oa_operators WHERE email=?').bind(email).first()
+      assert.equal(restored?.status, 'inactive', 'the restored login is held for a fresh invitation')
+      const response = await send('/auth/invite', { email, displayName: restored.display_name, role: restored.role, returnTo }, ownerCookie)
+      assert.equal(response.status, 202, response.text)
+      return confirmMail(email)
     }
     return { get db() { return db }, get mf() { return mf }, origin, owner, async restart(options = {}) {
       await mf.dispose()
       if (options.devIdentity !== undefined) workerOptions.script = (await workerBundle(liveMail, options.devIdentity)).outputFiles[0].text
       Object.assign(workerOptions.bindings, options.bindings ?? {})
       mf = new Miniflare(runtimeOptions()); db = await mf.getD1Database('DB')
-    }, async setTime(at) { assert.ok(clock, 'enable the test clock explicitly'); assert.equal((await send('/__test/clock', { at })).status, 200) }, send, command, state, member, signIn, async close() { await mf.dispose(); await rm(dir, { recursive: true, force: true }) } }
+    }, async setTime(at) { assert.ok(clock, 'enable the test clock explicitly'); assert.equal((await send('/__test/clock', { at })).status, 200) }, send, command, state, member, signIn, reinvite, async close() { await mf.dispose(); await rm(dir, { recursive: true, force: true }) } }
   } catch (error) {
     await mf.dispose(); await rm(dir, { recursive: true, force: true })
     throw error
