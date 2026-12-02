@@ -4903,7 +4903,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "126d41333e2f6adbe09cdd80ace98e0534388707aebe25fbdf98ebf25750d719",
+      "sha256": "ae5464a1ca75b9db24e84786fec79e119c23ad925ab53dfb6ef65ac6bccd8103",
       "executable": false
     },
     "tests/bulk-invitations-browser.mjs": {
