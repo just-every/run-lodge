@@ -4903,7 +4903,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "172fe384895775e79ddebde0adc3cfff5557bcbafd3e9be28d86603db0148c8c",
+      "sha256": "126d41333e2f6adbe09cdd80ace98e0534388707aebe25fbdf98ebf25750d719",
       "executable": false
     },
     "tests/bulk-invitations-browser.mjs": {
@@ -4983,7 +4983,7 @@
       "executable": false
     },
     "tests/coordination-case-flow.mjs": {
-      "sha256": "e78d344b2344a35ee64d767230955245a0bc599b64e820a9e8c77567591d792b",
+      "sha256": "e54c9a47925b6dc9fff4c4c482604a3cf0e81e88ddb231db191d86c65e54bd8d",
       "executable": false
     },
     "tests/crm-browser.mjs": {
@@ -5103,7 +5103,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "113c0acb1a65b75703841ab0bebe0e19148438fe20fc057c08cfc6de6a763a0f",
+      "sha256": "5f963f41402c8b90c79fe90874854fbe862de5a5882e412de58e5ed4de2d39ff",
       "executable": false
     },
     "tests/hiring-candidates.test.mjs": {
@@ -5239,7 +5239,7 @@
       "executable": false
     },
     "tests/portability.test.mjs": {
-      "sha256": "de0270d4ce16f20996befea8da9de62ad35d342dbf402590c94895d2793c6599",
+      "sha256": "9eb606907323d0f99b42b51dccf0db5632050006646d6a10079314cda8caa019",
       "executable": false
     },
     "tests/posts-page.mjs": {
