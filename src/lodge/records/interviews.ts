@@ -27,10 +27,11 @@ export function interview(s: State, a: Actor, b: Data) {
   }
   const slots = list(b.slots, 'Proposed times', 12, x => instant(x, 'Proposed time'))
   requireThat(slots.length > 0, 'Propose at least one time')
+  const at = now()
   const record = s.put('interview', uid(), {
     application: app.id, vacancy: vacancy.id, planItem: item.id, title: `${item.name}: ${vacancy.title}`, durationMinutes: integer(b.durationMinutes ?? item.durationMinutes, 'Duration', 10, 480),
     participants: [...new Set(participants)], slots, availability: {}, candidateToken: token(), location: optionalText(b.location, 'Location or video link', 500), timezone: isZone(b.timezone) ? b.timezone : businessZone(s.find('business', 'main')),
-    status: 'proposed', createdBy: a.email, createdAt: now(), observations: [{ kind: 'proposed', at: now() }],
+    status: 'proposed', createdBy: a.email, createdAt: at, observations: [{ kind: 'proposed', at }],
   })
   s.audit(a, 'interview-proposed', 'interview:' + record.id)
   return record
@@ -58,7 +59,9 @@ export function availability(s: State, a: Actor, b: Data) {
 /** The candidate's answer through their private availability link. */
 export function candidateAvailability(s: State, iv: Data, slots: unknown) {
   requireThat(iv.status === 'proposed', 'This interview is no longer collecting availability', 409)
-  const record = s.put('interview', iv.id, { ...iv, availability: { ...iv.availability, candidate: chosen(iv.slots, slots) }, candidateRespondedAt: now(), observations: [...(iv.observations ?? []), { kind: 'candidate-availability', at: now(), slots: chosen(iv.slots, slots) }] })
+  const selected = chosen(iv.slots, slots)
+  const at = now()
+  const record = s.put('interview', iv.id, { ...iv, availability: { ...iv.availability, candidate: selected }, candidateRespondedAt: at, observations: [...(iv.observations ?? []), { kind: 'candidate-availability', at, slots: selected }] })
   s.audit(null, 'candidate-availability', 'interview:' + iv.id)
   return record
 }
@@ -76,7 +79,8 @@ export function schedule(s: State, a: Actor, b: Data) {
   requireManages(a, s.get('vacancy', app.vacancy))
   requireThat(iv.status === 'proposed', 'This interview is already scheduled or canceled', 409)
   const index = integer(b.slot, 'Time', 0, iv.slots.length - 1)
-  const record = s.put('interview', iv.id, { ...iv, status: 'scheduled', start: iv.slots[index], scheduledBy: a.email, scheduledAt: now(), observations: [...(iv.observations ?? []), { kind: 'scheduled', at: now(), slot: index }] })
+  const at = now()
+  const record = s.put('interview', iv.id, { ...iv, status: 'scheduled', start: iv.slots[index], scheduledBy: a.email, scheduledAt: at, observations: [...(iv.observations ?? []), { kind: 'scheduled', at, slot: index }] })
   s.audit(a, 'interview-scheduled', 'interview:' + iv.id, { start: record.start })
   notifyInterview(s, record, a.email, 'scheduled')
   return record
