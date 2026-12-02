@@ -82,34 +82,53 @@ export async function harness({ claim = true, bindings = {}, outboundService, cl
       assert.equal(r.status, 200, JSON.stringify(r.value))
       return r.value
     }
-    /** Add a Lodge member, invite them, and follow the real emailed link to a session. */
-    async function member(email, roles, name = email.split('@')[0], extra = {}) {
-      await command('member', { email, name, roles, ...extra })
-      assert.equal((await send('/api/lodge/invite', { email }, owner)).status, 200)
+    async function readSignInMail(email) {
       const rows = await db.prepare('SELECT message FROM rer_mail_development_outbox ORDER BY sequence DESC').all()
-      const message = rows.results.map(r => JSON.parse(r.message)).find(m => m.to.includes(email))
-      assert.ok(message, 'invitation reached the test mail edge')
+      return rows.results.map(r => JSON.parse(r.message)).find(m => m.to.includes(email))
+    }
+    async function confirmSignInMail(email) {
+      const message = await readSignInMail(email)
+      assert.ok(message, 'sign-in link reached the test mail edge')
       const token = new URL(message.text.match(/http:\/\/\S+\/auth\/confirm\?token=\S+/)[0]).searchParams.get('token')
       const confirmed = await send('/auth/confirm', { token })
       assert.equal(confirmed.status, 303, JSON.stringify(confirmed.value))
       return confirmed.cookie
     }
+    /** Add a Lodge member, invite them, and follow the real emailed link to a session. */
+    async function member(email, roles, name = email.split('@')[0], extra = {}) {
+      await command('member', { email, name, roles, ...extra })
+      assert.equal((await send('/api/lodge/invite', { email }, owner)).status, 200)
+      return confirmSignInMail(email)
+    }
     /** An existing person signs in through the ordinary emailed link. */
     async function signIn(email) {
       assert.equal((await send('/auth/magic-link', { email })).status, 202)
-      const rows = await db.prepare('SELECT message FROM rer_mail_development_outbox ORDER BY sequence DESC').all()
-      const message = rows.results.map(r => JSON.parse(r.message)).find(m => m.to.includes(email))
-      const token = new URL(message.text.match(/http:\/\/\S+\/auth\/confirm\?token=\S+/)[0]).searchParams.get('token')
-      const confirmed = await send('/auth/confirm', { token })
-      assert.equal(confirmed.status, 303, JSON.stringify(confirmed.value))
-      return confirmed.cookie
+      return confirmSignInMail(email)
+    }
+    /** A restored identity proves control of its mailbox again before accessing its old records. */
+    async function reinvite(email, restoredOwner, { nativeReturnTo } = {}) {
+      const operator = () => db.prepare('SELECT id,role,status,display_name FROM oa_operators WHERE email=?').bind(email).first()
+      const before = await operator()
+      assert.equal(before.status, 'inactive')
+      assert.equal((await send('/auth/magic-link', { email })).status, 202)
+      assert.equal(await readSignInMail(email), undefined, 'restored identity cannot sign in before invitation')
+      if (nativeReturnTo) {
+        const input = { email, displayName: before.display_name, role: before.role, returnTo: nativeReturnTo }
+        assert.equal((await send('/auth/invite', input, restoredOwner)).status, 202)
+      } else {
+        assert.equal((await send('/api/lodge/invite', { email }, restoredOwner)).status, 200)
+      }
+      const cookie = await confirmSignInMail(email)
+      const after = await operator()
+      assert.deepEqual([after.id, after.role, after.status], [before.id, before.role, 'active'])
+      return cookie
     }
     return { get db() { return db }, get mf() { return mf }, origin, owner, async restart(options = {}) {
       await mf.dispose()
       if (options.devIdentity !== undefined) workerOptions.script = (await workerBundle(liveMail, options.devIdentity)).outputFiles[0].text
       Object.assign(workerOptions.bindings, options.bindings ?? {})
       mf = new Miniflare(runtimeOptions()); db = await mf.getD1Database('DB')
-    }, async setTime(at) { assert.ok(clock, 'enable the test clock explicitly'); assert.equal((await send('/__test/clock', { at })).status, 200) }, send, command, state, member, signIn, async close() { await mf.dispose(); await rm(dir, { recursive: true, force: true }) } }
+    }, async setTime(at) { assert.ok(clock, 'enable the test clock explicitly'); assert.equal((await send('/__test/clock', { at })).status, 200) }, send, command, state, member, signIn, reinvite, async close() { await mf.dispose(); await rm(dir, { recursive: true, force: true }) } }
   } catch (error) {
     await mf.dispose(); await rm(dir, { recursive: true, force: true })
     throw error
