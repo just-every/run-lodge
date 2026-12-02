@@ -7,7 +7,7 @@ import { operatorAuth, runtimeBindings, type Bindings } from '../../auth.server'
 import { recordBlindReveals } from '../records/blind-review'
 import { settleEnvelopes } from '../esign/envelope'
 import { State, type Row } from './state'
-import { Fault, requireThat, uid, type Actor, type Data, type Role } from './types'
+import { Fault, RER_OPERATOR_EMAIL, requireThat, uid, type Actor, type Data, type Role } from './types'
 
 /** Scalar SQL that is true only while the actor's exact session and operator version are current. */
 export function authority(actor: Actor, owner = false) {
@@ -94,7 +94,24 @@ export async function signedIn(request: Request, original: Bindings): Promise<Se
   if (!['GET', 'HEAD'].includes(request.method)) requireThat(request.headers.get('origin') === env.AUTH_ORIGIN && request.headers.get('sec-fetch-site') !== 'cross-site', 'Invalid origin', 403)
   const session = await operatorAuth(env).getSession(request)
   requireThat(session, 'Sign in required', 401)
+  if (rerOperator(session)) {
+    // rer's operator account looks; a person makes every change, so it is refused every write door.
+    requireThat(['GET', 'HEAD'].includes(request.method), 'rer’s operator account reads Lodge; a person makes changes', 403)
+    await admitRerOperator(env.DB, session as unknown as Session)
+  }
   return session as unknown as Session
+}
+
+const rerOperator = (session: { kind: string; operator: { email: string; role: string } }) =>
+  session.kind === 'native' && session.operator.role === 'member' && session.operator.email.toLowerCase() === RER_OPERATOR_EMAIL
+
+/** On its first sign-in to a set-up business, rer's operator joins with the compliance read role only; a saved record (ended or changed by the owner) is never touched. */
+async function admitRerOperator(db: D1Database, session: Session) {
+  if (await db.prepare("SELECT 1 FROM l_records WHERE kind='member' AND id=?").bind(RER_OPERATOR_EMAIL).first()) return
+  const state = await load(db)
+  if (!state.find('business', 'main') || state.find('member', RER_OPERATOR_EMAIL)) return
+  state.put('member', RER_OPERATOR_EMAIL, { email: RER_OPERATOR_EMAIL, name: session.operator.displayName || RER_OPERATOR_EMAIL, roles: ['compliance'], active: true, owner: false, agent: false, seePrivate: false, reportsTo: null })
+  await save(db, state, null)
 }
 
 /** REQ-004: a member's department grants with every sub-department, and office grants; none when empty. */

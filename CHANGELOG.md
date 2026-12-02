@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- rer's operator account (operator@rer.invalid, signed in by `rer signin --as operator`) joins with the Compliance read role on its first sign-in to a set-up business instead of being refused "Active Lodge membership required". It reads only: every write door refuses it, and it gets no referral portal or job alerts. No migrations.
+
 ## 0.1.4 (2 Dec 2026)
 
 - Setup asks the owner for the applicant privacy notice, accommodation contact and applicant data retention period; a hosted deploy needs all three, and the one-line local start fills local placeholders. Publishing a vacancy, a post going live and event attendee capture wait until the owner has saved all three under People → Business; drafts can still be saved.
