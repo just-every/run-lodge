@@ -52,6 +52,29 @@ function editable(s: State, a: Actor, id: unknown) {
   return v
 }
 
+function vacancyTerms(b: Data) {
+  return {
+    benefits: optionalText(b.benefits, 'Benefits and bonus description', 8000) || undefined,
+    title: text(b.title, 'Title', 160),
+    department: optionalText(b.department, 'Department', 120),
+    location: optionalText(b.location, 'Location', 160),
+    workMode: oneOf(b.workMode ?? 'onsite', ['onsite', 'hybrid', 'remote'] as const, 'Work mode'),
+    employmentType: oneOf(b.employmentType ?? 'full-time', ['full-time', 'part-time', 'contract', 'temporary'] as const, 'Employment type'),
+    description: optionalText(b.description, 'Description', 20000),
+    compensation: compensation(b.compensation),
+    headcount: b.headcount === undefined || b.headcount === '' ? null : integer(b.headcount, 'Headcount', 1, 500),
+  }
+}
+
+function vacancyDraft(fields: Data, createdBy: string) {
+  return { ...fields, id: uid(), status: 'draft', stages: DEFAULT_STAGES.map(name => ({ id: shortId(), name })), rubrics: [], plan: [], createdBy, createdAt: now(), hires: 0 }
+}
+
+/** A first-content draft has no structured office, approval, post or delivery effects. */
+export function installerVacancy(input: Data, manager: string) {
+  return vacancyDraft({ ...vacancyTerms(input), manager }, 'installer')
+}
+
 export function vacancy(s: State, a: Actor, b: Data) {
   requireRole(a, 'admin', 'manager')
   // REQ-004: a job may attach to a managed department and office; their names fill the text the job shows.
@@ -65,20 +88,18 @@ export function vacancy(s: State, a: Actor, b: Data) {
     return { officeId: id, compensation: range }
   })
   requireThat(new Set(payRanges.map(r => r.officeId)).size === payRanges.length, 'Give each office one pay range')
+  const terms = vacancyTerms({
+    ...b,
+    department: departmentId ? undefined : b.department,
+  })
   const fields = {
+    ...terms,
+    department: departmentId ? departmentPath(s, departmentId) : terms.department,
+    location: terms.location || (officeId ? s.get('office', officeId).name : ''),
     payRanges: payRanges.length ? payRanges : undefined,
-    benefits: optionalText(b.benefits, 'Benefits and bonus description', 8000) || undefined,
-    title: text(b.title, 'Title', 160),
-    department: departmentId ? departmentPath(s, departmentId) : optionalText(b.department, 'Department', 120),
-    location: optionalText(b.location, 'Location', 160) || (officeId ? s.get('office', officeId).name : ''),
     departmentId, officeId,
     // ATTR-012: other offices the job is approved for; its posts draw their locations from these and its office.
     locations,
-    workMode: oneOf(b.workMode ?? 'onsite', ['onsite', 'hybrid', 'remote'] as const, 'Work mode'),
-    employmentType: oneOf(b.employmentType ?? 'full-time', ['full-time', 'part-time', 'contract', 'temporary'] as const, 'Employment type'),
-    description: optionalText(b.description, 'Description', 20000),
-    compensation: compensation(b.compensation),
-    headcount: b.headcount === undefined || b.headcount === '' ? null : integer(b.headcount, 'Headcount', 1, 500),
     manager: text(b.manager ?? a.email, 'Hiring manager').toLowerCase(),
   }
   requireMember(s, fields.manager, 'manager')
@@ -96,7 +117,8 @@ export function vacancy(s: State, a: Actor, b: Data) {
     s.audit(a, 'vacancy-updated', 'vacancy:' + record.id)
     return record
   }
-  const record = s.put('vacancy', uid(), { ...fields, status: 'draft', stages: DEFAULT_STAGES.map(name => ({ id: shortId(), name })), rubrics: [], plan: [], createdBy: a.email, createdAt: now(), hires: 0 })
+  const draft = vacancyDraft(fields, a.email)
+  const record = s.put('vacancy', draft.id, draft)
   s.audit(a, 'vacancy-created', 'vacancy:' + record.id)
   return record
 }

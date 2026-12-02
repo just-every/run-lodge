@@ -12,6 +12,9 @@ import { applicationEmailPages } from './lodge/http/application-email-pages'
 import { capturePages } from './lodge/http/capture-pages'
 import { surveyPages } from './lodge/surveys/http'
 import { withDemo } from './modules/demo/index.mjs'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { applyFirstRun } from './lodge/first-run'
+import firstRun from './first-run.json'
 import { candidatePages } from './lodge/http/candidate-pages'
 import { careersHostResponse } from './lodge/careers/host'
 import { afterWrite, scheduledRun } from './lodge/notify/run'
@@ -78,8 +81,8 @@ async function route(request: Request, env: Bindings, execution: ExecutionContex
     return dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request)))
 }
 
-export default withDemo({
+export default withDemo(withFirstRun<Bindings, ExportedHandler<Bindings>>({
   email: lodgeEmail,
   scheduled: scheduledRun,
   async fetch(request, env, execution) { return afterWrite(request, await route(request, env, execution), env) },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>, { content: Reflect.get(firstRun, 'content'), apply: applyFirstRun }), { seed: seedDemo })

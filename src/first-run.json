@@ -1,0 +1,6 @@
+{
+  "opens": "draft vacancies in the hiring workspace at /app for the owner to review",
+  "takes": {
+    "vacancies": { "label": "vacancy drafts", "optional": true, "default": [] }
+  }
+}

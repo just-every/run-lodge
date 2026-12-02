@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 — 2026-12-02
 
-- rer's operator account (operator@rer.invalid, signed in by `rer signin --as operator`) joins with the Compliance read role on its first sign-in to a set-up business instead of being refused "Active Lodge membership required". It reads only: every write door refuses it, and it gets no referral portal or job alerts. No migrations.
+Company setup writes the supplied vacancies as installer drafts. The owner reviews the terms and approves and publishes through the existing workflow. The public jobs board shows only published roles.
+
+The RER operator account (operator@rer.invalid) joins a set-up installation with the Compliance read role on its first sign-in. It can read the hiring workspace. Write commands, the referral portal and job alerts stay unavailable to it.
+
+Pins `@runeditrun/rer` 0.2.179.
 
 ## 0.1.4 (2 Dec 2026)
 

@@ -163,11 +163,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "3cc05f366786169ae80ca730a50a3536298c0093888d3dbea998969e54aa5a35",
+      "sha256": "3bdfc84413b16df82cc30b641caa1b5211530a65fb593f55098afd75e365e83d",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "f334e9cd4bdc7e54b9a50ee3e5d6082ae4b3c83f8732116d0eb46bff139fd56c",
+      "sha256": "d7dec1d5f4fbf01e03b1960a2a50efcdc4aef53117d7bd6b5fe295c715e6a8a3",
       "executable": false
     },
     "CLAUDE.md": {
@@ -519,7 +519,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "ba88356a65650aa18deeb3843e5681ae986a2e6af18fc4b0ac2b61092a20859d",
+      "sha256": "08b305fdb03de5fd7b5e260c60f4a2783d399db9bfc033f53a2261287c43fd2e",
       "executable": false
     },
     "packaging.json": {
@@ -527,7 +527,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "3c15ec81fc4a2e45036075248fc057ddc35f2b16fd18d8e18069b7b145f58b45",
+      "sha256": "4bd8c723b4f05f8bcf797a67bf9a639670606f49a0dbff37ed96bc375c8479b7",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -767,7 +767,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "4a9e18d92c47fbc06639aa1ce9ce9bb4ad4f27752ca99be40e77ac62b0cb7cc4",
+      "sha256": "e5d5e6beb73c9fab45b257179e6a395d30b1d5b3e6a3a0cd18d1fb619f010c90",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -775,7 +775,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f2fd178b921749643562824b64decdf3ad415038f9835f3386b99615765e9665",
+      "sha256": "96b160adee7ccbeb1705cc107adb1081fcff707ac1a6406dcf4070e862b61d7c",
       "executable": false
     },
     "rer-project.json": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "7f8871f34f18f854b753bae3286c64b48f4279d9a5f0fefe4fb1512e22540a44",
+      "sha256": "2f3029695d09b8d4273ab57b6bbe2473fe248f733636ddc6476ffb0a4a50f586",
       "executable": false
     },
     "scripts/installer/referral-policy.mjs": {
@@ -1035,7 +1035,7 @@
       "executable": false
     },
     "src/base/deployment-health.ts": {
-      "sha256": "49f4dac80429ea7d9477b40799a6242f9af4870f3229df70d0ac1f635476b8b7",
+      "sha256": "91c415c88e78c5136f489f12b20582939187be59f7933ad7e218cd548c9e2f31",
       "executable": false
     },
     "src/base/dispatch.ts": {
@@ -1144,6 +1144,10 @@
     },
     "src/family/hiring/README.md": {
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
+      "executable": false
+    },
+    "src/first-run.json": {
+      "sha256": "d4e43e9ba0236127c05a90cd7c8c30a326d9fa1737efb6dcfd67ac39f529349b",
       "executable": false
     },
     "src/foundation/runtime/icon-head.ts": {
@@ -1570,6 +1574,10 @@
       "sha256": "3a282e2f30a938145539d6074323f689fca665341a552870e3ec2a2329af72af",
       "executable": false
     },
+    "src/lodge/first-run.ts": {
+      "sha256": "32e37a567eac077fafbd81b237f068eadb8c12bf29af08c84fc1dc145a41e953",
+      "executable": false
+    },
     "src/lodge/http/api.ts": {
       "sha256": "8dd88efe251fa1b55923ee43470dce2f5dd41d19245d2acc81b2a8d3b6c4d11e",
       "executable": false
@@ -1903,7 +1911,7 @@
       "executable": false
     },
     "src/lodge/records/vacancies.ts": {
-      "sha256": "a7b59aa014fb702ef2bb050bb0fbdce4855e843cbb2c58eb7367ba4b57d5da06",
+      "sha256": "214b0df21679dd888829fc1ba9ebcc7bddd33e2b65b190eed3c9ed635cc57d6c",
       "executable": false
     },
     "src/lodge/references/records.ts": {
@@ -4255,7 +4263,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "ce6bc312219db718293e79c55c41ea1b6b2c16bb6b01f20589cbea453fbedd5b",
+      "sha256": "92b0da597a70002258f16dc3cac6800b01da22407ef9feefae87cfbc65b4fae2",
       "executable": false
     },
     "src/site/docs/content.ts": {
@@ -4887,7 +4895,7 @@
       "executable": false
     },
     "tests/browser-runtime.mjs": {
-      "sha256": "73b1bd85b1df0db937e2a346780d6026d6c343d45c22e3b200a95dd39042b933",
+      "sha256": "5bf1dc99e08756928db9433ef77442f26bce72ffd84c4f4f348626b10636283b",
       "executable": false
     },
     "tests/browser-widths.mjs": {
@@ -4895,7 +4903,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "d4b0d42f988ea4f95a71312ce425ce65f5c2b52574c969bd8ce4aca8fb09a833",
+      "sha256": "cb326b650879dd79258ee3f83ef5d61c6f9a0a1c9aaa1e1fb54befef7230fe57",
       "executable": false
     },
     "tests/bulk-invitations-browser.mjs": {
