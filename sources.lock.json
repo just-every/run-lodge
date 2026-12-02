@@ -971,7 +971,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "7f8871f34f18f854b753bae3286c64b48f4279d9a5f0fefe4fb1512e22540a44",
+      "sha256": "73586c4b6b9cf0d0083f7d571f5771d596b0647aca0cf686a1b6156fb268e9a6",
       "executable": false
     },
     "scripts/installer/referral-policy.mjs": {
