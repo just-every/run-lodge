@@ -6,8 +6,8 @@ import { Icon } from './icons'
 import { Avatar, Check, Field, fileFrom, Form, readFile, Status, Table, type D } from './shared'
 
 /** Frozen submission material shared by the portal and the employer's review. */
-export function AgencySubmission({ submission: s }: { submission: D }) {
-  if (s.feesOnly) return <AgencyFees fees={s.fees ?? []} />
+export function AgencySubmission({ submission: s, currency }: { submission: D; currency: string }) {
+  if (s.feesOnly) return <AgencyFees fees={s.fees ?? []} currency={currency} />
   return <>
     <p className="meta">Submitted {when(s.submittedAt)} · <Status>{s.outcome}</Status> <Status>{s.progress}</Status></p>
     <dl className="terms"><dt>Email</dt><dd>{s.email}</dd>{s.phone && <><dt>Phone</dt><dd>{s.phone}</dd></>}
@@ -15,13 +15,13 @@ export function AgencySubmission({ submission: s }: { submission: D }) {
     {s.files?.length > 0 && <ul>{s.files.map((f: D) => <li key={f.id}><a href={'/api/lodge/agency/file/' + encodeURIComponent(f.id)}>{f.name}</a> <small>{f.mediaType} · {f.bytes} bytes</small></li>)}</ul>}
     {s.feedback && <p><strong>Feedback to agency:</strong> {s.feedback}</p>}
     {s.interviews?.length > 0 && <><h4>Shared interviews</h4><ul>{s.interviews.map((i: D, n: number) => <li key={n}>{when(i.start)} – {when(i.end)} · {i.format}</li>)}</ul></>}
-    <AgencyFees fees={s.fees ?? []} />
+    <AgencyFees fees={s.fees ?? []} currency={currency} />
   </>
 }
 
-export function AgencyFees({ fees }: { fees: D[] }) {
+export function AgencyFees({ fees, currency }: { fees: D[]; currency: string }) {
   if (!fees.length) return null
-  return <><h4>Employer-recorded fees</h4><Table heads={['Milestone', 'Amount (USD)', 'Status']}>{fees.map((f: D) => <tr key={f.id}><td>{f.label}</td><td>{amount(f.amountCents)} USD</td><td>{f.status}</td></tr>)}</Table></>
+  return <><h4>Employer-recorded fees</h4><Table heads={['Milestone', `Amount (${currency})`, 'Status']}>{fees.map((f: D) => <tr key={f.id}><td>{f.label}</td><td>{amount(f.amountCents, currency)}</td><td>{f.status}</td></tr>)}</Table></>
 }
 
 function SubmissionForm({ job, mutate }: { job: D; mutate: PageProps['mutate'] }) {
@@ -74,10 +74,10 @@ export function AgencyPortal({ w, mutate, reload, notice }: Pick<PageProps, 'w' 
         {!portal.submissions.length && <p className="empty">No submissions yet.</p>}
         {portal.submissions.map((s: D) => <section className="card" key={s.id} aria-label={s.feesOnly ? 'Placement fee milestones' : 'Submission: ' + s.name}>
           {s.feesOnly ? <h3>Placement fee milestones</h3> : <><h3>{s.name}</h3><p>{portal.jobs.find((j: D) => j.id === s.vacancy)?.title ?? 'Previously invited job'}</p></>}
-          <AgencySubmission submission={s} />
+          <AgencySubmission submission={s} currency={portal.currency} />
         </section>)}
       </div></main>
-      <footer className="shell-foot">Fees are employer records in USD. {branding.name} does not make payments.</footer>
+      <footer className="shell-foot">Fees are employer records in {portal.currency}. {branding.name} does not make payments.</footer>
     </div>
   </div>
 }

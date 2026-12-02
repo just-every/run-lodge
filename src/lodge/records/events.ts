@@ -8,7 +8,7 @@ import { cpraNotice, inCalifornia, requireCpraNotice } from './privacy'
 import { applicantTextIsSet, retentionIsSet } from './people'
 
 // CRM-009: recruiting events. Recruiters create an event with its date, place,
-// owner, linked jobs and USD budget, and record its costs. People join the
+// owner, linked jobs and budget (in the business's currency), and record its costs. People join the
 // event's pool two ways: staff capture them on a phone or tablet (offline too;
 // the browser keeps unsynced captures and syncs each once, by its capture id),
 // or attendees register themselves at the event's QR link while it is open.
@@ -56,7 +56,7 @@ export function event(s: State, a: Actor, b: Data) {
   const unseen = (current?.jobs ?? []).filter((id: string) => !cleared(a, s.find('vacancy', id), 'confidential'))
   const fields = {
     name: text(b.name, 'Event name', 120), kind: oneOf(b.kind, EVENT_KINDS, 'Event type'), date: date(b.date, 'Event date'),
-    location: text(b.location, 'Where it is', 200), owner, jobs: [...new Set([...linkedJobs(s, a, b.jobs), ...unseen])], budget: money(b.budget ?? 0, 'Budget (USD cents)'),
+    location: text(b.location, 'Where it is', 200), owner, jobs: [...new Set([...linkedJobs(s, a, b.jobs), ...unseen])], budget: money(b.budget ?? 0, 'Budget (cents)'),
   }
   requireThat(!s.all('event').some(e => e.id !== current?.id && e.name.toLowerCase() === fields.name.toLowerCase()), 'Another event already has that name; event sources must stay distinct', 409)
   const record = s.put('event', current?.id ?? uid(), current ? { ...current, ...fields, updatedBy: a.email, updatedAt: now() } : { ...fields, status: 'open', token: uid().replace(/-/g, '') + uid().replace(/-/g, '').slice(0, 16), costs: [], createdBy: a.email, createdAt: now() })
@@ -75,11 +75,11 @@ export function eventStatus(s: State, a: Actor, b: Data) {
   return record
 }
 
-/** Record what the event cost (booth, travel, swag), in USD cents; cost per hire divides these. */
+/** Record what the event cost (booth, travel, swag), in cents of the business's currency; cost per hire divides these. */
 export function eventCost(s: State, a: Actor, b: Data) {
   const e = seenEvent(s, a, b.id)
   requireThat(runsEvent(a, e), 'Only the event’s owner or a hiring admin records its costs', 403)
-  const cost = { id: uid().slice(0, 8), label: text(b.label, 'What it was for', 200), amount: integer(b.amount, 'Amount (USD cents)', 1, 100_000_000_00), by: a.email, at: now() }
+  const cost = { id: uid().slice(0, 8), label: text(b.label, 'What it was for', 200), amount: integer(b.amount, 'Amount (cents)', 1, 100_000_000_00), by: a.email, at: now() }
   const record = s.put('event', e.id, { ...e, costs: [...(e.costs ?? []), cost] })
   s.audit(a, 'event-cost', 'event:' + e.id, { label: cost.label, amount: cost.amount })
   return record
@@ -173,7 +173,7 @@ export function eventApply(s: State, a: Actor, b: Data) {
  * merged into); applications are those a recruiter added from the event;
  * interviews are the scheduled or proposed ones on those applications; hires are
  * those applications closed as hired. Cost per hire is the sum of the recorded
- * costs divided by hires, in USD cents rounded half up to the cent, and null
+ * costs divided by hires, in cents rounded half up to the cent, and null
  * while there is no hire; the budget is shown beside it and never counted as a cost.
  * A reader sees only the linked jobs they are cleared for and the applications they may see.
  */

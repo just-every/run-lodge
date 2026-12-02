@@ -2,24 +2,25 @@ import type { PageProps } from './app'
 import { pay } from './format'
 import { person } from './names'
 import { cents, Field, Form, memberOptions, Status, type D } from './shared'
+import { businessCurrency } from '../lodge/core/currency'
 
 const lines = (value: string) => value.split('\n').map(l => l.trim()).filter(Boolean)
 
-/** The hiring manager's kickoff form, new or edited: purpose, criteria, proposed interviews, USD pay request, headcount, start. */
+/** The hiring manager's kickoff form, new or edited: purpose, criteria, proposed interviews, pay request in the business's currency, headcount, start. */
 function KickoffForm({ k, w, mutate }: { k?: D; w: D; mutate: PageProps['mutate'] }) {
-  const panel = memberOptions(w.members.filter((m: D) => !m.agent), 'interviewer')
+  const panel = memberOptions(w.members.filter((m: D) => !m.agent), 'interviewer'), currency = businessCurrency(w.business)
   return <Form label={k ? 'Save kickoff' : 'Submit kickoff'} reset={!k} onSubmit={x => mutate('kickoff', {
     id: k?.id, title: x.title, purpose: x.purpose, mustHave: lines(x.mustHave), niceToHave: lines(x.niceToHave),
     plan: lines(x.plan).map(l => { const [name, people = ''] = l.split('|'); return { name: name.trim(), interviewers: people.split(',').map(p => p.trim()).filter(Boolean) } }),
-    payRange: { currency: 'USD', min: cents(x.min), max: cents(x.max), period: x.period }, headcount: x.headcount, targetStart: x.targetStart,
+    payRange: { currency, min: cents(x.min), max: cents(x.max), period: x.period }, headcount: x.headcount, targetStart: x.targetStart,
   })}>
     <Field label="Role asked for" name="title" defaultValue={k?.title} />
     <Field label="What the role is for" name="purpose" type="textarea" wide defaultValue={k?.purpose} />
     <Field label="Must-have criteria (one on each line)" name="mustHave" type="textarea" defaultValue={k?.mustHave.join('\n')} />
     <Field label="Nice-to-have criteria (one on each line)" name="niceToHave" type="textarea" required={false} defaultValue={k?.niceToHave.join('\n')} />
     <Field label="Proposed interview plan (each line “Name | interviewer email, email”)" name="plan" type="textarea" wide defaultValue={k?.plan.map((p: D) => `${p.name} | ${p.interviewers.join(', ')}`).join('\n')} hint={panel.length ? 'Interviewers: ' + panel.map(p => p.value).join(', ') : undefined} />
-    <Field label="Requested pay from (USD)" name="min" type="number" defaultValue={k ? k.payRange.min / 100 : ''} />
-    <Field label="Requested pay up to (USD)" name="max" type="number" defaultValue={k ? k.payRange.max / 100 : ''} />
+    <Field label={`Requested pay from (${currency})`} name="min" type="number" defaultValue={k ? k.payRange.min / 100 : ''} />
+    <Field label={`Requested pay up to (${currency})`} name="max" type="number" defaultValue={k ? k.payRange.max / 100 : ''} />
     <Field label="Requested pay basis" name="period" defaultValue={k?.payRange.period ?? 'year'} options={[{ value: 'year', label: 'per year' }, { value: 'hour', label: 'per hour' }]} />
     <Field label="Requested openings" name="headcount" type="number" defaultValue={k?.headcount ?? 1} />
     <Field label="Target first day" name="targetStart" type="date" defaultValue={k?.targetStart} />

@@ -2,10 +2,10 @@ import type { State } from '../core/state'
 import { requireThat, sha256, type Data } from '../core/types'
 import { offerApprover, offerTemplateBody, type OfferMergeField, type OfferTemplateSnapshot } from '../records/offer-templates'
 
-/** Exact integer cents, independent of the server's locale or floating-point rounding. */
-function usd(value: unknown, label: string): string {
-  requireThat(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0, `${label} must be whole USD cents`)
-  return `USD ${Math.floor(value / 100)}.${String(value % 100).padStart(2, '0')}`
+/** Exact integer cents in the offer's currency, independent of the server's locale or floating-point rounding. */
+function money(value: unknown, currency: string, label: string): string {
+  requireThat(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0, `${label} must be whole cents`)
+  return `${currency} ${Math.floor(value / 100)}.${String(value % 100).padStart(2, '0')}`
 }
 
 function required(value: unknown, field: OfferMergeField): string {
@@ -22,11 +22,10 @@ export async function renderOfferDocument(s: State, application: Data, terms: Da
   const candidate = s.get('candidate', application.candidate)
   const mergeValue = (field: OfferMergeField): string => {
     if (field === 'candidateName') return required(candidate.name, field)
-    if (field === 'bonus') return usd(terms.bonus, 'Bonus')
+    if (field === 'bonus') return money(terms.bonus, terms.salary.currency, 'Bonus')
     if (field === 'pay') {
-      requireThat(terms.salary?.currency === 'USD', 'Offer documents require USD pay')
       requireThat(['year', 'month', 'hour'].includes(terms.salary?.period), 'Offer pay period must be year, month or hour')
-      return `${usd(terms.salary.amount, 'Pay')} per ${terms.salary.period}`
+      return `${money(terms.salary.amount, terms.salary.currency, 'Pay')} per ${terms.salary.period}`
     }
     return required(terms[field], field)
   }

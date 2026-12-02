@@ -48,7 +48,7 @@ function metadata(s: State, v: Data, p: Data, input: Data) {
   const applicantCountries = list(input.applicantCountries ?? [], 'Remote applicant country codes', 30, x => text(x, 'Country code', 2).toUpperCase())
   requireThat(applicantCountries.every(x => /^[A-Z]{2}$/.test(x)) && (v.workMode !== 'remote' || applicantCountries.length > 0), 'Remote jobs need explicitly reviewed applicant country codes')
   const ranges = publicPay(s, v, p).ranges
-  requireThat(ranges.length === addresses.length && ranges.every(r => r.currency === 'USD' && UNIT[r.period] && r.min === ranges[0].min && r.max === ranges[0].max && r.period === ranges[0].period), 'Use a post with one location or identical approved pay ranges; never combine unequal location salaries', 409)
+  requireThat(ranges.length === addresses.length && ranges.every(r => r.currency === ranges[0].currency && UNIT[r.period] && r.min === ranges[0].min && r.max === ranges[0].max && r.period === ranges[0].period), 'Use a post with one location or identical approved pay ranges; never combine unequal location salaries', 409)
   return { employerName, employerUrl: url.href, datePosted, validThrough, employmentType, addresses, applicantCountries: [...new Set(applicantCountries)] }
 }
 

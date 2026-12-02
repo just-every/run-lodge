@@ -1,6 +1,6 @@
 {
   "version": "0.1.4",
-  "publicReleaseNotes": "Setup declares the applicant privacy notice, accommodation contact and applicant data retention period as owner inputs (a hosted deploy needs all three; the one-line local start fills placeholders), and publishing a vacancy or capturing event attendees waits until the owner has saved all three under People → Business. Candidates get a retention date only from the owner's declared period. A privacy notice can be a public URL.",
+  "publicReleaseNotes": "Setup declares the applicant privacy notice, accommodation contact and applicant data retention period as owner inputs (a hosted deploy needs all three; the one-line local start fills placeholders), and publishing a vacancy or capturing event attendees waits until the owner has saved all three under People → Business. Candidates get a retention date only from the owner's declared period. A privacy notice can be a public URL. A business outside the US lists jobs in its own currency: People → Business keeps a pay currency (defaulting from the time zone's country, such as AUD for Australia/Brisbane), USD is required only where a reviewed US pay rule names the location, and pay shows the currency's code instead of a bare \"$\".",
   "previousVersion": "0.1.3",
   "migrations": [],
   "breaking": false,

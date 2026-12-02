@@ -1,8 +1,10 @@
 import type { PageProps } from './app'
 import { cents, Check, Field, Form, type D } from './shared'
+import { businessCurrency } from '../lodge/core/currency'
 import { offerReference, offerReferenceValue, offerTemplateOptions } from './offer-templates'
 
 export function OfferForm({ app, v, w, mutate, offer }: Pick<PageProps, 'w' | 'mutate'> & { app: D; v?: D; offer?: D }) {
+  const currency = offer?.salary.currency ?? v?.compensation?.currency ?? businessCurrency(w.business)
   return <Form label={offer ? 'Regenerate offer document' : 'Save offer'} reset={!offer} onSubmit={x => mutate('offer', {
     id: offer?.id, application: app.id, title: x.title, startDate: x.startDate, terms: x.terms, opening: x.opening || undefined, conditional: x.conditional === true,
     salary: { currency: x.currency.toUpperCase(), amount: cents(x.amount), period: x.period },
@@ -11,7 +13,7 @@ export function OfferForm({ app, v, w, mutate, offer }: Pick<PageProps, 'w' | 'm
   })}>
     <Field label="Job title" name="title" defaultValue={offer?.title ?? v?.title} />
     <Field label="Start date" name="startDate" type="date" defaultValue={offer?.startDate} />
-    <Field label="Currency" name="currency" defaultValue={offer?.salary.currency ?? v?.compensation?.currency ?? 'USD'} />
+    <Field label="Currency" name="currency" defaultValue={currency} />
     <Field label="Pay" name="amount" type="number" defaultValue={offer ? offer.salary.amount / 100 : ''} />
     <Field label="Pay period" name="period" defaultValue={offer?.salary.period ?? v?.compensation?.period ?? 'year'} options={[{ value: 'year', label: 'per year' }, { value: 'month', label: 'per month' }, { value: 'hour', label: 'per hour' }]} />
     <Field label="Other terms" name="terms" type="textarea" wide required={false} defaultValue={offer?.terms} />
@@ -19,7 +21,7 @@ export function OfferForm({ app, v, w, mutate, offer }: Pick<PageProps, 'w' | 'm
       <Field label="Reviewed document template (optional)" name="offerTemplate" required={false} defaultValue={offerReferenceValue(offer?.document?.template ?? v?.offerTemplate)} options={offerTemplateOptions(w)} />
       <Field label="Offer location" name="offerLocation" defaultValue={offer?.location ?? v?.location} />
       <Field label="Offer employment type" name="offerEmploymentType" defaultValue={offer?.employmentType ?? v?.employmentType} />
-      <Field label="Bonus (USD)" name="bonus" type="number" defaultValue={(offer?.bonus ?? 0) / 100} />
+      <Field label={`Bonus (${currency})`} name="bonus" type="number" defaultValue={(offer?.bonus ?? 0) / 100} />
       <Field label="Equity terms" name="equity" type="textarea" required={false} defaultValue={offer?.equity} />
       <Field label="Offer contingencies (blank uses reviewed template)" name="contingencies" type="textarea" required={false} defaultValue={offer?.contingencies} />
     </>}

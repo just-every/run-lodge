@@ -38,7 +38,6 @@ export async function offer(s: State, a: Actor, b: Data) {
     fields.bonus = money(b.bonus ?? current?.bonus ?? 0, 'Bonus')
     fields.equity = optionalText(b.equity ?? current?.equity, 'Equity', 2000)
     fields.contingencies = optionalText(b.contingencies ?? current?.contingencies ?? snapshot.contingencies, 'Employer-reviewed contingencies', 8000)
-    requireThat(fields.salary.currency === 'USD', 'Offer documents require USD pay')
     fields.document = await renderOfferDocument(s, app, fields, snapshot)
   }
   if (current) {

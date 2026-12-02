@@ -95,7 +95,7 @@ export function referralBonus(s: State, a: Actor, b: Data) {
   const r = staffReferral(s, a, b.id)
   requireThat(creditedEmployee(s, r) === r.employee, 'A bonus milestone requires a hire currently credited to this employee', 409)
   requireThat(b.approved === true, 'Confirm the employer approved this bonus milestone')
-  const milestone = { id: uid(), label: text(b.label, 'Approved bonus milestone', 200), amountCents: money(b.amountCents, 'Approved USD bonus (cents)'), status: oneOf(b.status, ['approved', 'due', 'paid'] as const, 'Employer-recorded bonus state'), approved: true, employee: r.employee, by: scope(a), at: now() }
+  const milestone = { id: uid(), label: text(b.label, 'Approved bonus milestone', 200), amountCents: money(b.amountCents, 'Approved bonus (cents)'), status: oneOf(b.status, ['approved', 'due', 'paid'] as const, 'Employer-recorded bonus state'), approved: true, employee: r.employee, by: scope(a), at: now() }
   const row = s.put('referral', r.id, { ...r, milestones: [...r.milestones, milestone] })
   s.audit(a, 'referral-bonus-recorded', 'referral:' + r.id, { milestone: milestone.id, amountCents: milestone.amountCents, status: milestone.status })
   return row

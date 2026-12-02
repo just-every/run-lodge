@@ -5,6 +5,7 @@ import { Icon } from './icons'
 import type { PageProps } from './app'
 import { when, amount } from './format'
 import { Check, Field, fileFrom, Form, readFile, Status, type D } from './shared'
+import { businessCurrency } from '../lodge/core/currency'
 
 function Questions({ questions }: { questions: D[] }) {
   return <>{questions.map(q => <label key={q.question}>{q.text}{q.type === 'file' ? <input type="file" name={'answer-' + q.question} required={q.required} />
@@ -22,8 +23,8 @@ async function readAnswers(job: D, form: HTMLFormElement) {
   }
   return answers
 }
-function Milestones({ rows }: { rows: D[] }) {
-  return <>{rows.map(m => <p key={m.id}>{m.label} · {amount(m.amountCents)} USD · {m.status === 'paid' ? 'paid (recorded by the employer)' : m.status}</p>)}</>
+function Milestones({ rows, currency }: { rows: D[]; currency: string }) {
+  return <>{rows.map(m => <p key={m.id}>{m.label} · {amount(m.amountCents, currency)} · {m.status === 'paid' ? 'paid (recorded by the employer)' : m.status}</p>)}</>
 }
 /** Mounted in the existing shell for members and the employee-only portal. */
 export function Referrals({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {
@@ -56,7 +57,7 @@ export function Referrals({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {
     {p.submissions.map((r: D) => <section key={r.id} aria-label={'Referral: ' + r.name} className="card">
       <h4>{r.name}</h4><p>{r.email} · Submitted {when(r.submittedAt)}</p><p><Status>{r.status}</Status>{r.sharedAt && <> · Shared {when(r.sharedAt)}</>}</p>
       <p>{r.consentNote}</p><ul>{r.files.map((f: D) => <li key={f.id}><a href={'/api/lodge/referral/file/' + encodeURIComponent(f.id)}>{f.name}</a></li>)}</ul>
-      <Milestones rows={r.milestones ?? []} />
+      <Milestones rows={r.milestones ?? []} currency={businessCurrency(w.business)} />
     </section>)}
     <p><a href="/api/lodge/referral/export">Export your referrals (JSON)</a></p><p className="hint">Bonus milestones are employer records. Lodge does not run payroll or make payments.</p>
   </section>
@@ -80,9 +81,9 @@ export function ReferralReview({ w, v, mutate }: Pick<PageProps, 'w' | 'mutate'>
       <Form label="Share referral status" compact onSubmit={x => mutate('referral-progress', { id: r.id, progress: x.progress })}>
         <Field label="Status visible to employee" name="progress" defaultValue={r.progress ?? ''} options={['received', 'in progress', 'closed', 'hired'].map(value => ({ value, label: value }))} />
       </Form>
-      <Milestones rows={r.milestones ?? []} />
+      <Milestones rows={r.milestones ?? []} currency={businessCurrency(w.business)} />
       {r.creditedHire && <details><summary>Record employer-approved bonus milestone</summary><Form label="Record bonus milestone" onSubmit={x => mutate('referral-bonus', { ...x, id: r.id, amountCents: Number(x.amountCents), approved: x.approved === true })}>
-        <Field label="Approved bonus milestone" name="label" /><Field label="Approved USD bonus (cents)" name="amountCents" type="number" />
+        <Field label="Approved bonus milestone" name="label" /><Field label={`Approved ${businessCurrency(w.business)} bonus (cents)`} name="amountCents" type="number" />
         <Field label="Employer-recorded bonus state" name="status" options={[['approved', 'approved'], ['due', 'due'], ['paid', 'paid (recorded by the employer)']].map(([value, label]) => ({ value, label }))} />
         <Check name="approved" label="The employer approved this bonus milestone" />
       </Form></details>}

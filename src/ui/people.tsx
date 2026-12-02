@@ -28,6 +28,7 @@ export function BusinessForm({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {
     <Field label="Business name" name="name" defaultValue={b.name} />
     <Field label="Accommodation contact (email or phone shown to applicants)" name="accommodationContact" required={Boolean(b.accommodationContact)} defaultValue={b.accommodationContact ?? setup.accommodationContact} />
     <Field label="Time zone your business works in" name="timeZone" defaultValue={zone} options={zones(zone)} hint="Interviews, history and applicant receipts read in this zone, wherever they are opened." />
+    <Field label="Pay currency" name="currency" defaultValue={b.currency ?? ''} hint="Three-letter code, such as USD or AUD. Jobs, kickoffs, offers and recorded fees start in it. Left blank, Lodge uses your time zone's country's currency." required={false} />
     <Field label="Applicant data retention period (days)" name="retentionDays" type="number" required={b.retentionDays != null} defaultValue={b.retentionDays ?? setup.retentionDays} hint="Enter a whole number from 30 to 3650." />
     <Field label="Scorecards fall due (hours after the interview ends)" name="scorecardDueHours" type="number" defaultValue={b.scorecardDueHours ?? 24} />
     <Field label="Jurisdiction note (where you hire, for your legal review)" name="jurisdiction" required={false} defaultValue={b.jurisdiction} />

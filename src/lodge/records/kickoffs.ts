@@ -2,20 +2,21 @@ import type { State } from '../core/state'
 import { canReview, isAdmin, requireAdmin, requireMember, requireRole } from '../core/access'
 import { date, email, integer, list, money, now, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { plan, rubric, vacancy } from './vacancies'
+import { businessCurrency } from '../core/currency'
 
 // A job can start from the hiring manager's kickoff: what the role is for, the
 // must-have and nice-to-have criteria, a proposed interview plan with its
-// interviewers, the USD pay range asked for, headcount and target start. A
+// interviewers, the pay range asked for in the business's currency, headcount and target start. A
 // recruiter turns it into the job draft; the kickoff stays linked, and its
 // requested pay and headcount are part of the job's approved terms.
 
-function payRange(value: unknown) {
-  const c = (value ?? {}) as Data
-  requireThat(c.currency === 'USD', 'Request the pay range in USD')
+function payRange(s: State, value: unknown) {
+  const c = (value ?? {}) as Data, currency = businessCurrency(s.find('business', 'main'))
+  requireThat(c.currency === currency, `Request the pay range in ${currency}`)
   const min = money(c.min, 'Minimum pay'), max = money(c.max, 'Maximum pay')
   requireThat(min <= max, 'Minimum pay must not exceed maximum pay')
   requireThat(['year', 'hour'].includes(c.period), 'Pay period must be per year or per hour')
-  return { currency: 'USD', min, max, period: c.period as string }
+  return { currency, min, max, period: c.period as string }
 }
 
 const criteria = (value: unknown, label: string, min: number) => {
@@ -38,7 +39,7 @@ export function kickoff(s: State, a: Actor, b: Data) {
         return m.email
       }),
     })),
-    payRange: payRange(b.payRange), headcount: integer(b.headcount, 'Headcount', 1, 500), targetStart: date(b.targetStart, 'Target start date'),
+    payRange: payRange(s, b.payRange), headcount: integer(b.headcount, 'Headcount', 1, 500), targetStart: date(b.targetStart, 'Target start date'),
   }
   requireThat(fields.plan.length > 0, 'Propose at least one interview')
   if (b.id) {
