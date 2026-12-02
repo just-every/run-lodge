@@ -6,6 +6,9 @@ import { browserWidths } from "./browser-widths.mjs"
 import { join } from "node:path"
 import { readDevKey, signInAs } from "../src/modules/operator-auth/dev/sign-in-as.mjs"
 import { session } from "./browser-journey.mjs"
+import branding from "../src/branding.json" with { type: "json" }
+
+const englishChangedSubject = `Your ${branding.name} email was changed`
 
 const form = fields => { const body = new FormData(); for (const [key, value] of Object.entries(fields)) body.set(key, value); return body }
 
@@ -267,14 +270,14 @@ export async function checkCandidateAccount() {
     assert.equal((await h.db.prepare('SELECT email FROM oa_operators WHERE email=?').bind(newEmail).first()).email, newEmail)
     assert.ok(!(await rows()).some(r => r.kind === 'candidate-email-change' && r.id === alice.person.id))
     const notice = await latestMail(h, alice.person.email)
-    assert.match(notice.subject, /Your Lodge email was changed/)
+    assert.equal(notice.subject, englishChangedSubject)
     assert.ok(!notice.text.includes(newEmail), 'old-inbox notice discloses no replacement address')
     assert.equal((await h.send('/auth/confirm', { token: oldLogin })).status, 400, 'old unconsumed login links end')
     assert.equal((await h.send(path, undefined, oldCookie)).status, 401, 'other old-address sessions ended')
     assert.equal((await h.send(path, undefined, cookie)).status, 200, 'confirming account now owns the verified new email')
     assert.equal((await h.send(link.pathname, form({ token }), cookie)).status, 404, 'single-use confirmation')
     assert.equal((await h.state()).candidates.find(c => c.id === alice.person.id).email, newEmail)
-    const notices = (await h.db.prepare('SELECT message FROM rer_mail_development_outbox').all()).results.map(r => JSON.parse(r.message)).filter(m => m.subject === 'Your Lodge email was changed' && m.to.includes(alice.person.email))
+    const notices = (await h.db.prepare('SELECT message FROM rer_mail_development_outbox').all()).results.map(r => JSON.parse(r.message)).filter(m => m.subject === englishChangedSubject && m.to.includes(alice.person.email))
     assert.equal(notices.length, 1, 'successful change notifies the former inbox once, including concurrent confirmation and replay')
     assert.deepEqual((await rows()).find(r => r.kind === 'receipt' && r.id === alice.receipt), originalReceipt)
     assert.equal((await h.send(path + '/email', form({ email: bob.person.email }), cookie)).status, 409)
@@ -344,7 +347,7 @@ export async function checkCandidateLanguage(h, app, address, language) {
   assert.match(verification.subject, language === 'es' ? /Confirma tu nuevo correo/ : /Confirmez votre adresse/)
   const link = new URL(verification.text.match(/http:\/\/\S+/)[0])
   assert.equal((await h.send(link.pathname, form({ token: link.searchParams.get('token') }), cookie)).status, 303)
-  assert.match((await latestMail(h, address)).subject, language === 'es' ? /Tu correo de Lodge ha cambiado/ : /Votre adresse Lodge a changé/)
+  assert.equal((await latestMail(h, address)).subject, language === 'es' ? `Tu correo de ${branding.name} ha cambiado` : 'Votre adresse Lodge a changé')
   return target
 }
 
@@ -579,7 +582,7 @@ export async function candidateAccountPage(browser, { evidence }) {
       await shot(page, evidence, 'email-confirm', width)
       await page.getByRole('button', { name: 'Confirm email change', exact: true }).click()
       await page.getByText(newEmail, { exact: true }).waitFor()
-      assert.match((await latestMail(h, alice.person.email)).subject, /Your Lodge email was changed/)
+      assert.equal((await latestMail(h, alice.person.email)).subject, englishChangedSubject)
       await shot(page, evidence, 'email-verified', width)
       assert.equal((await page.goto(h.origin + bob.path + '/account')).status(), 404)
       await shot(page, evidence, 'account-other-refused', width)

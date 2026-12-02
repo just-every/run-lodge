@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import branding from '../src/branding.json' with { type: 'json' }
 import { applicationEmailFixture } from './application-email-flow.mjs'
 
 export const weeklyApi = '/api/lodge/reports/weekly'
-export const weeklySubject = 'Lodge: weekly source and funnel report'
+export const weeklySubject = `${branding.name}: weekly source and funnel report`
 export async function weeklyFixture(options = {}) {
   const h = await applicationEmailFixture({ clock: '2026-10-26T14:00:00.000Z', ...options })
   try {

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import branding from '../src/branding.json' with { type: 'json' }
 import { applicationEmailFixture } from './application-email-flow.mjs'
+
+const scheduleSubject = `${branding.name}: scheduled recruiting analysis`
 
 export const scheduleClock = '2026-10-26T14:00:00.000Z'
 export const scheduleApi = '/api/lodge/analysis/schedules'
@@ -27,7 +30,7 @@ export async function scheduleFixture(options = {}) {
       assert.equal(response.status, 200, response.text)
       return response.value.schedules
     }
-    const scheduleMails = async () => (await h.mails()).filter(m => m.subject === 'Lodge: scheduled recruiting analysis')
+    const scheduleMails = async () => (await h.mails()).filter(m => m.subject === scheduleSubject)
     const tick = async at => { await h.setTime(at); await h.mf.getWorker().then(w => w.scheduled({ scheduledTime: Date.parse(at), cron: '0 * * * *' })) }
     return Object.assign(h, { application, query, chart, prepare, enable, rows, scheduleMails, tick })
   } catch (error) { await h.close(); throw error }
@@ -95,7 +98,7 @@ export async function checkAnalysisSchedules(t) {
   assert.equal(JSON.parse(record.value).status, 'withheld')
   assert.equal((await h.scheduleMails()).length, 1)
 
-  const uncertain = await scheduleFixture({ bindings: { TEST_MAIL_UNCERTAIN_SUBJECT: 'Lodge: scheduled recruiting analysis' } }); t.after(() => uncertain.close())
+  const uncertain = await scheduleFixture({ bindings: { TEST_MAIL_UNCERTAIN_SUBJECT: scheduleSubject } }); t.after(() => uncertain.close())
   const ambiguous = await uncertain.enable(dueAt)
   await uncertain.tick(dueAt); await uncertain.restart(); await uncertain.tick('2026-10-26T16:00:00.000Z')
   assert.equal((await uncertain.rows()).find(r => r.id === ambiguous.id).status, 'uncertain')

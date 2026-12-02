@@ -4827,7 +4827,7 @@
       "executable": false
     },
     "tests/analysis-schedule-flow.mjs": {
-      "sha256": "8e496abf54a25ea38403f6791d80bfcdfe25a313c8d8d7cf0465099e0a3cb7a3",
+      "sha256": "020727f999fc552e7f79089ff466f20ce061496d48b2bbc479a37f6707515b4f",
       "executable": false
     },
     "tests/analysis-schedule-live.mjs": {
@@ -4911,7 +4911,7 @@
       "executable": false
     },
     "tests/candidate-driver.mjs": {
-      "sha256": "79f09f23048c9466019ecee99472db3d2f8bd91fe613509d26c71dc1d028e51b",
+      "sha256": "e46a304fe5f4a217ceacd1afdef1117384200470890efd53076411e18bd0a1b9",
       "executable": false
     },
     "tests/candidate-itinerary-browser.mjs": {
@@ -5371,7 +5371,7 @@
       "executable": false
     },
     "tests/weekly-report-flow.mjs": {
-      "sha256": "52fdf939caf06500beb48287a79d888c373edba17c9f1cb4452b463b3a12ca01",
+      "sha256": "a189abedeaca7bb0ed024b64f4113b9dbdad88ccf8f7d78e3792bc57a28ccd4e",
       "executable": false
     },
     "tests/weekly-report-restore.mjs": {
