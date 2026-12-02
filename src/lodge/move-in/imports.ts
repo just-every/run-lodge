@@ -1,4 +1,4 @@
-import { applyD1ImportBatches, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, readD1ImportUndoReport, resumeD1Import, undoD1Import, type D1ImportContext, type ImportPlan } from '../../modules/import-kit/src/d1/index'
+import { canonicalJson, sha256, applyD1ImportBatches, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, readD1ImportUndoReport, resumeD1Import, undoD1Import, type D1ImportContext, type ImportPlan } from '../../modules/import-kit/src/d1/index'
 import { fieldTemplate } from '../fields/imports'
 import type { State } from '../core/state'
 import { authority } from '../core/store'
@@ -24,9 +24,9 @@ const context = (db: D1Database, a: Actor, source: string, fence?: { kind: 'vaca
   batchSize: 50, maxBatches: 4,
 })
 
-function summary(plan: ImportPlan) {
+function summary(plan: ImportPlan, fingerprint: string) {
   return {
-    fingerprint: plan.fingerprint, counts: plan.counts,
+    fingerprint, counts: plan.counts,
     rejected: plan.entries.filter(e => e.rejection).map(e => ({ kind: e.source.kind, sourceId: e.source.sourceId, location: e.source.location, reason: e.rejection })),
     diagnostics: plan.diagnostics.map(d => ({ severity: d.severity, code: d.code, message: d.message, kind: d.kind, sourceId: d.sourceId, location: d.location, field: d.field })),
     artifacts: plan.source.artifacts.map(a => ({ name: a.name, sha256: a.sha256, size: a.size })),
@@ -46,12 +46,17 @@ async function planFor(db: D1Database, a: Actor, b: Data, state: State) {
     requireThat(retentionIsSet(days), 'Ask the owner to set the applicant data retention period under People → Business before importing candidates.', 409)
     const ctx = context(db, a, source, { kind: 'business', id: 'main', revision: state.revisionOf('business', 'main') })
     const built = await buildGreenhouse(filename, bytes, days)
-    return { ctx, report: built.report, plan: await planD1Import(built.source, built.mapping, ctx) }
+    const plan = await planD1Import(built.source, built.mapping, ctx)
+    // The journal hashes the planned effects. The owner's review also covers the
+    // named ZIP, including supplied files that cannot enter that journal.
+    const fingerprint = sha256(canonicalJson([filename, sha256(bytes), plan.fingerprint]))
+    return { ctx, report: built.report, plan, fingerprint }
   }
   const template = b.fieldTemplate ? fieldTemplate(state.get('vacancy', b.fieldTemplate)) : undefined
   const ctx = context(db, a, source, template ? { kind: 'vacancy', id: template.id, revision: state.revisionOf('vacancy', template.id) } : undefined)
   const built = await buildWorkable(filename, bytes, retentionUntil(state), new Date().toISOString().slice(0, 10), template)
-  return { ctx, report: built.report, plan: await planD1Import(built.source, built.mapping, ctx) }
+  const plan = await planD1Import(built.source, built.mapping, ctx)
+  return { ctx, report: built.report, plan, fingerprint: plan.fingerprint }
 }
 
 const kitError = (error: unknown) => {
@@ -65,13 +70,13 @@ export async function imports(db: D1Database, a: Actor, op: string, b: Data, sta
   requireThat(a.owner, 'Only the owner moves data in', 403)
   try {
     if (op === 'preview') {
-      const { plan, report } = await planFor(db, a, b, state)
-      return { plan: summary(plan), report }
+      const { plan, report, fingerprint } = await planFor(db, a, b, state)
+      return { plan: summary(plan, fingerprint), report }
     }
     if (op === 'commit') {
-      const { plan, report, ctx } = await planFor(db, a, b, state)
-      requireThat(b.fingerprint === plan.fingerprint, 'The package or mapping changed since your preview; preview it again', 409)
-      const job = await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: b.fingerprint, operationKey: b.fingerprint })
+      const { plan, report, ctx, fingerprint } = await planFor(db, a, b, state)
+      requireThat(b.fingerprint === fingerprint, 'The package or mapping changed since your preview; preview it again', 409)
+      const job = await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: plan.fingerprint, operationKey: plan.fingerprint })
       return { job: await applyD1ImportBatches(job.id, ctx), report }
     }
     requireThat(typeof b.id === 'string', 'Choose an import batch')

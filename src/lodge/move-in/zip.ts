@@ -1,3 +1,4 @@
+import { crc32 } from 'node:zlib'
 import { requireThat } from '../core/types'
 
 // A small ZIP reader for owner-supplied export packages: the central directory
@@ -31,6 +32,7 @@ export async function readZip(bytes: Uint8Array): Promise<ZipEntry[]> {
     const flags = view.getUint16(offset + 8, true), method = view.getUint16(offset + 10, true)
     const compressed = view.getUint32(offset + 20, true), size = view.getUint32(offset + 24, true)
     const nameLength = view.getUint16(offset + 28, true), extraLength = view.getUint16(offset + 30, true), commentLength = view.getUint16(offset + 32, true)
+    const checksum = view.getUint32(offset + 16, true)
     const local = view.getUint32(offset + 42, true)
     const name = names.decode(bytes.subarray(offset + 46, offset + 46 + nameLength))
     offset += 46 + nameLength + extraLength + commentLength
@@ -45,6 +47,7 @@ export async function readZip(bytes: Uint8Array): Promise<ZipEntry[]> {
     requireThat(unpacked <= MAX_UNPACKED, 'The unpacked package is larger than this release accepts (60 MB)')
     const data = method === 0 ? raw.slice() : await inflate(raw)
     requireThat(data.length === size, `${name} did not unpack to its recorded size`)
+    requireThat(crc32(data) === checksum, `${name} failed the ZIP checksum`)
     entries.push({ name, bytes: data })
   }
   return entries

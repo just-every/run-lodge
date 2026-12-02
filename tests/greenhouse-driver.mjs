@@ -59,10 +59,20 @@ export async function compareGreenhouse(send, rows, report) {
     } while (next !== null)
     assert.equal(records.length, expected.carried, kind)
     assert.equal(new Set(records.map(record => record.id)).size, expected.carried, kind)
+    const omitted = new Set(report.notCarried.filter(row => row.kind === kind).map(row => row.row))
+    const carried = sourceRows.flatMap((data, index) => omitted.has(index + 1) ? [] : [{ data, row: index + 1 }])
+    const byRow = new Map(records.map(record => [record.imported.row, record]))
+    for (const { data, row } of carried) {
+      const record = byRow.get(row)
+      assert.equal(record?.imported.sourceId, String(data.id), `${kind} row ${row}`)
+      const expectedData = { ...data }
+      if (kind === 'attachments') delete expectedData.url
+      assert.deepEqual(record.data, expectedData, `${kind} row ${row}`)
+    }
     archive[kind] = records
   }
 
-  // Five full source records compared with the signed-in owner read.
+  // Named examples used by the rehearsal driver.
   const sample = [['jobs', 1003], ['candidates', 100001], ['applications', 200002], ['users', 305], ['notes', 350000]]
   for (const [kind, id] of sample) {
     const record = archive[kind].find(r => r.imported.sourceId === String(id))

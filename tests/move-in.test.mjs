@@ -175,6 +175,17 @@ test('MIG-001 Harvest v3 ZIP reconciles source rows, scoped history, original fi
     assert.equal(again.job.id, result.job.id)
     assert.equal(again.job.fence, result.job.fence)
     assert.deepEqual(await saved(), done, 'replaying changes no records, audit, job or mail')
+    const undo = await send('/api/lodge/import/undo', { id: again.job.id })
+    assert.equal(undo.status, 200, undo.value.error)
+    let reversing = undo.value.job
+    while (reversing.state === 'undoing') {
+      const next = await send('/api/lodge/import/resume', { id: reversing.id })
+      assert.equal(next.status, 200, next.value.error)
+      assert.ok(next.value.job.fence > reversing.fence)
+      reversing = next.value.job
+    }
+    assert.equal(reversing.state, 'undone')
+    assert.equal((await send('/api/lodge/import/greenhouse')).value.total, 0)
   } finally {
     await h.close()
   }
@@ -216,4 +227,105 @@ test('MIG-001 Harvest preview accounts for ambiguous and unusable rows and can u
   } finally {
     await h.close()
   }
+})
+
+test('MIG-001 Harvest source fidelity at the import door', async t => {
+  const h = await harness()
+  try {
+    await h.command('business', BUSINESS)
+    const candidate = { id: 11, first_name: 'Orla', created_at: '2025-01-01T00:00:00Z' }
+    const core = { jobs: [], candidates: [candidate], applications: [] }
+    const pack = (tables, files = []) => ({
+      source: 'greenhouse', filename: 'snapshot.zip',
+      base64: zip([...Object.entries(tables).map(([kind, rows]) => ({
+        name: kind + '.json', bytes: Buffer.from(typeof rows === 'string' ? rows : JSON.stringify(rows)),
+      })), ...files]).toString('base64'),
+    })
+    const post = (op, body) => h.send('/api/lodge/import/' + op, body, h.owner)
+    await t.test('reads endpoint filenames as spelled in the Harvest API', async () => {
+      const stages = [{ id: 1, job_id: 5, name: 'Screen', active: true, sort_order: 0 }]
+      const tables = { ...core, jobs: [{ id: 5, name: 'Clerk' }], job_interview_stages: stages }
+      const pkg = pack(tables)
+      const preview = await post('preview', pkg)
+      assert.equal(preview.status, 200, preview.value.error)
+      assert.equal(preview.value.report.areas['job-interview-stages'].carried, 1)
+      const commit = await post('commit', { ...pkg, fingerprint: preview.value.plan.fingerprint })
+      assert.equal(commit.value.job?.state, 'completed', commit.value.error)
+      assert.equal((await h.state()).vacancies.find(v => v.id === 'greenhouse:job:5').stages[0].name, 'Screen')
+      assert.equal((await post('preview', pack({ ...tables, 'job-interview-stages': stages }))).status, 400)
+    })
+    await t.test('withholds temporary interview-media URLs even for a rejected endpoint', async () => {
+      const pkg = pack({ ...core, candidates: [], 'interview-media': [{ id: 52, video_url: 'https://example.test/media/video', transcript_url: 'https://example.test/media/transcript' }] })
+      const preview = await post('preview', pkg)
+      assert.equal(preview.status, 200)
+      const commit = await post('commit', { ...pkg, fingerprint: preview.value.plan.fingerprint })
+      const status = await post('status', { id: commit.value.job.id })
+      assert.equal(status.value.originals.find(o => o.name === 'interview-media.json').status, 'unavailable')
+      const { plan_json } = await h.db.prepare('SELECT plan_json FROM ik_jobs WHERE id=?').bind(commit.value.job.id).first()
+      assert.equal(plan_json.includes('example.test/media/'), false)
+      assert.deepEqual(preview.value.plan.diagnostics.filter(d => d.code === 'DOWNLOAD_URL_OMITTED').map(d => d.field).sort(), ['/transcript_url', '/video_url'])
+    })
+    await t.test('keeps a jobless prospect’s attachment under its actual candidate', async () => {
+      const apps = [{ id: 21, candidate_id: 11, prospect: true, job_id: null }]
+      const attachments = [{ id: 31, candidate_id: null, application_id: 21, filename: 'CV.txt', type: 'resume' }]
+      const pkg = pack({ ...core, applications: apps, attachments }, [{ name: 'attachments/31', bytes: Buffer.from('Prospect CV') }])
+      const preview = await post('preview', pkg)
+      assert.deepEqual(preview.value.report.areas.attachments, { input: 1, carried: 1, notCarried: 0 })
+      const commit = await post('commit', { ...pkg, fingerprint: preview.value.plan.fingerprint })
+      assert.equal(commit.value.job?.state, 'completed', commit.value.error)
+      const doc = (await h.state()).documents.find(d => d.id === 'greenhouse:attachment:31')
+      assert.equal(doc.candidate, 'greenhouse:candidate:11')
+      assert.equal(doc.application, null)
+      assert.equal((await h.send('/api/lodge/download/document/' + doc.id, undefined, h.owner)).text, 'Prospect CV')
+    })
+    await t.test('does not link a note to another candidate’s application', async () => {
+      const tables = {
+        jobs: [{ id: 101, name: 'Engineer' }], candidates: [{ id: 111 }, { id: 112 }],
+        applications: [{ id: 121, job_id: 101, candidate_id: 111 }],
+        notes: [{ id: 131, candidate_id: 112, application_id: 121, body: 'Confidential history' }],
+      }
+      const pkg = pack(tables)
+      const preview = await post('preview', pkg)
+      assert.ok(preview.value.plan.diagnostics.some(d => d.kind === 'notes' && d.sourceId === '131' && d.field === '/application_id'))
+      const commit = await post('commit', { ...pkg, fingerprint: preview.value.plan.fingerprint })
+      assert.equal(commit.value.job?.state, 'completed', commit.value.error)
+      const archive = await h.send('/api/lodge/import/greenhouse?kind=notes&id=131', undefined, h.owner)
+      const [note] = archive.value.rows
+      assert.deepEqual(note.data, tables.notes[0])
+      assert.deepEqual([note.candidate, note.application, note.vacancy], [null, null, null])
+    })
+    await t.test('refuses a damaged ZIP entry before it can be fingerprinted as an original', async () => {
+      const pkg = pack(core)
+      const bytes = Buffer.from(pkg.base64, 'base64')
+      const pos = bytes.indexOf('Orla')
+      assert.ok(pos >= 0)
+      bytes[pos] = 'A'.charCodeAt(0)
+      const r = await post('preview', { ...pkg, base64: bytes.toString('base64') })
+      assert.equal(r.status, 400)
+      assert.match(r.value.error, /candidates\.json/)
+    })
+    await t.test('binds the reviewed fingerprint to bytes of a set-aside attachment', async () => {
+      const rows = { ...core, attachments: [{ id: 41, candidate_id: 999, filename: 'CV.txt' }] }
+      const file = bytes => pack(rows, [{ name: 'attachments/41', bytes: Buffer.from(bytes) }])
+      const preview = await post('preview', file('First'))
+      assert.equal(preview.status, 200)
+      const changed = await post('commit', { ...file('Other'), fingerprint: preview.value.plan.fingerprint })
+      assert.equal(changed.status, 409)
+    })
+    await t.test('reports an offer amount that JSON numbers would round', async () => {
+      const exact = '123456789012345.68'
+      const pkg = pack({ ...core, candidates: [], offers: '[{"id":44,"custom_fields":{"pay":{"type":"currency","value":{"unit":"USD","value":' + exact + '}}}}]' })
+      const preview = await post('preview', pkg)
+      assert.equal(preview.status, 200, preview.value.error)
+      assert.deepEqual(preview.value.report.areas.offers, { input: 1, carried: 0, notCarried: 1 })
+      assert.equal(preview.value.report.notCarried[0].file, 'offers.json')
+      assert.equal(preview.value.report.notCarried[0].row, 1)
+      assert.match(preview.value.report.notCarried[0].reason, /precision|exact/)
+      const sameId = '[{"id":45,"amount":1.00},{"id":45,"amount":' + exact + '}]'
+      const ambiguous = await post('preview', pack({ ...core, offers: sameId }))
+      assert.deepEqual(ambiguous.value.report.areas.offers, { input: 2, carried: 0, notCarried: 2 })
+      const badId = await post('preview', pack({ ...core, offers: '[{"id":45.0000000000000000001}]' }))
+      assert.equal(badId.value.report.notCarried[0].sourceId, null)
+    })
+  } finally { await h.close() }
 })

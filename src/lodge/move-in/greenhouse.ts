@@ -1,5 +1,5 @@
 import { canonicalJson, sha256, type ImportMapping, type SourceBundle, type SourceRecord, type TargetEffect } from '../../modules/import-kit/src/d1/index'
-import type { Diagnostic, Json, MappingResult } from '../../modules/import-kit/src/types'
+import type { Json, MappingResult } from '../../modules/import-kit/src/types'
 import { readFileSource, ReaderError } from '../../modules/import-kit/src/readers/index'
 import { bytesToBase64, Fault, requireThat, type Data } from '../core/types'
 import { MAX_DOCUMENT_BYTES } from '../records/documents'
@@ -28,6 +28,45 @@ const numericId = (id: unknown): id is number => typeof id === 'number' && Numbe
 const object = (value: Json): Data | null => value && typeof value === 'object' && !Array.isArray(value) ? value : null
 const string = (v: unknown) => typeof v === 'string' ? v : ''
 const primary = (values: unknown) => Array.isArray(values) ? string(values[0]?.value) : ''
+
+// Compare decimal values as digits and a power of ten, so e.g. 1.20e2 and 120
+// agree without allowing JSON.parse to silently round a salary or source key.
+function decimal(value: string) {
+  const [mantissa, exponent = '0'] = value.toLowerCase().split('e')
+  const [whole, fraction = ''] = mantissa.replace(/^-/, '').split('.')
+  const digits = (whole + fraction).replace(/^0+/, '')
+  if (!digits) return '0'
+  const significant = digits.replace(/0+$/, '')
+  const power = Number(exponent) - fraction.length + digits.length - significant.length
+  return (mantissa.startsWith('-') ? '-' : '') + significant + 'e' + power
+}
+
+function roundedRows(json: string, filename: string) {
+  const rounded = new WeakSet<object>()
+  const roundedId = new WeakSet<object>()
+  let rows: unknown[]
+  try {
+    rows = JSON.parse(json, function (key, value, context?: { source?: string }) {
+      if (typeof value === 'number') {
+        const source = context?.source
+        if (!source) throw new Error('Number source unavailable')
+        if (!Number.isFinite(value) || (source !== String(value) && decimal(source) !== decimal(String(value)))) {
+          rounded.add(this)
+          if (key === 'id') roundedId.add(this)
+        }
+      } else if (value && typeof value === 'object' && rounded.has(value)) rounded.add(this)
+      return value
+    })
+  } catch { throw new Fault(400, `Cannot read the exact JSON values in ${filename}`) }
+  const ids = new Map<number, number | null>()
+  rows.forEach((row, index) => {
+    if (row && typeof row === 'object' && rounded.has(row)) {
+      const id = 'id' in row ? row.id : null
+      ids.set(index + 1, numericId(id) && !roundedId.has(row) ? id : null)
+    }
+  })
+  return ids
+}
 
 interface Area { input: number; carried: number; notCarried: number }
 interface Disposition { kind: string; sourceId: string | null; file: string; row?: number; reason: string }
@@ -62,25 +101,31 @@ export async function buildGreenhouse(filename: string, zip: Uint8Array, retenti
 
   for (const entry of entries) {
     if (/^attachments\/[1-9]\d*$/.test(entry.name)) continue
-    const match = /^([a-z][a-z0-9-]*)\.json$/.exec(entry.name)
+    const match = /^([a-z][a-z0-9_-]*)\.json$/.exec(entry.name)
     requireThat(match, 'Use endpoint-name.json files and attachments/<numeric Harvest id> in the ZIP root')
-    const kind = match[1]
-    requireThat(new TextDecoder().decode(entry.bytes).trimStart().startsWith('['), `${entry.name} must contain a Harvest response array`)
+    const kind = match[1].replaceAll('_', '-')
+    requireThat(!groups.has(kind), `The Harvest ZIP contains two files for the same endpoint: ${kind}`)
+    const json = new TextDecoder().decode(entry.bytes)
+    requireThat(json.trimStart().startsWith('['), `${entry.name} must contain a Harvest response array`)
     const group = new Map<number, SourceRecord[]>()
     groups.set(kind, group)
-    let withheldLinks = false
-    const links: string[] = []
+    const rounded = roundedRows(json, entry.name)
+    const links = new Map<number, string[]>()
+    const temporaryFields = kind === 'attachments' ? ['url'] : kind === 'interview-media' ? ['video_url', 'transcript_url'] : []
     let parsed: SourceBundle
     try {
       parsed = await readFileSource({
         name: entry.name, namespace: GREENHOUSE, format: 'json', credentials: 'remove', bytes: entry.bytes,
         parse(value, index) {
           const row = object(value)
-          const sourceId = numericId(row?.id) ? String(row!.id) : `row-${index + 1}`
-          if (kind !== 'attachments' || !row || !string(row.url)) return { kind, sourceId, payload: value }
-          const { url, ...payload } = row
-          withheldLinks = true
-          links.push(sourceId)
+          const id = rounded.has(index + 1) ? rounded.get(index + 1) : row?.id
+          const sourceId = numericId(id) ? String(id) : `row-${index + 1}`
+          const fields = temporaryFields.filter(field => row && string(row[field]))
+          if (fields.length) links.set(index + 1, fields)
+          if (rounded.has(index + 1)) return { kind, sourceId, payload: { id: id ?? null } }
+          if (!fields.length) return { kind, sourceId, payload: value }
+          const payload = { ...row }
+          for (const field of fields) delete payload[field]
           return { kind, sourceId, payload }
         },
       })
@@ -88,17 +133,21 @@ export async function buildGreenhouse(filename: string, zip: Uint8Array, retenti
       if (error instanceof ReaderError) throw new Fault(400, `Cannot read ${entry.name}: ${error.code}${error.diagnostics[0]?.location?.row ? ` (row ${error.diagnostics[0].location.row})` : ''}`)
       throw error
     }
-    if (withheldLinks) parsed.artifacts[0].original = { status: 'unavailable', reason: 'credentials-removed' }
+    if (links.size) parsed.artifacts[0].original = { status: 'unavailable', reason: 'credentials-removed' }
     source.artifacts.push(...parsed.artifacts)
     // The adapter reconciles duplicates after reading each endpoint.
     source.diagnostics.push(...parsed.diagnostics.filter(d => d.code !== 'DUPLICATE_SOURCE' && d.code !== 'DUPLICATE_SOURCE_CONFLICT'))
-    const linked = new Set(links)
     area(kind).input = parsed.records.length
     for (const record of parsed.records) {
       source.records.push(record)
-      if (linked.has(record.sourceId)) warn(record, 'DOWNLOAD_URL_OMITTED', 'Greenhouse attachment links expire and are never retained or fetched. Supply the original bytes in the ZIP.', '/url')
+      const position = record.location.row!
+      for (const field of links.get(position) ?? []) warn(record, 'DOWNLOAD_URL_OMITTED', 'This temporary Greenhouse download link was omitted.', '/' + field)
       const id = object(record.payload)?.id
-      if (!numericId(id)) { reject(record, 'Record must be an object with a positive, safe integer Harvest id'); continue }
+      if (rounded.has(position)) reject(record, 'A numeric field exceeds exact JSON number precision in Lodge')
+      if (!numericId(id)) {
+        if (!mapped.has(record)) reject(record, 'Record must be an object with a positive, safe integer Harvest id')
+        continue
+      }
       const copies = group.get(id) ?? []
       copies.push(record)
       group.set(id, copies)
@@ -112,8 +161,8 @@ export async function buildGreenhouse(filename: string, zip: Uint8Array, retenti
     const selected = new Map<number, SourceRecord>()
     records.set(kind, selected)
     for (const [id, copies] of group) {
-      if (copies.some(row => row.payloadHash !== copies[0].payloadHash)) {
-        for (const row of copies) reject(row, 'Conflicting rows share this Harvest id; export it again with one authoritative version')
+      if (copies.some(row => mapped.has(row) || row.payloadHash !== copies[0].payloadHash)) {
+        for (const row of copies) if (!mapped.has(row)) reject(row, 'Conflicting rows share this Harvest id; export it again with one authoritative version')
         continue
       }
       selected.set(id, copies[0])
@@ -139,7 +188,7 @@ export async function buildGreenhouse(filename: string, zip: Uint8Array, retenti
       reject(record, `Candidate ${row.candidate_id ?? '(none)'} is unavailable in the snapshot`)
     } else if (!(row.prospect === true && row.job_id == null) && !lookup('jobs', row.job_id)) {
       reject(record, `Job ${row.job_id ?? '(none)'} is unavailable in the snapshot`)
-    } else if (row.job_id != null) applicationCandidate.set(id, row.candidate_id)
+    } else applicationCandidate.set(id, row.candidate_id)
   }
 
   for (const [kind, selected] of records) {
@@ -160,10 +209,16 @@ export async function buildGreenhouse(filename: string, zip: Uint8Array, retenti
           }
         }
       }
+      const applicationRow = rowOf('applications', application)
+      const owner = applicationCandidate.get(application)
+      const conflictingPerson = owner !== undefined && row.candidate_id != null && owner !== row.candidate_id
+      const conflictingJob = applicationRow && row.job_id != null && applicationRow.job_id !== row.job_id
+      const conflicting = conflictingPerson || conflictingJob
+      if (conflicting && kind !== 'attachments') warn(record, 'REFERENCE_MISMATCH', 'The application belongs to a different candidate or job. Source fields are preserved without native links.', '/application_id')
       const refs = {
-        candidate: lookup('candidates', candidate) ? nativeId('candidate', candidate) : null,
-        application: applicationCandidate.has(application) ? nativeId('application', application) : null,
-        vacancy: lookup('jobs', job) ? nativeId('job', job) : null,
+        candidate: !conflicting && lookup('candidates', candidate) ? nativeId('candidate', candidate) : null,
+        application: !conflicting && owner !== undefined && applicationRow?.job_id != null ? nativeId('application', application) : null,
+        vacancy: !conflicting && lookup('jobs', job) ? nativeId('job', job) : null,
       }
       const historical = effect('greenhouse-record', nativeId(kind, id), { kind, ...refs, data: row })
       let native: TargetEffect | undefined
@@ -208,7 +263,7 @@ export async function buildGreenhouse(filename: string, zip: Uint8Array, retenti
         const path = 'attachments/' + id
         const file = entriesByName.get(path)
         if (file) seenFiles.add(path)
-        const issue = !refs.candidate || (row.application_id != null && (!refs.application || applicationCandidate.get(row.application_id) !== candidate))
+        const issue = !refs.candidate || (row.application_id != null && owner !== candidate)
           ? 'The attachment does not resolve to its candidate and application in the snapshot'
           : !file ? 'Original bytes were not supplied; a temporary Greenhouse link cannot replace the file'
           : !file.bytes.length ? 'The supplied attachment is empty'

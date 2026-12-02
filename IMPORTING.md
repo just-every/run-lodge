@@ -65,7 +65,8 @@ Have an authorized operator save the JSON bodies returned by the Harvest v3
 list endpoints. Follow the pagination links to the last page and concatenate
 each endpoint’s response arrays without changing their records. The ZIP root
 contains one file per endpoint, named after the endpoint, such as `jobs.json`,
-`candidates.json` or `job-interview-stages.json`. Include `jobs.json`,
+`candidates.json` or `job_interview_stages.json`. Hyphenated filenames such as
+`job-interview-stages.json` are also accepted. Include each endpoint once. Include `jobs.json`,
 `candidates.json` and `applications.json` even when their arrays are empty.
 The ZIP is Lodge’s packaging for the actual Harvest JSON responses. Lodge
 reads the file offline and accepts neither Harvest credentials nor live URLs
@@ -73,9 +74,13 @@ as an import source.
 
 Include `attachments.json` and put each previously downloaded file at
 `attachments/<numeric attachment ID>` inside the ZIP. Preserve the bytes.
-Harvest attachment URLs are temporary access links. Lodge discards them and
+Harvest attachment, interview video and transcript download URLs are temporary
+access links. Lodge discards them and
 withholds exact copies of JSON artifacts that held access credentials.
-Missing or mismatched files are reported under their Harvest IDs.
+Missing or mismatched files are reported under their Harvest IDs. A damaged ZIP
+entry fails the checksum check. Records containing a numeric value Lodge would
+round are set aside with their source row. A jobless prospect’s attachment
+follows its candidate, with the source application ID preserved in the archive.
 
 | Harvest data | Lodge |
 |---|---|
@@ -94,8 +99,8 @@ exporter’s permissions and history it does not expose. Compare saved page
 counts with the source before import. The documented-shape fixture is
 [Juniper Transit](fixtures/greenhouse-harvest-v3).
 
-In **Move in**, choose **Greenhouse (Harvest v3)** and preview the ZIP. For a
-script, call the [owner import API](API.md#moving-in). Save the preview receipt,
+In **Move in**, choose **Greenhouse (Harvest v3)** and preview the ZIP. Scripts require the installation owner’s session. An agent member acting for
+the owner cannot run this import under its own identity. Call the [owner import API](API.md#moving-in). Save the preview receipt,
 including its per-endpoint counts, dispositions and field notices, then commit
 its exact fingerprint. Resume by batch ID until the batch is completed before
 treating the preview counts as carried. Review carried records in **Greenhouse
