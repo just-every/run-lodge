@@ -2,6 +2,7 @@ import type { State } from '../core/state'
 import { isAdmin, managesVacancy } from '../core/access'
 import type { Actor, Data } from '../core/types'
 import { listings } from '../records/posts'
+import { businessCurrency } from '../core/currency'
 import { agencyFor, creditedHire, invited, staffSeesSubmission } from './access'
 
 const fileView = (s: State, files: Data[]) => files.filter(f => !s.find('document', f.id)?.restricted).map(f => ({ id: f.id, name: f.name, mediaType: f.mediaType, bytes: f.size }))
@@ -14,7 +15,7 @@ export function portal(s: State, a: Actor) {
     if (!invited(s, agency, sub.vacancy)) return creditedHire(s, sub) ? [{ id: sub.id, feesOnly: true, fees: feesView(sub) }] : []
     return [{ id: sub.id, vacancy: sub.vacancy, submittedAt: sub.submittedAt, name: sub.name, email: sub.email, phone: sub.phone, summary: sub.summary, consentNote: sub.consentNote, outcome: sub.outcome, progress: sub.progress, feedback: sub.feedback, interviews: sub.interviews, files: fileView(s, sub.files), fees: creditedHire(s, sub) ? feesView(sub) : [] }]
   })
-  return { actor: { email: a.email, name: a.name, owner: false, roles: ['agency'], agent: false }, agencyPortal: { name: agency.name, timeZone: s.find('business', 'main')?.timeZone ?? 'UTC', jobs, submissions } }
+  return { actor: { email: a.email, name: a.name, owner: false, roles: ['agency'], agent: false }, agencyPortal: { name: agency.name, timeZone: s.find('business', 'main')?.timeZone ?? 'UTC', currency: businessCurrency(s.find('business', 'main')), jobs, submissions } }
 }
 export function employerAgencies(s: State, a: Actor) {
   if (!isAdmin(a) || a.agent) return []

@@ -1,6 +1,7 @@
 import type { State } from '../core/state'
 import { requireAdmin } from '../core/access'
-import { email, integer, list, now, oneOf, optionalText, requireThat, text, ROLES, type Actor, type Data } from '../core/types'
+import { currency, email, integer, list, now, oneOf, optionalText, requireThat, text, ROLES, type Actor, type Data } from '../core/types'
+import { businessCurrency } from '../core/currency'
 import { isZone } from '../core/time'
 import { suspendOwnedWork } from '../enterprise/work'
 
@@ -44,6 +45,8 @@ export function business(s: State, a: Actor, b: Data) {
     jurisdiction: optionalText(b.jurisdiction, 'Jurisdiction note', 500),
     // Every time Lodge shows or writes (interviews, history, receipts) reads in this zone, wherever it is opened.
     timeZone: zone(b.timeZone),
+    // What jobs, kickoffs, offers and recorded fees are paid in; unchosen, the zone's country's currency.
+    currency: b.currency ? currency(String(b.currency).trim().toUpperCase()) : current?.currency ?? businessCurrency({ timeZone: b.timeZone }),
     // When a scorecard falls due after its interview ends; the interviewer activity report measures against it.
     scorecardDueHours: integer(b.scorecardDueHours ?? current?.scorecardDueHours ?? 24, 'Scorecard due (hours after the interview)', 1, 336),
     notices,

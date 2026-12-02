@@ -85,7 +85,7 @@ export function agencyFee(s: State, a: Actor, b: Data) {
   requireThat(creditedHire(s, sub), 'Fees require a hire credited to this agency', 409)
   const previous = b.fee ? sub.fees.find((f: Data) => f.id === b.fee) : null
   requireThat(!b.fee || previous, 'Fee milestone not found', 404)
-  const fee = { id: previous?.id ?? uid(), label: text(b.label, 'Fee milestone', 200), amountCents: money(b.amountCents, 'USD fee (cents)'), status: oneOf(b.status, ['agreed', 'due', 'paid'] as const, 'Employer-recorded fee state'), by: a.email, at: now() }
+  const fee = { id: previous?.id ?? uid(), label: text(b.label, 'Fee milestone', 200), amountCents: money(b.amountCents, 'Fee (cents)'), status: oneOf(b.status, ['agreed', 'due', 'paid'] as const, 'Employer-recorded fee state'), by: a.email, at: now() }
   const record = s.put('agency-submission', sub.id, { ...sub, fees: previous ? sub.fees.map((f: Data) => f.id === fee.id ? fee : f) : [...sub.fees, fee] })
   s.audit(a, 'agency-fee-recorded', 'agency-submission:' + sub.id, { amountCents: fee.amountCents, status: fee.status })
   return record

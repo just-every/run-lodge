@@ -100,4 +100,14 @@ export async function checkPayTransparency(t) {
   await cmd('pay-rules', { rules })
   assert.equal((await send('/jobs/' + post.slug)).status, 404)
   assert.equal((await send('/api/board/v1/synthetic-lodge-board/jobs/' + post.id)).status, 404)
+  // Where no reviewed US rule applies, the job lists in its own currency.
+  let brisbane = await cmd('vacancy', { title: 'Brisbane cleaner', location: 'Brisbane, QLD', headcount: 1, compensation: { currency: 'AUD', min: 3200, max: 3600, period: 'hour' }, manager: 'morgan@example.test' })
+  brisbane = await cmd('rubric', { id: brisbane.id, criteria: RUBRIC })
+  brisbane = await cmd('interview-plan', { id: brisbane.id, plan: [{ name: 'Site walk', stage: brisbane.stages[1].id }] })
+  const asked = await cmd('request-vacancy-approval', { id: brisbane.id, approver: 'owner@example.test' })
+  await cmd('decide-approval', { id: asked.id, decision: 'approved', reason: 'Award rates reviewed', version: asked.version }, h.owner)
+  brisbane = await cmd('publish', { id: brisbane.id })
+  const aud = await send('/api/board/v1/synthetic-lodge-board/jobs/' + brisbane.id)
+  assert.deepEqual(aud.value.pay, [{ location: 'Brisbane, QLD', currency: 'AUD', min: 3200, max: 3600, period: 'hour', minorUnits: 2 }])
+  assert.ok(!(await send('/jobs/' + brisbane.slug)).text.includes('$32'), 'AUD pay never reads as dollars')
 }

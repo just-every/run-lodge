@@ -5,6 +5,7 @@ import { count, person } from './names'
 import { qrPath } from './qr'
 import { FILE_LIMIT, base64, fitPhoto, keep, sync, unsynced } from './captures'
 import { Check, Field, Form, Status, Table, cents, memberOptions, type D } from './shared'
+import { businessCurrency } from '../lodge/core/currency'
 
 // CRM-009: recruiting events. Recruiters create an event with linked jobs and a
 // budget, show attendees its QR link, capture people on a phone (offline too),
@@ -22,7 +23,7 @@ function EventForm({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {
     <Field label="Event name" name="eventName" /><Field label="Event type" name="kind" options={KINDS} />
     <Field label="Event date" name="date" type="date" /><Field label="Where it is" name="where" />
     <Field label="Event owner" name="owner" required={false} options={memberOptions(w.members.filter((m: D) => !m.agent), 'manager')} hint="Leave empty to own it yourself" />
-    <Field label="Budget in USD" name="budget" type="number" required={false} />
+    <Field label={`Budget in ${businessCurrency(w.business)}`} name="budget" type="number" required={false} />
     {jobs.length > 0 && <fieldset className="wide"><legend>Linked jobs</legend>{jobs.map((v: D) => <Check key={v.id} name={'job-' + v.id} label={v.title} />)}</fieldset>}
   </Form>
 }
@@ -91,12 +92,12 @@ function Capture({ e, w, reload }: { e: D; w: D; reload: () => Promise<void> }) 
   </section>
 }
 
-function Report({ r }: { r: D }) {
+function Report({ r, currency }: { r: D; currency: string }) {
   return <dl className="event-report" aria-label="Event report">
     <div><dt>Attendees</dt><dd>{r.attendees}</dd></div><div><dt>Applications</dt><dd>{r.applications}</dd></div>
     <div><dt>Interviews</dt><dd>{r.interviews}</dd></div><div><dt>Hires</dt><dd>{r.hires}</dd></div>
-    <div><dt>Recorded costs</dt><dd>{amount(r.costs)}</dd></div><div><dt>Budget</dt><dd>{amount(r.budget)}</dd></div>
-    <div><dt>Cost per hire</dt><dd>{r.costPerHire === null ? 'No hires yet' : amount(r.costPerHire)}</dd></div>
+    <div><dt>Recorded costs</dt><dd>{amount(r.costs, currency)}</dd></div><div><dt>Budget</dt><dd>{amount(r.budget, currency)}</dd></div>
+    <div><dt>Cost per hire</dt><dd>{r.costPerHire === null ? 'No hires yet' : amount(r.costPerHire, currency)}</dd></div>
   </dl>
 }
 
@@ -128,16 +129,16 @@ export function Events({ w, mutate, reload }: PageProps) {
     {w.events.map((e: D) => <article key={e.id} className="card event" aria-label={e.name}>
       <h2>{e.name}</h2>
       <p className="meta">{[kindName(e.kind), day(e.date), e.location, 'Owner ' + person(w, e.owner), count(e.jobs.length, 'linked job')].join(' · ')}</p>
-      <Report r={e.report} />
+      <Report r={e.report} currency={businessCurrency(w.business)} />
       {(manager || e.runs) && (e.noticeVersion == null
         ? <p>Ask the owner to save the applicant privacy notice and retention period under People → Business before collecting attendee details.</p>
         : <>{e.runs && <Registration e={e} mutate={mutate} />}<Capture e={e} w={w} reload={reload} /></>)}
       <h3>Event pool</h3>
       <Pool e={e} w={w} mutate={mutate} />
       {e.runs && <details><summary>Record a cost</summary>
-        {e.costs.length > 0 && <ul>{e.costs.map((c: D) => <li key={c.id}>{c.label}: {amount(c.amount)}</li>)}</ul>}
+        {e.costs.length > 0 && <ul>{e.costs.map((c: D) => <li key={c.id}>{c.label}: {amount(c.amount, businessCurrency(w.business))}</li>)}</ul>}
         <Form label="Record cost" reset onSubmit={x => mutate('event-cost', { id: e.id, label: x.costLabel, amount: cents(x.costAmount) })}>
-          <Field label="What it was for" name="costLabel" /><Field label="Amount in USD" name="costAmount" type="number" />
+          <Field label="What it was for" name="costLabel" /><Field label={`Amount in ${businessCurrency(w.business)}`} name="costAmount" type="number" />
         </Form></details>}
     </article>)}
   </div>

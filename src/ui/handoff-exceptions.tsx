@@ -10,7 +10,7 @@ function Evidence({ row, follow }: { row: D; follow: PageProps['follow'] }) {
     <p>{row.terms.title} · {row.terms.salary.currency} {(row.terms.salary.amount / 100).toFixed(2)} per {row.terms.salary.period} · Start {row.terms.startDate} · {row.approved ? 'Current terms approved' : 'Approval needs review'}</p>
     <details><summary>Approved offer terms</summary>
       <p>{row.terms.location || 'No offer location recorded'} · {row.terms.employmentType || 'No offer employment type recorded'}</p>
-      {row.terms.bonus !== undefined && <p>Bonus: USD {(row.terms.bonus / 100).toFixed(2)}. Equity: {row.terms.equity || 'None stated'}.</p>}
+      {row.terms.bonus !== undefined && <p>Bonus: {row.terms.salary.currency} {(row.terms.bonus / 100).toFixed(2)}. Equity: {row.terms.equity || 'None stated'}.</p>}
       <p className="pre">{row.terms.terms || 'No other terms recorded'}</p><p>{row.terms.contingencies || 'No contingencies recorded'}</p>
       {row.terms.conditional && <p>Conditional offer. Background-check status remains unknown.</p>}
     </details>
