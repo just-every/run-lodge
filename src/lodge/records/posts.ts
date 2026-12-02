@@ -7,6 +7,7 @@ import { managesVacancy, requireCan, requireManages } from '../core/access'
 import { list, now, oneOf, optionalText, requireThat, text, uid, type Actor, type Data } from '../core/types'
 import { publicPosting } from './intake'
 import { attachable } from './questions'
+import { requireApplicantSettings } from './people'
 
 // ATTR-012: one job carries several job posts. Each post has its own title,
 // description, locations (drawn from the job's approved offices), extra
@@ -86,6 +87,7 @@ export function postStatus(s: State, a: Actor, b: Data) {
   const status = oneOf(b.status, ['live', 'paused', 'closed'] as const, 'Post status')
   if (status === 'live') {
     requireThat(v.status === 'open', 'Publish the job first; its posts go live on its approved terms', 409)
+    requireApplicantSettings(s)
     locations(s, v, post.locations)
     requireTranslation(s, v, post)
     if (!v.confidential && !v.internalOnly && post.destinations.some((d: string) => d === 'careers' || d === 'embed')) publishRecoveryUi(s, post)

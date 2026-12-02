@@ -1,10 +1,11 @@
 import { browserWidths } from './browser-widths.mjs'
 // Narrow committed journeys for builder landings; the full fresh-install journey remains in browser.mjs.
+import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { mkdir, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { fresh, command, freePort, start } from './browser-runtime.mjs'
-import { api, current, journey, session } from './browser-journey.mjs'
+import { fresh, command, setup, freePort, start } from './browser-runtime.mjs'
+import { api, applicantSettingsJourney, current, journey, session } from './browser-journey.mjs'
 import { BUSINESS } from './harness.mjs'
 
 const { chromium } = await import(process.env.LODGE_PLAYWRIGHT_MODULE ? pathToFileURL(resolve(process.env.LODGE_PLAYWRIGHT_MODULE)).href : '@playwright/test')
@@ -15,12 +16,19 @@ let server, browser
 try {
   await command(clone.root, ['install'])
   const port = await freePort()
-  await command(clone.root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--non-interactive'])
+  if (process.argv.includes('LDG-003')) {
+    const missing = await command(clone.root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--non-interactive'], { expected: 3 })
+    for (const name of ['APPLICANT_PRIVACY_NOTICE', 'ACCOMMODATION_CONTACT', 'APPLICANT_RETENTION_DAYS']) {
+      assert.match(missing, new RegExp(`Missing or invalid active setup fields:[^\n]*\\b${name}\\b`))
+    }
+  }
+  await setup(clone.root, port)
   server = await start(clone.root, port)
   browser = await chromium.launch({ headless: true, executablePath: process.env.LODGE_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'] })
   const owner = await session(browser, clone.root, server.origin, 'owner', 1440)
   try {
     const run = (op, body, context = owner.context) => api(context, server.origin, op, body)
+    if (process.argv.includes('LDG-003')) await applicantSettingsJourney(owner, server.origin, BUSINESS, browserWidths)
     await run('business', BUSINESS)
     for (const [as, roles, name] of [['manager', ['manager'], 'Morgan Lee'], ['approver', ['approver'], 'Parker Jones'], ['interviewer', ['interviewer'], 'Ivy Chen']]) await run('member', { email: as + '@dev.localhost', roles, name })
     const options = { root: clone.root, origin: server.origin, run, evidence, ownerEmail: (await current(owner.context, server.origin)).actor.email }

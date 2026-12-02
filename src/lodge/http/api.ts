@@ -186,7 +186,13 @@ api.get('/api/lodge/state', async c => {
   const { state, actor } = await context(c, true, true)
   if (isEmployeeOnly(actor)) return c.json({ actor: { email: actor.email, name: actor.name, roles: actor.roles }, referralPortal: { name: state.get('business', 'main').name, timeZone: state.get('business', 'main').timeZone }, referrals: referralsView(state, actor, c.env) })
   if (isAgency(actor)) return c.json(portal(state, actor))
-  return c.json({ ...await workspace(state, actor, runtimeBindings(c.env)), importJobs: await importJobs(c.env.DB, actor, state) })
+  const view = await workspace(state, actor, runtimeBindings(c.env))
+  const businessSetup = actor.owner && !actor.agent && !view.business ? {
+    privacyNotice: c.env.APPLICANT_PRIVACY_NOTICE,
+    accommodationContact: c.env.ACCOMMODATION_CONTACT,
+    retentionDays: c.env.APPLICANT_RETENTION_DAYS,
+  } : undefined
+  return c.json({ ...view, businessSetup, importJobs: await importJobs(c.env.DB, actor, state) })
 })
 
 api.post('/api/lodge/command/:op', async c => {

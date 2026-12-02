@@ -18,7 +18,7 @@ export function Overview({ w, mutate, go, follow }: PageProps) {
   const { actor } = w
   if (!w.business) {
     return actor.owner
-      ? <div className="page narrow"><h1>Welcome to {branding.name}</h1><p className="lead">Start with your business, the time zone it works in, the privacy notice applicants will read and who to contact for adjustments. Then add your hiring team and your first vacancy.</p><BusinessForm w={w} mutate={mutate} /></div>
+      ? <div className="page narrow"><h1>Welcome to {branding.name}</h1><p className="lead">Enter your business details to start drafting vacancies. Before publishing, provide your applicant privacy notice, accommodation contact and applicant data retention period.</p><BusinessForm w={w} mutate={mutate} /></div>
       : <div className="page narrow"><h1>{branding.name} is not set up yet</h1><p className="lead">The owner has not finished setting up this business.</p></div>
   }
   if (!actor.owner && !actor.roles.length) return <div className="page narrow"><h1>No {branding.name} role yet</h1><p className="lead">You are signed in as {actor.email}. Ask the owner or a hiring admin to add you under People with the role you need.</p></div>

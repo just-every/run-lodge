@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { BUSINESS } from './harness.mjs'
 
 const source = resolve(new URL('..', import.meta.url).pathname)
 const run = promisify(execFile)
@@ -38,6 +39,17 @@ export async function command(root, args, { expected = 0 } = {}) {
   if (code !== expected) throw new Error(`rer ${args.join(' ')} exited ${code}, expected ${expected}:\n${clean(log).slice(-6000)}`)
   console.log(`rer ${args.join(' ')}: exit ${code}`)
   return clean(log)
+}
+
+export async function setup(root, port) {
+  const answers = '.cache/lodge-browser-setup.json'
+  await mkdir(join(root, '.cache'), { recursive: true })
+  await writeFile(join(root, answers), JSON.stringify({
+    APPLICANT_PRIVACY_NOTICE: BUSINESS.privacyNotice,
+    ACCOMMODATION_CONTACT: BUSINESS.accommodationContact,
+    APPLICANT_RETENTION_DAYS: String(BUSINESS.retentionDays),
+  }), { mode: 0o600 })
+  await command(root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--answers', answers, '--non-interactive'])
 }
 
 export async function start(root, port, mode = 'dev') {

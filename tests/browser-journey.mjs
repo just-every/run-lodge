@@ -34,6 +34,95 @@ const saved = page => page.getByText('Saved.', { exact: true }).waitFor()
 // The open application's record sits in tabs beside the board: Overview, Interviews, Scorecards, Decisions, Documents.
 const record = (page, name) => page.getByRole('tab', { name, exact: true }).click()
 
+export async function applicantSettingsJourney(owner, origin, business, widths) {
+  const { context, page } = owner
+  const title = 'Field coordinator'
+  const noticeUrl = 'https://employer.example.test/applicant-privacy'
+  const noticeField = page.getByLabel('Applicant privacy notice', { exact: false })
+  const contactField = page.getByLabel('Accommodation contact', { exact: false })
+  const retentionField = page.getByLabel('Applicant data retention period (days)', { exact: false })
+  const saveBusiness = () => page.getByRole('button', { name: 'Save business settings' }).click()
+  const run = (op, body) => api(context, origin, op, body)
+
+  await page.getByRole('heading', { name: 'Welcome to Lodge' }).waitFor()
+  assert.equal(await noticeField.inputValue(), business.privacyNotice)
+  assert.equal(await contactField.inputValue(), business.accommodationContact)
+  assert.equal(await retentionField.inputValue(), String(business.retentionDays))
+  await page.getByLabel('Business name').fill(business.name)
+  await noticeField.clear()
+  await contactField.clear()
+  await retentionField.clear()
+  await saveBusiness()
+  await page.getByRole('heading', { name: business.name }).waitFor()
+
+  const event = await run('event', { name: 'Field recruiting fair', kind: 'career-fair', date: '2026-12-07', location: 'Brooklyn, NY' })
+  assert.equal((await context.request.get(origin + '/events/' + event.token)).status(), 410)
+  await page.reload()
+  await tab(page, 'Events')
+  const eventCard = page.getByRole('article', { name: event.name })
+  await eventCard.getByText(/under People → Business before collecting attendee details/).waitFor()
+  assert.equal(await eventCard.getByRole('button', { name: 'Save capture' }).count(), 0)
+
+  const draft = await run('vacancy', { title, location: 'Brooklyn, NY', headcount: 1, compensation: { currency: 'USD', min: 9000000, max: 11000000, period: 'year' } })
+  assert.equal(draft.status, 'draft')
+  await run('rubric', { id: draft.id, criteria: [{ name: 'Site safety', description: 'Explains how they kept a site safe' }] })
+  await run('interview-plan', { id: draft.id, plan: [{ name: 'Work review', stageName: 'Interview' }] })
+  const approver = (await current(context, origin)).actor.email
+  const approval = await run('request-vacancy-approval', { id: draft.id, approver })
+  await run('decide-approval', { id: approval.id, decision: 'approved', reason: 'Budget reviewed', version: approval.version })
+
+  const publishButton = page.getByRole('button', { name: 'Publish application page' })
+  const openDraft = async () => {
+    await page.reload()
+    await tab(page, 'Vacancies')
+    await page.getByRole('button', { name: 'Open ' + title }).click()
+  }
+  const refuse = async fields => {
+    const message = 'Ask the owner to set the following under People → Business before publishing: ' + fields + '.'
+    const apiResponse = await context.request.post(origin + '/api/lodge/command/publish', { headers: { origin }, data: { id: draft.id } })
+    assert.equal(apiResponse.status(), 409)
+    assert.deepEqual(await apiResponse.json(), { error: message })
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 })
+      await openDraft()
+      await publishButton.click()
+      const alert = page.getByRole('alert').filter({ hasText: message })
+      await alert.waitFor()
+      assert.equal(await alert.textContent(), message)
+      await fits(page, `Publication hold at ${width}px`)
+    }
+    assert.equal((await current(context, origin)).vacancies.find(v => v.id === draft.id).status, 'draft')
+  }
+
+  await refuse('applicant privacy notice, accommodation contact, applicant data retention period')
+  await tab(page, 'People')
+  await noticeField.fill(noticeUrl)
+  await saveBusiness()
+  await saved(page)
+  await refuse('accommodation contact, applicant data retention period')
+  await tab(page, 'People')
+  await contactField.fill(business.accommodationContact)
+  await saveBusiness()
+  await saved(page)
+  await refuse('applicant data retention period')
+  await tab(page, 'People')
+  await retentionField.fill(String(business.retentionDays))
+  await saveBusiness()
+  await saved(page)
+  await openDraft()
+  await publishButton.click()
+  const link = page.getByRole('link', { name: /^\/jobs\// })
+  await link.waitFor()
+
+  const posting = await fetch(origin + await link.getAttribute('href'))
+  assert.equal(posting.status, 200)
+  const html = await posting.text()
+  assert.ok(html.includes(`href="${noticeUrl}"`))
+  assert.ok(html.includes(business.accommodationContact))
+  assert.equal((await context.request.get(origin + '/events/' + event.token)).status(), 200)
+  await run('unpublish', { id: draft.id, reason: 'The publishing check is complete' })
+}
+
 async function fits(page, label) {
   const { scroll, width } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: window.innerWidth }))
   assert.ok(scroll <= width + 1, `${label}: no sideways scrolling (${scroll} > ${width})`)

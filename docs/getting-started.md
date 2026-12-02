@@ -41,16 +41,20 @@ Lodge then opens on **Welcome to Lodge**. Save your business:
 - **Time zone your business works in**, filled in with your computer's zone.
   Interview times, history and applicant receipts read in this zone wherever
   Lodge is opened, so a Thursday panel is Thursday for everyone.
-- **Keep candidate records for (days)**, 365 to begin with. See
-  [Retention and deletion](retention.md).
+- **Applicant data retention period (days)**, the number of days your company
+  keeps applicant records. See [Retention and deletion](retention.md).
 - **Jurisdiction note**, where you hire, for your own legal review.
-- **Applicant privacy notice**, the text every applicant reads and agrees to.
-  Each change becomes a new version, and every application records the version
-  the applicant saw.
+- **Applicant privacy notice**, the text or public URL applicants review. Each
+  change becomes a new version, and every application records the version the
+  applicant saw.
 
-Press **Save business settings** and the **Overview** opens with your
-**Getting started** steps. Once your jobs have applications, Lodge opens on the
-job board instead.
+The one-line start fills the privacy notice, accommodation contact and
+retention period with local placeholders; replace them with your company's own.
+`rer setup` asks for all three, and a hosted deploy needs them. Press **Save
+business settings** and the **Overview** opens with your **Getting started**
+steps. You can draft a vacancy while any of the three is missing; publishing
+waits until the owner has saved all three under **People → Business**. Once your
+jobs have applications, Lodge opens on the job board instead.
 
 ## Stop and start again
 

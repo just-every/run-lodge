@@ -62,6 +62,9 @@ deployment requires a privately supplied `CLOUDFLARE_ACCOUNT_ID`,
 printed by `rer signin` from the deployment checkout. Email sign-in,
 invitations and other outbound email need a sending provider. To enable mail,
 set `MAIL_PROVIDER`, a verified `MAIL_FROM` and the matching `MAIL_API_KEY`.
+From a computer connected to a Run Edit Run Business, `rer deploy` asks the
+Business for the managed relay sender and binds `MAIL_PROVIDER=rer`, `MAIL_FROM`,
+`MAIL_RELAY_URL` and `MAIL_API_KEY` with no edit to `deploy.json`.
 Follow the owner-account deploy-kit
 instructions under `node_modules/@runeditrun/rer/modules/deploy-kit`; account scope,
 resource ownership, migrations, receipt and health checks are defined there.

@@ -10,6 +10,9 @@ import branding from './branding.json'
 const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
 
 export interface Bindings {
+ APPLICANT_PRIVACY_NOTICE?: string
+ ACCOMMODATION_CONTACT?: string
+ APPLICANT_RETENTION_DAYS?: string
  RER_BUSINESS_TRUST?: string
  ENTERPRISE_OKTA_ISSUER?: string
  ENTERPRISE_OKTA_CLIENT_ID?: string
