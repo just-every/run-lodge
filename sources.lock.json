@@ -167,7 +167,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "ca2ebad061fdb5bcacb320a1e549fe680c4040fb8bd8c88ae65b90d5f610405f",
+      "sha256": "5b948b8bac2275148a99da0a5bc15ded308d7c3c36f505100d8da982e0766cd5",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1431,7 +1431,7 @@
       "executable": false
     },
     "src/lodge/core/store.ts": {
-      "sha256": "a9bb011ceaa43a14382a2922100da87be8415cbc5c6b2fff433ac587884dd86b",
+      "sha256": "851c5b1fe2259ec7b92d378e64c5a155ff49363a7abb8d8bf4e439ee32290cfb",
       "executable": false
     },
     "src/lodge/core/time.ts": {
@@ -5115,7 +5115,7 @@
       "executable": false
     },
     "tests/hiring-security.test.mjs": {
-      "sha256": "be904f3460c9aa8490e41913f1376b981d00cad35c7579800507c655f6b33d58",
+      "sha256": "5397fc220bd8226b40c173fb9d0f83c4fcade2dae16a46148f9b65557857e6d8",
       "executable": false
     },
     "tests/icon-tooltips.mjs": {

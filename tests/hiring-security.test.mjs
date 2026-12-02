@@ -255,6 +255,14 @@ test('Lodge security through native sessions and real D1', async t => {
     const before = await h.db.prepare('SELECT COUNT(*) AS n FROM l_records').first()
     assert.equal((await send('/api/lodge/command/vacancy', { title: 'Sneaky', manager: 'ian@example.test' }, ian)).status, 403)
     assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM l_records').first()).n, before.n, 'refusals change nothing')
+    // rer's operator (the member account `rer signin --as operator` adds to sign-in) joins with the compliance read role
+    // on first sign-in and is refused a write; any other account without a Lodge member record stays out.
+    for (const [id, email] of [['rer-operator', 'operator@rer.invalid'], ['no-role', 'norole@example.test']]) await h.db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,?,?,'member','active',?)").bind(id, email, email, Date.now()).run()
+    const operator = await h.signIn('operator@rer.invalid')
+    const seen = await send('/api/lodge/state', undefined, operator)
+    assert.deepEqual([seen.status, seen.value.actor?.roles], [200, ['compliance']], JSON.stringify(seen.value).slice(0, 300))
+    assert.equal((await send('/api/lodge/command/vacancy', { title: 'Operator write', manager: 'operator@rer.invalid' }, operator)).status, 403)
+    assert.equal((await send('/api/lodge/state', undefined, await h.signIn('norole@example.test'))).status, 403)
   })
 
   await t.test('panel answers on an interview never carry the candidate’s private availability link', async () => {

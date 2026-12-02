@@ -94,7 +94,22 @@ export async function signedIn(request: Request, original: Bindings): Promise<Se
   if (!['GET', 'HEAD'].includes(request.method)) requireThat(request.headers.get('origin') === env.AUTH_ORIGIN && request.headers.get('sec-fetch-site') !== 'cross-site', 'Invalid origin', 403)
   const session = await operatorAuth(env).getSession(request)
   requireThat(session, 'Sign in required', 401)
+  if (rerOperator(session)) await admitRerOperator(env.DB, session as unknown as Session)
   return session as unknown as Session
+}
+
+/** rer's own operator account (`rer signin --as operator`): a member at a reserved address that never receives mail, signed in by email link. */
+export const RER_OPERATOR_EMAIL = 'operator@rer.invalid'
+const rerOperator = (session: { kind: string; operator: { email: string; role: string } }) =>
+  session.kind === 'native' && session.operator.role === 'member' && session.operator.email.toLowerCase() === RER_OPERATOR_EMAIL
+
+/** On its first sign-in to a set-up business, rer's operator joins with the compliance read role only; a saved record (ended or changed by the owner) is never touched. */
+async function admitRerOperator(db: D1Database, session: Session) {
+  if (await db.prepare("SELECT 1 FROM l_records WHERE kind='member' AND id=?").bind(RER_OPERATOR_EMAIL).first()) return
+  const state = await load(db)
+  if (!state.find('business', 'main') || state.find('member', RER_OPERATOR_EMAIL)) return
+  state.put('member', RER_OPERATOR_EMAIL, { email: RER_OPERATOR_EMAIL, name: session.operator.displayName || RER_OPERATOR_EMAIL, roles: ['compliance'], active: true, owner: false, agent: false, seePrivate: false, reportsTo: null })
+  await save(db, state, null)
 }
 
 /** REQ-004: a member's department grants with every sub-department, and office grants; none when empty. */
