@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "e1d0bc68bcf7057c34f7ea2f9d465b2d53ab6fb32a5cc98da57ab8cda0e93579",
+      "sha256": "81ad4aee5741bdbf86c243f809bcb7f38b5b82930849172e8bcfd2261157e4a4",
       "executable": false
     },
     "agent-surface.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d5ec0b5b0dd4d90a0a73c456cea254745a29638ba10ac8e0707fbc0194a604aa",
+      "sha256": "53045b5ade7359648327e929d1c746a03d4b47c50de97a4f8213162abd36655b",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7d148352d8b5652ce13624c78e59c95d8b071cd459cb3f26377c9f1a8f7d71c3",
+      "sha256": "77d88628e99b2517b3095f12668194795df570787706d3a423b8d7d70f79eea9",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -519,7 +519,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "ba88356a65650aa18deeb3843e5681ae986a2e6af18fc4b0ac2b61092a20859d",
+      "sha256": "6584c9cb6a6010e68fb34304418944b99659a228ed8023063ad479e79ed0f8f4",
       "executable": false
     },
     "packaging.json": {
@@ -527,7 +527,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "3c15ec81fc4a2e45036075248fc057ddc35f2b16fd18d8e18069b7b145f58b45",
+      "sha256": "927c30980dd2b07962eb3e42b03e8931aee0fdc88cc0ae64e889bd8dc95b3c23",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -767,7 +767,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "4a9e18d92c47fbc06639aa1ce9ce9bb4ad4f27752ca99be40e77ac62b0cb7cc4",
+      "sha256": "ff3dcacddb61e18a2719ef285d6030a9cbdca1a92491e11dd9a76ffef78fd235",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -779,11 +779,11 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "0919a84063527c31976665e53399987494b463cd801580f083fc03fc58afb07a",
+      "sha256": "46e1cfe499747ddbba07397951145ba1e28b7de0dafb10f1415357a7351cc1d7",
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "d98e0d9f1ea2d430b9e83893b288881dccdd81424a8895650d8007b1dfc19c4d",
+      "sha256": "a9817cd2937edff1fe793196b0b6ac4ee33d0e7aff6edebda1baaa4a51a2e069",
       "executable": false
     },
     "RULINGS.md": {
@@ -791,7 +791,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "0b78dbd973d07caadfe5324641b65bd60aa28b67a9aae14a5275a579652c5b98",
+      "sha256": "bfc696c5247811806891fe21f9a81926484849a4c8766521ef02b18e71a99d3a",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -967,7 +967,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "d29637fc717e56b7cdf93360376cd22110bff1f0581ea399878132588c6459b8",
+      "sha256": "a2b5ad32ba88a8667948ec654dc8efbda002e2e2d7519d720dff18f33f5392eb",
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
@@ -1144,6 +1144,10 @@
     },
     "src/family/hiring/README.md": {
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
+      "executable": false
+    },
+    "src/first-run.json": {
+      "sha256": "0d23491e616c71548aaf000fed9317bf782dedfc6b396430c3490bb68214004f",
       "executable": false
     },
     "src/foundation/runtime/icon-head.ts": {
@@ -1323,7 +1327,7 @@
       "executable": false
     },
     "src/lodge/careers/brand.ts": {
-      "sha256": "82cc014007839f8f45e8c27fccceeba2c5b48e45faa9c46305b2072a073b8117",
+      "sha256": "56f8529c75565f324ea9ff98d68fba22ffe7e2e3881c5a2960bf435f947b92b9",
       "executable": false
     },
     "src/lodge/careers/domain-provider.ts": {
@@ -1568,6 +1572,10 @@
     },
     "src/lodge/fields/values.ts": {
       "sha256": "3a282e2f30a938145539d6074323f689fca665341a552870e3ec2a2329af72af",
+      "executable": false
+    },
+    "src/lodge/first-run.ts": {
+      "sha256": "be6ef2b58af478b91224328e44d41ea7babf34134e2500c54265f22e97d53fb7",
       "executable": false
     },
     "src/lodge/http/api.ts": {
@@ -4255,7 +4263,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "ce6bc312219db718293e79c55c41ea1b6b2c16bb6b01f20589cbea453fbedd5b",
+      "sha256": "0849f994b771bd96a5c61615dd60f5959b0797c8e798e3ecc34194ec6b39be46",
       "executable": false
     },
     "src/site/docs/content.ts": {
@@ -4443,7 +4451,7 @@
       "executable": false
     },
     "src/ui/careers-settings.tsx": {
-      "sha256": "ccb165d7c823f1f5be72e9957133632e861ead7c6f85c64474dd5326916af1a9",
+      "sha256": "ed3a50bea70799ebbf650f9617afa8a276fb5c65857ccc108389f0c860e9d57e",
       "executable": false
     },
     "src/ui/cohort-report.tsx": {
@@ -4567,7 +4575,7 @@
       "executable": false
     },
     "src/ui/names.ts": {
-      "sha256": "9121adcf01c804084c59602e9f110a53768d8de4a3892a7bd6b78e542c26d1fc",
+      "sha256": "a85a0005e5bf27b3fbe68a9bfd085ac85fd6bbad1c8542e07d15d09557cd7000",
       "executable": false
     },
     "src/ui/notes.tsx": {
@@ -5078,6 +5086,10 @@
       "sha256": "193293c9a6e77fa3595ad97e83631e57489937af5a0c20f86ee2c9241bc5dccb",
       "executable": false
     },
+    "tests/first-run.test.mjs": {
+      "sha256": "31fea7032d22975c72f1cfadd8aa6eb30ad6db58ef920f3bf7e405b1ee1b9622",
+      "executable": false
+    },
     "tests/fixtures/careers-employer.png": {
       "sha256": "e975a88f9be3b203e05102cd40969dae7c146c1fc0acc07d64bcfafd295d1dd3",
       "executable": false
@@ -5167,7 +5179,7 @@
       "executable": false
     },
     "tests/lodge-worker.ts": {
-      "sha256": "dbee2b45d98a8c8159730665c782e152d2292d2867b5a759f043f9e7607ebb5c",
+      "sha256": "65df71501198ec62afc3ca3bc9964497cad545a353895813c900346a301be388",
       "executable": false
     },
     "tests/mail-edge.mjs": {
@@ -5291,7 +5303,7 @@
       "executable": false
     },
     "tests/run-lodge.mjs": {
-      "sha256": "a1adeca5ac1009e2edfc93ea8168b088e62a7b5417e1f194905d3332a0d0b13b",
+      "sha256": "42f7910a46c1e1c277417b50f3c80780fbdb74ce8b049abcc89f98d622616daa",
       "executable": false
     },
     "tests/runtime.mjs": {

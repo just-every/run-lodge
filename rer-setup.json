@@ -81,7 +81,7 @@
       "label": "Applicant privacy notice",
       "help": "Enter the notice text or a public HTTP or HTTPS URL applicants can use to read how your company handles their data.",
       "kind": "text",
-      "required": true,
+      "required": false,
       "group": "applicant-data",
       "localDefault": "Local development placeholder. Replace this with your company's applicant privacy notice before you publish a vacancy."
     },
@@ -90,7 +90,7 @@
       "label": "Accommodation contact",
       "help": "Enter the email address or phone number applicants can use to request an adjustment when applying or interviewing.",
       "kind": "text",
-      "required": true,
+      "required": false,
       "group": "applicant-data",
       "localDefault": "Local development placeholder. Replace this with the email or phone applicants use to ask for adjustments."
     },
@@ -99,7 +99,7 @@
       "label": "Applicant data retention period",
       "help": "Enter the number of days your company keeps applicant records. Use a whole number from 30 to 3650.",
       "kind": "text",
-      "required": true,
+      "required": false,
       "group": "applicant-data",
       "localDefault": "365"
     },

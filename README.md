@@ -31,16 +31,20 @@ matching installed runtime or a checksum-verified copy under `~/.rer/node`; set
 `RER_NODE_AUTO=0` to turn that off. pnpm 10.12.4 runs through Corepack.
 
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. Open
-that URL on this computer: Lodge opens signed in as the owner (finish first-run
-setup at `/setup`, then `/app`; the Lobby at `/` links to sign-in). Treat the line as a credential. Local mail is silently suppressed.
+that URL on this computer. With a `company` object in the setup answers, it
+opens the owner's prepared workspace at `/app`. Manual installations finish
+owner setup at `/setup`. The Lobby at `/` links to sign-in. Treat the line as a
+credential. Local mail is silently suppressed.
 
 For a signed-in workspace with sample hiring records, run `rer demo`; its
 throwaway data is deleted when it stops. See [DEMO.md](DEMO.md).
 
-Then, in the app: save your business settings and privacy notice, add your
-hiring team under **People**, create a vacancy with its pay range and
-headcount, agree its stages, rubric and interview plan, get it approved and
-publish it. The application page is at `/jobs`.
+For company setup, [pass the employer profile and any known vacancy drafts to
+`rer setup --answers`](RUN-LOCALLY.md). Applicants can visit the employer's
+careers page at `/jobs` immediately. To open applications for a role, the
+hiring team finishes its stages, rubric and interview plan, gets approval and
+publishes once the applicant privacy, accommodation and retention settings are
+in place.
 
 To try other roles, the owner adds the dev personas as members under People
 (`manager@dev.localhost` as hiring manager, `interviewer@dev.localhost` as

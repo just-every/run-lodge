@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process'
 
 const areas = {
-  candidates: ['hiring-candidates', 'agents'],
+  candidates: ['hiring-candidates', 'agents', 'first-run'],
   offers: ['hiring-offers'],
   security: ['hiring-security', 'security'],
   reports: ['hiring-reports', 'move-in', 'portability'],

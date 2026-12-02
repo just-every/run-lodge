@@ -33,11 +33,12 @@ export function CareersSettings({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) 
         const file = fileFrom(form, 'logo')
         if (file && values.removeLogo) throw new Error('Choose either a new logo or removal of the saved logo')
         if (file && file.size > 256 * 1024) throw new Error('Logos may be at most 256 KiB')
-        await mutate('careers-brand', { intro: values.intro, primaryColor: values.primaryColor,
+        await mutate('careers-brand', { intro: values.intro, website: values.website, primaryColor: values.primaryColor,
           backgroundColor: values.backgroundColor, textColor: values.textColor,
           ...(file ? { logo: await readFile(file) } : values.removeLogo ? { logo: null } : {}) })
       }}>
         <Field label="Employer introduction" name="intro" type="textarea" wide required={false} defaultValue={brand.intro} hint="Plain text shown on each careers and application page." />
+        <Field label="Employer website" name="website" type="url" wide required={false} defaultValue={brand.website} />
         <label>Employer logo (PNG, JPEG or WebP, up to 256 KiB)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" /><small>Upload an original raster image. SVG and remote image URLs are not supported.</small></label>
         {brand.logo && <><p className="wide">Saved logo: {brand.logo.name}</p><Check name="removeLogo" label="Remove saved employer logo" /></>}
         <Field label="Primary color (#RRGGBB)" name="primaryColor" defaultValue={brand.primaryColor} hint="Used for links and button backgrounds." />

@@ -1,12 +1,14 @@
 import { requireAdmin } from '../core/access'
 import type { State } from '../core/state'
 import { base64ToBytes, bytesToBase64, now, optionalText, requireThat, text, type Actor, type Data } from '../core/types'
+import { esc } from '../http/html'
 
 const MAX_LOGO_BYTES = 256 * 1024
 type RasterType = 'image/png' | 'image/jpeg' | 'image/webp'
 export interface CareersLogo { name: string; mediaType: RasterType; base64: string; size: number }
 export interface CareersBrand {
   intro: string
+  website?: string
   primaryColor: string
   backgroundColor: string
   textColor: string
@@ -36,6 +38,15 @@ function palette(input: Data) {
   // Links use primary on background; buttons use background on primary.
   requireThat(contrastRatio(primaryColor, backgroundColor) >= 4.5, 'Primary and background colors must meet WCAG AA contrast of at least 4.5:1 for links and buttons')
   return { primaryColor, backgroundColor, textColor }
+}
+
+function website(value: unknown) {
+  const address = optionalText(value, 'Employer website', 2000)
+  if (!address) return ''
+  requireThat(URL.canParse(address), 'Employer website must be an HTTP or HTTPS URL')
+  const url = new URL(address)
+  requireThat(['https:', 'http:'].includes(url.protocol) && !url.username && !url.password, 'Employer website must be an HTTP or HTTPS URL without credentials')
+  return url.href
 }
 
 /** Match the actual raster container, never the filename or a claimed MIME type alone. */
@@ -110,6 +121,7 @@ export function careersBrand(s: State, a: Actor, input: Data) {
   const current = s.find('careers-brand', 'main')
   const record: CareersBrand = {
     intro: optionalText(input.intro, 'Employer introduction', 8000), ...palette(input),
+    website: website(input.website ?? current?.website) || undefined,
     logo: input.logo === undefined ? current?.logo ? logo(current.logo) : null : input.logo === null ? null : logo(input.logo),
   }
   const saved = s.put('careers-brand', 'main', { ...record, updatedAt: now(), updatedBy: a.email })
@@ -122,18 +134,17 @@ export function employerBrand(s: State): PublicEmployerBrand | null {
   const saved = s.find('careers-brand', 'main')
   if (!saved) return null
   const image = saved.logo ? logo(saved.logo) : null
-  return { intro: optionalText(saved.intro, 'Employer introduction', 8000), ...palette(saved), logo: image,
+  return { intro: optionalText(saved.intro, 'Employer introduction', 8000), website: website(saved.website), ...palette(saved), logo: image,
     logoSrc: image ? '/careers/logo' : null }
 }
-
-const escape = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!))
 
 /** Insert inside the public page's main element, including in an embedded careers page. */
 export function brandHtml(brand: PublicEmployerBrand | null, employerName: string): string {
   if (!brand) return ''
   const image = brand.logo ? logo(brand.logo) : null
   const intro = optionalText(brand.intro, 'Employer introduction', 8000)
-  return `<header class="employer-brand">${image ? `<img src="/careers/logo" alt="${escape(employerName)} logo">` : ''}${intro ? `<p>${escape(intro).replace(/\n/g, '<br>')}</p>` : ''}</header>`
+  const link = brand.website ? `<p><a href="${esc(brand.website)}">Employer website</a></p>` : ''
+  return `<header class="employer-brand">${image ? `<img src="/careers/logo" alt="${esc(employerName)} logo">` : ''}${intro ? `<p>${esc(intro).replace(/\n/g, '<br>')}</p>` : ''}${link}</header>`
 }
 
 /** Serve as /careers/brand.css. Apply employer-careers to the public html and main elements. */

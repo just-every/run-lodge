@@ -16,6 +16,7 @@ import { candidatePages } from '../src/lodge/http/candidate-pages'
 import { staticAssetResponse } from '../src/base/static-assets'
 import { careersHostResponse } from '../src/lodge/careers/host'
 import { afterWrite, scheduledRun } from '../src/lodge/notify/run'
+import { withLodgeFirstRun } from '../src/lodge/first-run'
 // The Worker under test: Lodge's real auth, applicant pages and API routes,
 // without the TanStack document renderer (the browser journeys cover that).
 import { authResponse, type Bindings } from '../src/auth.server'
@@ -53,7 +54,7 @@ function clockBindings(env: Bindings): Bindings {
   } })
   return { ...env, DB }
 }
-export default {
+const worker = {
   email: (message: ForwardableEmailMessage, env: Bindings) => lodgeEmail(message, clockBindings(env)),
   scheduled: (controller: ScheduledController, env: Bindings) => scheduledRun(controller, clockBindings(env)),
   async fetch(request: Request, env: Bindings, execution: ExecutionContext) {
@@ -61,6 +62,16 @@ export default {
     const fixture = (env as any).TEST_CLOCK
     if (fixture && new URL(request.url).pathname === '/__test/clock') { setClock((await request.json() as any).at); return Response.json({ ok: true }) }
     return afterWrite(request, await route(request, env, execution), env) },
+}
+
+let firstRunWorker: ReturnType<typeof withLodgeFirstRun> | undefined
+export default {
+  ...worker,
+  fetch(request: Request, env: Bindings & { TEST_FIRST_RUN?: string }, execution: ExecutionContext) {
+    if (!env.TEST_FIRST_RUN) return worker.fetch(request, env, execution)
+    firstRunWorker ??= withLodgeFirstRun(worker, JSON.parse(env.TEST_FIRST_RUN))
+    return firstRunWorker.fetch!(request, env, execution)
+  },
 }
 
 async function route(request: Request, env: Bindings, execution: ExecutionContext) {

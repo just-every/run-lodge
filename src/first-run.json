@@ -1,0 +1,7 @@
+{
+  "opens": "the employer careers page at /jobs and the signed-in hiring workspace at /app",
+  "takes": {
+    "about": { "label": "public employer introduction" },
+    "vacancies": { "label": "vacancy drafts" }
+  }
+}

@@ -54,4 +54,4 @@ export const preparer = (w: D, draft: D) => draft.preparation?.label ??
 
 /** Native audit labels are retained facts; member-edit flags are not actors. */
 export const eventActor = (w: D, event: D) => event.preparedBy ??
-  (typeof event.agent === 'string' ? 'Agent attribution unavailable' : person(w, event.email))
+  (event.actor === 'installer' ? 'Installer' : typeof event.agent === 'string' ? 'Agent attribution unavailable' : person(w, event.email))
