@@ -200,12 +200,12 @@ async function checkCaseRestore(h, caseId) {
     await target.imports.finalize(id, { contentHash: closing.contentHash, archiveHash: closing.archiveHash })
     assert.equal((await target.imports.status(id)).phase, 'complete')
     const owner = await dst.signIn(h.ownerEmail)
-    const manager = await dst.reinvite(h.managerEmail, owner)
     const view = await dst.state(owner)
     const restored = view.coordination.cases.find(c => c.id === caseId)
     assert.deepEqual([restored.owner, restored.status, restored.confirmation], [null, 'review-required', null])
     assert.deepEqual(restored.history, row.history, 'native progress survives an archive without enabling actions')
     assert.equal(view.proposals.find(p => p.id === pending.id).status, 'withheld')
+    const manager = await dst.reinvite(h.managerEmail, owner)
     assert.equal((await dst.send('/api/lodge/command/decide-proposal', { id: pending.id, decision: 'approved', reason: 'Replay pre-restore approval' }, manager)).status, 409)
     assert.equal((await dst.state(owner)).coordination.cases.find(c => c.id === caseId).owner, null)
   } finally { await dst.close() }

@@ -4983,7 +4983,7 @@
       "executable": false
     },
     "tests/coordination-case-flow.mjs": {
-      "sha256": "999e4f5c511de98538ea7c4fbba0653e3e70f658c7f292545fd58be8b128bcd5",
+      "sha256": "594770d89635446eb4032523977e23e28d80afa5011598c429e55bda86abed28",
       "executable": false
     },
     "tests/crm-browser.mjs": {
