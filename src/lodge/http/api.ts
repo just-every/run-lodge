@@ -30,7 +30,7 @@ import type { Bindings } from '../../auth.server'
 import { runtimeBindings } from '../../auth.server'
 import { actorFor, load, readBlob, save, signedIn } from '../core/store'
 import { isAgency, can, canSeeApplication, isAdmin, managesVacancy, onPanel, requireApplication, requireDocument } from '../core/access'
-import { Fault, requireThat, type Actor, type Data } from '../core/types'
+import { Fault, now, requireThat, type Actor, type Data } from '../core/types'
 import type { State } from '../core/state'
 import { run } from '../commands'
 import { nativeRefusalCode } from '../core/refusals'
@@ -51,8 +51,7 @@ import { sourcesReport } from '../views/sources-report'
 import { auditQuery, auditTrail } from '../views/audit'
 import { deleteCandidate } from '../records/retention'
 import { erasureTransfers } from '../records/erasure-transfers'
-import { retentionUntil } from '../records/candidates'
-import { importJobs, imports } from '../move-in/imports'
+import { greenhouseRecords, importJobs, imports } from '../move-in/imports'
 import { deploymentHealth } from '../../base/deployment-health'
 import { requireIntake } from '../resumes/intake'
 import { boardApi } from './board'
@@ -382,17 +381,33 @@ api.post('/api/lodge/invite', async c => {
   }
 })
 
+api.get('/api/lodge/import/greenhouse', async c => {
+  const { state, actor } = await context(c)
+  requireThat(actor.owner && !actor.agent, 'Only the owner reads the Harvest archive', 403)
+  const offset = Number(c.req.query('offset') ?? 0)
+  requireThat(Number.isSafeInteger(offset) && offset >= 0, 'Offset must be a non-negative integer')
+  const all = greenhouseRecords(state, actor)
+  const { kind, id } = c.req.query()
+  const rows = all.filter(r => (!kind || r.kind === kind) && (!id || r.imported.sourceId === id))
+    .sort((a, b) => a.kind.localeCompare(b.kind) || Number(a.imported.sourceId) - Number(b.imported.sourceId))
+  return c.json({ kinds: [...new Set(all.map(r => r.kind))].sort(), total: rows.length, offset, rows: rows.slice(offset, offset + 50), next: offset + 50 < rows.length ? offset + 50 : null }, 200, { 'cache-control': 'no-store' })
+})
+
 api.post('/api/lodge/import/:op', async c => {
   const { state, actor } = await context(c)
   // Refuse before reading a body of up to 30 MB.
   requireThat(actor.owner, 'Only the owner moves data in', 403)
   const op = c.req.param('op'), input = await body(c, 30_000_000)
-  const result = await imports(c.env.DB, actor, op, input, retentionUntil(state), state)
-  if (['commit', 'undo', 'resume'].includes(op)) {
+  const result = await imports(c.env.DB, actor, op, input, state)
+  if (['commit', 'undo', 'resume'].includes(op) && result.job) {
+    const { job } = result
     const after = await load(c.env.DB)
-    // The commit names its package, so the batch list can show it.
-    after.audit(actor, 'import-' + op, 'import:' + (result as Data).job?.id, op === 'commit' ? { package: input.filename } : {})
-    await save(c.env.DB, after, actor)
+    const id = `import:${job.id}:${op}${op === 'commit' ? '' : ':' + job.fence}`
+    // A replay of the same operation should not append another audit entry.
+    if (!after.find('audit', id)) {
+      after.put('audit', id, { at: now(), actor: actor.id, email: actor.email, action: 'import-' + op, record: 'import:' + job.id, ...(op === 'commit' ? { package: input.filename } : {}) })
+      await save(c.env.DB, after, actor)
+    }
   }
   return c.json(result)
 })

@@ -1,0 +1,6 @@
+[
+  {"id": 500001, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "application_id": 200001, "candidate_id": 100001, "type": "resume", "filename": "Anouk – CV.txt", "url": "https://example.com/expired/500001"},
+  {"id": 500002, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "application_id": 200002, "candidate_id": 100002, "type": "cover_letter", "filename": "Carta.txt", "url": "https://example.com/expired/500002"},
+  {"id": 500003, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "application_id": 200003, "candidate_id": 100003, "type": "offer_letter", "filename": "Offer.pdf", "url": "https://example.com/expired/500003"},
+  {"id": 500004, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "application_id": 200001, "candidate_id": 100002, "type": "other", "filename": "wrong-person.txt", "url": "https://example.com/expired/500004"}
+]

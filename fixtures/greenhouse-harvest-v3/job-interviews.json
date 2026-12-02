@@ -1,0 +1,5 @@
+[
+  {"id": 600, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "job_interview_stage_id": 10001, "job_id": 1001, "sort_order": 0, "scheduling_type": "needs_scheduling", "duration": 30, "summary": "Practical dispatch review", "instructions": "Discuss the shift handoff.", "name": "Phone Screen", "active": true, "require_scorecard": true},
+  {"id": 601, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "job_interview_stage_id": 10011, "job_id": 1002, "sort_order": 0, "scheduling_type": "needs_scheduling", "duration": 30, "summary": "Practical dispatch review", "instructions": "Discuss the shift handoff.", "name": "Phone Screen", "active": true, "require_scorecard": true},
+  {"id": 602, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "job_interview_stage_id": 10021, "job_id": 1003, "sort_order": 0, "scheduling_type": "needs_scheduling", "duration": 30, "summary": "Practical dispatch review", "instructions": "Discuss the shift handoff.", "name": "Phone Screen", "active": true, "require_scorecard": true}
+]

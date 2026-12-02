@@ -52,3 +52,14 @@ person has since changed or that another record relies on. The batch details
 say which were kept and why.
 
 Packages up to 20 MB are accepted, with files up to 1 MB each.
+
+## Greenhouse Harvest v3
+
+Choose **Greenhouse (Harvest v3)** to preview and import a ZIP containing
+the original Harvest v3 response arrays and any attachment bytes you
+downloaded alongside them. The preview shows what will carry over by
+endpoint and gives a reason for each set-aside row or file. Review the
+carried history under **Greenhouse source records**. Lodge sends nothing
+and keeps interviews, offers, applications and user identities as history.
+
+[File layout and owner API on GitHub](https://github.com/just-every/run-lodge/blob/main/IMPORTING.md#greenhouse-harvest-v3)

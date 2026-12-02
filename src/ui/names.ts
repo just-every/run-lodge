@@ -41,7 +41,7 @@ export function recordName(w: D, ref: string) {
   else if (kind === 'hold') { const h = find(w.holds); name = h && 'Legal hold · ' + (h.candidate ? candidate(h.candidate) : vacancy(h.vacancy)) }
   else if (kind === 'data-request') { const r = find(w.dataRequests); name = r && 'Candidate request · ' + (r.candidateName ?? 'deleted candidate') }
   else if (kind === 'proposal') name = find(w.proposals)?.summary
-  else if (kind === 'import') { const j = w.importJobs?.find((x: D) => x.id === id); name = 'Workable import' + (j?.package ? ' · ' + j.package : '') }
+  else if (kind === 'import') { const j = w.importJobs?.find((x: D) => x.id === id); name = (j?.source === 'greenhouse' ? 'Greenhouse import' : 'Workable import') + (j?.package ? ' · ' + j.package : '') }
   return name || `${sentence(kind.replace(/-/g, ' '))} (no longer in the workspace)`
 }
 

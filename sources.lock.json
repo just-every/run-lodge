@@ -143,7 +143,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "e1d0bc68bcf7057c34f7ea2f9d465b2d53ab6fb32a5cc98da57ab8cda0e93579",
+      "sha256": "f5eb352f056a98b0a298bd2eb7e1fc298614a74f3d3d7dfe55853d80f1d71038",
       "executable": false
     },
     "agent-surface.json": {
@@ -159,7 +159,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "6432f57540e872bd6360162cd23ee02d2c8065d65ed4eaaabcbf125c70607484",
+      "sha256": "f95c5b21b2754e3ac77dceddf8a831c49da707897d27472e627c5af68577fea2",
       "executable": false
     },
     "base-copies.json": {
@@ -175,7 +175,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d5ec0b5b0dd4d90a0a73c456cea254745a29638ba10ac8e0707fbc0194a604aa",
+      "sha256": "482de7295c57b0b711e319577b4a2abfc360b8e57cba3a7f127eee1624b2b762",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7d148352d8b5652ce13624c78e59c95d8b071cd459cb3f26377c9f1a8f7d71c3",
+      "sha256": "33247e98a66b05d27c29e623bcc31ee4a37bd03257d30a2ffd8ef2a98d9d509d",
       "executable": false
     },
     "docs/coding-agents.md": {
@@ -239,7 +239,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "c6506770ce56c1e73da8373cd82f641222d54e8d55a757087c2e76f616da2e37",
+      "sha256": "9331a6eb7a11aa5a6611f7892a57541dcb49dab81f1191131682687071428897",
       "executable": false
     },
     "docs/offers.md": {
@@ -260,6 +260,122 @@
     },
     "edition.json": {
       "sha256": "70500de68cc17f7a8b504a447e96d8c2265722ea471c30b9956d8349321569ef",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/application-stages.json": {
+      "sha256": "45dee739fd5d4ea4b6665f98faef576379e44f5ffb886460ed04529cccf6eccb",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/applications.json": {
+      "sha256": "9e3dc4a436ffa502fdbfe4458b27b49cb0e132ad6e657439f3362555f540254c",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/approval-flows.json": {
+      "sha256": "6c9e63a5800510f5cc504f803f1f25a74b32ef6813652a7a7d2753f9abce68f8",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/attachments.json": {
+      "sha256": "78b91c9a6da6c58ad6e166fa88eeae39d58da2ec3f02497bde7a1f7e97420fac",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/attachments/500001": {
+      "sha256": "e44c9d015a87c461837c4770bab4084dbf42e82d9ee6e4ad2f5da73f8a06dcda",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/attachments/500002": {
+      "sha256": "954c74a06e2c3da18ffecdb4e8ea29bd5a4529eba1a681439289c8c99b5caa8b",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/attachments/599999": {
+      "sha256": "65a894fd95de43fff06423b6ab444ad7ca7f894e93c571f39ded011e957929b3",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/candidates.json": {
+      "sha256": "756d467533c3a651cad5c01ea140acc96261fcb1415c7ab2e4a90169e506d053",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/departments.json": {
+      "sha256": "9992daf93f299f7a12b666e96c5826d6a0008d97e2a9efc8dc9d0850897019a6",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/interview-kits.json": {
+      "sha256": "bd7b85917cddbb2e99ff628155aea7d15bb3d08c2c0ed5bba2880d889da444aa",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/interview-media.json": {
+      "sha256": "ba131b3be8f6d68c741b2d352b22663d91aa6df411163dcac850d376a558f351",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/interviewers.json": {
+      "sha256": "5e6b98df84dc51fce8c0e69aff77741587ec90b024eaeed6b39c67a33fad0551",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/interviews.json": {
+      "sha256": "2466b992e0be82c90323ecaa429bb6a566a7bba4d6266a8cc091b12ef3e1e440",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/job-hiring-managers.json": {
+      "sha256": "732aa8413c6ef62cffcb90a2f8093df869e68e61068fb58089a7e11e22caadff",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/job-interview-stages.json": {
+      "sha256": "ce910419fdd3da3451aee2735e73d98116ac0e1113c17505d9cc88118b71497a",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/job-interviews.json": {
+      "sha256": "60f690802685fc1a82f1560688dfe747a690f7e53e8adf0f07ad5fab3483e3dc",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/job-posts.json": {
+      "sha256": "87691a16898fe56a6d66d253fe87857df2325bd139da43cf40b5c29432d458f7",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/jobs.json": {
+      "sha256": "c04a0a60fcea0c5155bf9742ac98c67096bc392d50fcc1809f85e33abbea6964",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/notes.json": {
+      "sha256": "f89495b05659585e276a425fe6ba4779afb80783bdba2525851b71752c0df2e1",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/offers.json": {
+      "sha256": "29b39fc2cbee153c9943640d09c43515d431ab3963dfffab32daed5616bd8346",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/offices.json": {
+      "sha256": "b6629060d2c19f492956d0910a1b052c8c324f8524ac049acc5049d43396727b",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/openings.json": {
+      "sha256": "578ee0ddbd85c4a620fcd988e9ffbc09405ed3a0a0d44882d519334712e8f22c",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/prospect-details.json": {
+      "sha256": "ea60dafcdb2a4d4b5d6981aa773a726b2ba9760ccab25af73c3343a29af51aac",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/README.md": {
+      "sha256": "06b635de4675fc444645d0cd7d83614cb0d4601cd6b9f287c57e1c0128022339",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/rejection-details.json": {
+      "sha256": "0cb836ed46659e02df854c2eb54af2476ec3d4fba075b261144c87739178a3e9",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/rejection-reasons.json": {
+      "sha256": "c39f7ffcfb5550bf50cc6312e78ff09ed690ad2cda45c22d49d52ece9e7ceea2",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/scorecards.json": {
+      "sha256": "c7ccc9af09d389016063800354ee52c9a19210f4da0b05435b8b0485ebf45b92",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/sources.json": {
+      "sha256": "3ab47646df31bd1b0b0f143b2a37a52337d10c65271aafffcafb3a987f497a1b",
+      "executable": false
+    },
+    "fixtures/greenhouse-harvest-v3/users.json": {
+      "sha256": "0d818d236f810bcfa7e683e9033e48e4200c860ec8994784a20f0bd96ca45c8d",
       "executable": false
     },
     "fixtures/workable-full-export/7001/5001-dana-whitfield/dana-resume.txt": {
@@ -323,7 +439,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "42bd1869f1e44cfb3dbf8a82ae23185b174ba08b5c00d64ca40037d1fe3a8d22",
+      "sha256": "3300019d20342623550781446e7fa0d88d84615217ca157514a237c4f0f7937f",
       "executable": false
     },
     "LICENSE": {
@@ -767,7 +883,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "4a9e18d92c47fbc06639aa1ce9ce9bb4ad4f27752ca99be40e77ac62b0cb7cc4",
+      "sha256": "7bcc70f3c0f6d9269bacab7af9e2ad5729b0a0935479ee5cd1bdfddfafe1b507",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1571,7 +1687,7 @@
       "executable": false
     },
     "src/lodge/http/api.ts": {
-      "sha256": "8dd88efe251fa1b55923ee43470dce2f5dd41d19245d2acc81b2a8d3b6c4d11e",
+      "sha256": "3eb1c473da3cdff8044f935012b3c2f73af771d20536ac7ba7ed3fb35ef300c3",
       "executable": false
     },
     "src/lodge/http/application-email-pages.ts": {
@@ -1659,11 +1775,15 @@
       "executable": false
     },
     "src/lodge/move-in/cutover.ts": {
-      "sha256": "830a81b9809d5ca02a5818a0e223d771453b77cdac9903096214dadd00e31e8b",
+      "sha256": "46b915b995334d983dfdf97d0c6eca5a683dc9346c08ca4f5fabe4d3825e9397",
+      "executable": false
+    },
+    "src/lodge/move-in/greenhouse.ts": {
+      "sha256": "d36ce11b4283eb510077b74faa9eeec06c9e5eda144a6b2c111000d5f51a64da",
       "executable": false
     },
     "src/lodge/move-in/imports.ts": {
-      "sha256": "639ca7e240e2e65a9b240bc101606b327a3d6b8aa677ef9434d7cde7eda29657",
+      "sha256": "473552de1b25b127be25acee76028e5fd3fde23f6fe7bfc2f0176cf7b0023273",
       "executable": false
     },
     "src/lodge/move-in/legacy-links.ts": {
@@ -4459,7 +4579,7 @@
       "executable": false
     },
     "src/ui/cutover.tsx": {
-      "sha256": "5d6eddefc79be524e196bd3f323d4c86ec9245133f0aee4aaa13f5285bea8170",
+      "sha256": "d1e5ecfba909271428f00bc686b4502ee366c242a4ada41e99e3a2cc4b997001",
       "executable": false
     },
     "src/ui/debriefs.tsx": {
@@ -4563,11 +4683,11 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "057343dc739bdcc11735f2389e2f9f2a4efccae4f7abf093b64c08a143be91b2",
+      "sha256": "c4dd06e621f7389d1f6be3134b00700a91c2001fe1cc880cdb67ef1b3c81a715",
       "executable": false
     },
     "src/ui/names.ts": {
-      "sha256": "9121adcf01c804084c59602e9f110a53768d8de4a3892a7bd6b78e542c26d1fc",
+      "sha256": "45865227da7ba29e285855849af478d93195f0eeca01e3c6533872337064a314",
       "executable": false
     },
     "src/ui/notes.tsx": {
@@ -4639,7 +4759,7 @@
       "executable": false
     },
     "src/ui/pipeline/record.tsx": {
-      "sha256": "4e7b78f33499b8e384d0fdb0ea8c80bc3f7220b2057f48cb7f6807e69e208f09",
+      "sha256": "32930ccb1af7c5813479a0b733cd9574b53b1b782cc5071fc5185daa6d59e328",
       "executable": false
     },
     "src/ui/post-translation.tsx": {
@@ -4747,7 +4867,7 @@
       "executable": false
     },
     "src/ui/vacancies.tsx": {
-      "sha256": "793d1572f248ee187a69e6d18dd525fedd4c5d699c9d4f9b38e739819f07979a",
+      "sha256": "98a0999d45e53c7ed97b07f2fa47cf06a579db7473bd4afcc0b6d9ff63f378be",
       "executable": false
     },
     "src/ui/workflow-sandbox-fields.tsx": {
@@ -5086,6 +5206,10 @@
       "sha256": "0c1659f45bf2d78dfec43f1521c8fe7d1431a8ac5b3b25cb74ffba8bd1e2d3bb",
       "executable": false
     },
+    "tests/greenhouse-driver.mjs": {
+      "sha256": "deda952c385951c30c97c949656e1bc65e435a3907715ac07f2da01d93d81147",
+      "executable": false
+    },
     "tests/handoff-exception-browser.mjs": {
       "sha256": "4de888486ebaad35d5be3ae58c6f26f09064267d752ad2b22058d50c6ae37d00",
       "executable": false
@@ -5195,7 +5319,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "3e38801f38573bbef3f4b8719615aa7403c6839414eee369c87e2649cfd834c5",
+      "sha256": "480765054c765cdb1a54af63e7dbb3f0e81cc2fe5afc3b563c8a23317e159129",
       "executable": false
     },
     "tests/notify-driver.mjs": {

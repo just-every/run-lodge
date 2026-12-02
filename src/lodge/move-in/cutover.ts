@@ -33,7 +33,7 @@ const live = (s: State, id: string) => s.get('application', id)
 function plan(s: State, a: Actor, b: Data) {
   requireThat(a.owner, 'Only the owner moves data in', 403)
   const source = s.get('vacancy', b.importedJob, 'imported job')
-  requireThat(source.imported && source.status === 'imported', 'Choose an imported job', 409)
+  requireThat(source.imported?.source === SOURCE && source.status === 'imported', 'Choose an imported Workable job', 409)
   const target = s.get('vacancy', b.target, 'live job')
   requireThat(!target.imported && ['draft', 'open'].includes(target.status), 'Choose a draft or published Lodge job to move the applications into', 409)
   const rubric = b.rubricVersion === undefined ? target.rubrics.at(-1) : target.rubrics.find((r: Data) => r.version === Number(b.rubricVersion))

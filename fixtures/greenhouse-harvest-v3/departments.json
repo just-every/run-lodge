@@ -1,0 +1,5 @@
+[
+  {"id": 100, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "name": "Operations", "parent_id": null, "external_id": null, "external_parent_id": null},
+  {"id": 101, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "name": "Finance", "parent_id": null, "external_id": null, "external_parent_id": null},
+  {"id": 102, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "name": "Engineering", "parent_id": null, "external_id": null, "external_parent_id": null}
+]

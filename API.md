@@ -318,7 +318,19 @@ and the job's SCREEN-002 rules run on its answers.
 
 `POST /api/lodge/import/preview { filename, base64 }`, then
 `/commit { filename, base64, fingerprint }`, `/status { id }`, `/resume { id }`,
-`/undo { id }`. Owner only. See IMPORTING.md.
+`/undo { id }`. The installation owner’s signed-in session is required. POST
+with the installation’s own Origin. For a Greenhouse Harvest v3 ZIP, add
+`source: "greenhouse"` to preview and commit. Leave it unset for Workable.
+Check `report.areas` for counts and `report.notCarried` for every set-aside
+Harvest row or file. `plan.diagnostics` reports field or artifact omissions.
+When commit returns an applying batch, call resume with its job ID until the
+job state is completed. An exact package replay returns the same batch.
+
+`GET /api/lodge/import/greenhouse?kind=applications&offset=0` pages through
+carried Harvest records in groups of 50. Use `next` as the next offset and
+optionally filter by exact Harvest `id`. Full source values require the
+owner’s session. Original document downloads use the normal scoped download
+route. See [the move-in guide](IMPORTING.md#greenhouse-harvest-v3).
 
 ### Prepared offer documents (OFFER-001)
 

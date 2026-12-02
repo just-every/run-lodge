@@ -133,3 +133,87 @@ test('MIG-008 mapped, previewed and approved cutover of open imported applicatio
   const { checkCutover } = await import('./cutover-driver.mjs')
   await checkCutover()
 })
+
+test('MIG-001 Harvest v3 ZIP reconciles source rows, scoped history, original files and replay', async t => {
+  const { greenhousePackage, importGreenhouse, compareGreenhouse } = await import('./greenhouse-driver.mjs')
+  const { pkg, rows } = await greenhousePackage()
+  const h = await harness()
+  try {
+    await h.command('business', BUSINESS)
+    const reviewer = await h.member('staff-04@example.com', ['interviewer'])
+    const saved = async () => {
+      const tables = ['l_records', 'ik_jobs', 'oa_operators', 'oa_sessions', 'rer_mail_development_outbox']
+      return Promise.all(tables.map(table => h.db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all().then(x => x.results)))
+    }
+    const before = await saved()
+    const send = (path, body) => h.send(path, body, h.owner)
+    assert.equal((await h.send('/api/lodge/import/preview', pkg, reviewer)).status, 403)
+    assert.equal((await h.send('/api/lodge/import/preview', pkg)).status, 401)
+    const result = await importGreenhouse(send, pkg, async preview => {
+      assert.deepEqual(await saved(), before, 'preview writes nothing')
+      assert.deepEqual(preview.report.areas.candidates, { input: 161, carried: 160, notCarried: 1 })
+      assert.deepEqual(preview.report.areas.applications, { input: 179, carried: 178, notCarried: 1 })
+      assert.deepEqual(preview.report.areas.attachments, { input: 4, carried: 2, notCarried: 2 })
+      assert.equal(preview.report.areas['orphan-attachment-files'].notCarried, 1)
+      assert.equal(preview.report.areas['interview-media'].notCarried, 1)
+      assert.equal((await send('/api/lodge/import/commit', { ...pkg, fingerprint: 'different' })).status, 409)
+      assert.ok(preview.plan.diagnostics.some(d => d.code === 'DOWNLOAD_URL_OMITTED' && d.sourceId === '500001'))
+    })
+    t.diagnostic(JSON.stringify(result.timeline))
+    const { workspace } = await compareGreenhouse(send, rows, result.preview.report)
+    assert.equal(workspace.members.length, 2, 'Greenhouse users do not become active Lodge accounts')
+    const existingReviewer = workspace.members.find(m => m.email === 'staff-04@example.com')
+    assert.deepEqual([existingReviewer.active, existingReviewer.roles], [true, ['interviewer']], 'an existing account retains its status and roles')
+    assert.deepEqual((await saved()).slice(2), before.slice(2), 'no account, session or mail change')
+    assert.equal((await h.send('/api/lodge/import/greenhouse', undefined, reviewer)).status, 403)
+    assert.equal((await h.send('/api/lodge/download/document/greenhouse:attachment:500001', undefined, reviewer)).status, 404)
+    const customer = await h.send('/jobs')
+    assert.equal(customer.status, 200)
+    assert.doesNotMatch(customer.text, /Dispatcher|Operations Director|Anouk|greenhouse:/)
+    const done = await saved()
+    const again = await importGreenhouse(send, pkg)
+    assert.equal(again.job.id, result.job.id)
+    assert.equal(again.job.fence, result.job.fence)
+    assert.deepEqual(await saved(), done, 'replaying changes no records, audit, job or mail')
+  } finally {
+    await h.close()
+  }
+})
+
+test('MIG-001 Harvest preview accounts for ambiguous and unusable rows and can undo unchanged history', async () => {
+  const h = await harness()
+  try {
+    await h.command('business', BUSINESS)
+    const entries = tables => Object.entries(tables).map(([kind, data]) => ({ name: kind + '.json', bytes: Buffer.from(JSON.stringify(data)) }))
+    const source = { source: 'greenhouse', filename: 'conflicting-pages.zip' }
+    const upload = tables => ({ ...source, base64: zip(entries(tables)).toString('base64') })
+    const tables = {
+      jobs: [{ id: 1, name: 'Open job', status: 'open' }],
+      candidates: [{ id: 4, first_name: 'Aloïs' }, { id: 4, first_name: 'Alice' }, { id: 5, first_name: 'Jocelyn' }],
+      applications: [{ id: 6, candidate_id: 4, job_id: 1 }, { id: 6, candidate_id: 4, job_id: 1 }, { id: 7, candidate_id: 5, job_id: 1 }],
+    }
+    const { applications, ...incomplete } = tables
+    const send = (action, data) => h.send('/api/lodge/import/' + action, data, h.owner)
+    assert.match((await send('preview', upload(incomplete))).value.error, /Include applications\.json/)
+    assert.match((await send('preview', upload({ ...tables, applications: { data: applications } }))).value.error, /must contain a Harvest response array/)
+    const pkg = upload(tables)
+    const preview = await send('preview', pkg)
+    assert.equal(preview.status, 200, JSON.stringify(preview.value))
+    assert.deepEqual(preview.value.report.areas.candidates, { input: 3, carried: 1, notCarried: 2 })
+    assert.deepEqual(preview.value.report.areas.applications, { input: 3, carried: 1, notCarried: 2 })
+    assert.deepEqual(preview.value.report.notCarried.map(r => r.sourceId), ['4', '4', '6', '6'])
+    assert.match(preview.value.report.notCarried[0].reason, /Conflicting rows/)
+    const commit = await send('commit', { ...pkg, fingerprint: preview.value.plan.fingerprint })
+    assert.equal(commit.status, 200, JSON.stringify(commit.value))
+    assert.equal(commit.value.job.state, 'completed')
+    const status = await send('status', { id: commit.value.job.id })
+    assert.ok(status.value.originals.every(o => o.status === 'retained'))
+    const undo = await send('undo', { id: commit.value.job.id })
+    assert.equal(undo.status, 200, JSON.stringify(undo.value))
+    assert.equal(undo.value.job.state, 'undone')
+    assert.equal((await h.send('/api/lodge/import/greenhouse', undefined, h.owner)).value.total, 0)
+    assert.equal((await h.state()).applications.length, 0)
+  } finally {
+    await h.close()
+  }
+})

@@ -1,0 +1,5 @@
+[
+  {"id": 360121, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "interview_id": 360001, "user_id": 304, "scorecard_id": 370001, "email": "staff-04@example.com", "response_status": "accepted"},
+  {"id": 360122, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "interview_id": 360002, "user_id": 304, "scorecard_id": 370002, "email": "staff-04@example.com", "response_status": "accepted"},
+  {"id": 360123, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "interview_id": 360003, "user_id": 304, "scorecard_id": 370003, "email": "staff-04@example.com", "response_status": "accepted"}
+]

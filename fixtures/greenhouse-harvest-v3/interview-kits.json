@@ -1,0 +1,5 @@
+[
+  {"id": 620, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "job_id": 1001, "job_interview_id": 600, "exercises": "<p>Explain the dispatch handoff.</p>", "anonymize_candidate": false, "anonymize_resumes": false},
+  {"id": 621, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "job_id": 1002, "job_interview_id": 601, "exercises": "<p>Explain the dispatch handoff.</p>", "anonymize_candidate": false, "anonymize_resumes": false},
+  {"id": 622, "created_at": "2026-10-20T16:00:00.000Z", "updated_at": "2026-10-20T16:00:00.000Z", "job_id": 1003, "job_interview_id": 602, "exercises": "<p>Explain the dispatch handoff.</p>", "anonymize_candidate": false, "anonymize_resumes": false}
+]
