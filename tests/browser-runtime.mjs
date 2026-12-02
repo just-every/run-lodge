@@ -41,13 +41,14 @@ export async function command(root, args, { expected = 0 } = {}) {
   return clean(log)
 }
 
-export async function setup(root, port) {
+export async function setup(root, port, company) {
   const answers = '.cache/lodge-browser-setup.json'
   await mkdir(join(root, '.cache'), { recursive: true })
   await writeFile(join(root, answers), JSON.stringify({
     APPLICANT_PRIVACY_NOTICE: BUSINESS.privacyNotice,
     ACCOMMODATION_CONTACT: BUSINESS.accommodationContact,
     APPLICANT_RETENTION_DAYS: String(BUSINESS.retentionDays),
+    ...(company ? { company } : {}),
   }), { mode: 0o600 })
   await command(root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--answers', answers, '--non-interactive'])
 }

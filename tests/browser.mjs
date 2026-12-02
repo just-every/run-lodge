@@ -77,7 +77,11 @@ try {
   const root = first.root
   await command(root, ['install'])
   const port = await freePort()
-  await setup(root, port)
+  const initialVacancy = {
+    name: 'Workshop coordinator', title: 'Workshop coordinator', location: 'Portland, Oregon',
+    description: 'Coordinate community woodworking workshops and maintain the class calendar.', headcount: 1,
+  }
+  await setup(root, port, { name: 'Example Builders', timeZone: 'America/Los_Angeles', vacancies: [initialVacancy] })
   await command(root, ['check', '--profile', 'first-party'])
   await command(root, ['describe'])
   server = await start(root, port)
@@ -102,6 +106,11 @@ try {
   await owner.page.getByLabel('Applicant data retention period', { exact: false }).fill('365')
   await owner.page.getByRole('button', { name: 'Save business settings' }).click()
   await owner.page.getByRole('heading', { name: 'Example Builders' }).waitFor()
+  const initial = await current(owner.context, server.origin)
+  assert.equal(initial.vacancies.find(job => job.title === initialVacancy.title)?.status, 'draft')
+  assert.equal(initial.approvals.length, 0)
+  const publicJobs = await (await fetch(server.origin + '/jobs')).text()
+  assert.ok(!publicJobs.includes(initialVacancy.title), 'The installer draft must not show on the jobs board')
   await owner.page.screenshot({ path: join(evidence, 'owner-overview-1440.png'), fullPage: true })
   for (const [as, roles, name] of PERSONAS) await api(owner.context, server.origin, 'member', { email: `${as}@dev.localhost`, name, roles })
 

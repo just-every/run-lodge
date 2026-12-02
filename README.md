@@ -62,6 +62,9 @@ The owner guides are in [docs/](docs/getting-started.md); `rer dev` also prints
 `RER_SITE`, the run site with the landing, `/run` and those guides, and
 `rer build --site` writes it to `dist/site`.
 
+Give `rer setup --answers` a `company.vacancies` array with each role's `title` and any known location, description and headcount.
+Lodge opens the hiring workspace with drafts for the owner to review and publish.
+
 ## What Lodge does in this release
 
 - **Vacancies**: title, pay range, hiring manager and headcount, approved on

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 — 2026-12-02
+
+Company setup writes the supplied vacancies as installer drafts. The owner reviews the terms and approves and publishes through the existing workflow. The public jobs board shows only published roles.
+
+Pins `@runeditrun/rer` 0.2.179.
+
 ## 0.1.4 (2 Dec 2026)
 
 - Setup asks the owner for the applicant privacy notice, accommodation contact and applicant data retention period; a hosted deploy needs all three, and the one-line local start fills local placeholders. Publishing a vacancy, a post going live and event attendee capture wait until the owner has saved all three under People → Business; drafts can still be saved.

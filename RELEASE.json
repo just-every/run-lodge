@@ -1,8 +1,8 @@
 {
-  "version": "0.1.4",
-  "publicReleaseNotes": "Setup declares the applicant privacy notice, accommodation contact and applicant data retention period as owner inputs (a hosted deploy needs all three; the one-line local start fills placeholders), and publishing a vacancy or capturing event attendees waits until the owner has saved all three under People → Business. Candidates get a retention date only from the owner's declared period. A privacy notice can be a public URL. A business outside the US lists jobs in its own currency: People → Business keeps a pay currency (defaulting from the time zone's country, such as AUD for Australia/Brisbane), USD is required only where a reviewed US pay rule names the location, and pay shows the currency's code instead of a bare \"$\".",
-  "previousVersion": "0.1.3",
+  "version": "0.1.5",
+  "publicReleaseNotes": "Company setup writes the supplied vacancies as installer drafts. The owner reviews the terms and approves and publishes through the existing workflow. The public jobs board shows only published roles.",
+  "previousVersion": "0.1.4",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve src/branding.json, update to v0.1.4 with the exact rer 0.2.161 pin, and rebuild. Supply APPLICANT_PRIVACY_NOTICE, ACCOMMODATION_CONTACT and APPLICANT_RETENTION_DAYS to a hosted deploy. No database migrations are required."
+  "agentUpdateInstructions": "Back up first and preserve src/branding.json and src/first-run.json. Install the tagged source with rer 0.2.179, then run rer setup locally or rer deploy for hosted use. No database migrations are required."
 }
