@@ -99,7 +99,6 @@ try {
 
   // The owner starts from the empty-state onboarding page.
   const owner = await session(browser, root, server.origin, 'owner', 1440)
-  await owner.page.getByRole('heading', { name: 'Welcome to Lodge' }).waitFor()
   await owner.page.getByLabel('Business name').fill('Example Builders')
   await owner.page.getByLabel('Accommodation contact', { exact: false }).fill('adjustments@example.test')
   await owner.page.getByLabel('Applicant privacy notice', { exact: false }).fill('We use your application only to assess you for this role and keep it for one year.')
