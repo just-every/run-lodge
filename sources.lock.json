@@ -167,7 +167,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "5b948b8bac2275148a99da0a5bc15ded308d7c3c36f505100d8da982e0766cd5",
+      "sha256": "f334e9cd4bdc7e54b9a50ee3e5d6082ae4b3c83f8732116d0eb46bff139fd56c",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1431,7 +1431,7 @@
       "executable": false
     },
     "src/lodge/core/store.ts": {
-      "sha256": "851c5b1fe2259ec7b92d378e64c5a155ff49363a7abb8d8bf4e439ee32290cfb",
+      "sha256": "dc27c05c1422169346a5d84978ef712d7193cf21f09b40cc3ab8d6de21a94d50",
       "executable": false
     },
     "src/lodge/core/time.ts": {
@@ -1439,7 +1439,7 @@
       "executable": false
     },
     "src/lodge/core/types.ts": {
-      "sha256": "ab034ad338a787759b993d2a2ca1258e17b675ead6c0351eb2bada6c0599bab0",
+      "sha256": "69e1ab6d276624f4d8bfe723e0413e2f41b4d65fa9b2b2690649ffc99b105beb",
       "executable": false
     },
     "src/lodge/crm/eligibility.ts": {
@@ -1915,7 +1915,7 @@
       "executable": false
     },
     "src/lodge/referrals/access.ts": {
-      "sha256": "3aee24847d6447e41d0fc9b9289d92f9b02cf8c75befa560799a4bb19cfdae8b",
+      "sha256": "b09836b2dff6bc7523692ca823177c9a8ddfb8b1cf54886ae2f16a9a87bc8b12",
       "executable": false
     },
     "src/lodge/referrals/email.ts": {
@@ -2087,7 +2087,7 @@
       "executable": false
     },
     "src/lodge/views/workspace.ts": {
-      "sha256": "f1b260831126691cc11a5a89e2df694cf4389cd1d766edd9d67e024fd41d85f1",
+      "sha256": "c548e86857daf6373bbb57db8f228e34d4b001c8cc1e2fe6c0f4bcc060b8ec19",
       "executable": false
     },
     "src/mail.server.d.mts": {
@@ -5115,7 +5115,7 @@
       "executable": false
     },
     "tests/hiring-security.test.mjs": {
-      "sha256": "5397fc220bd8226b40c173fb9d0f83c4fcade2dae16a46148f9b65557857e6d8",
+      "sha256": "1a59540dd85bd748817379b11dc5e09842b2c362fa9905d9d018d846f73f816d",
       "executable": false
     },
     "tests/icon-tooltips.mjs": {

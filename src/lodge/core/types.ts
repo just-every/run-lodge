@@ -133,3 +133,6 @@ export function canonical(value: unknown): string {
   if (value && typeof value === 'object') return '{' + Object.keys(value).sort().filter(k => (value as Data)[k] !== undefined).map(k => JSON.stringify(k) + ':' + canonical((value as Data)[k])).join(',') + '}'
   return JSON.stringify(value)
 }
+
+/** rer's own operator account (`rer signin --as operator`): a member at a reserved address that never receives mail. */
+export const RER_OPERATOR_EMAIL = 'operator@rer.invalid'

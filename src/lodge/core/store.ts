@@ -7,7 +7,7 @@ import { operatorAuth, runtimeBindings, type Bindings } from '../../auth.server'
 import { recordBlindReveals } from '../records/blind-review'
 import { settleEnvelopes } from '../esign/envelope'
 import { State, type Row } from './state'
-import { Fault, requireThat, uid, type Actor, type Data, type Role } from './types'
+import { Fault, RER_OPERATOR_EMAIL, requireThat, uid, type Actor, type Data, type Role } from './types'
 
 /** Scalar SQL that is true only while the actor's exact session and operator version are current. */
 export function authority(actor: Actor, owner = false) {
@@ -94,12 +94,14 @@ export async function signedIn(request: Request, original: Bindings): Promise<Se
   if (!['GET', 'HEAD'].includes(request.method)) requireThat(request.headers.get('origin') === env.AUTH_ORIGIN && request.headers.get('sec-fetch-site') !== 'cross-site', 'Invalid origin', 403)
   const session = await operatorAuth(env).getSession(request)
   requireThat(session, 'Sign in required', 401)
-  if (rerOperator(session)) await admitRerOperator(env.DB, session as unknown as Session)
+  if (rerOperator(session)) {
+    // rer's operator account looks; a person makes every change, so it is refused every write door.
+    requireThat(['GET', 'HEAD'].includes(request.method), 'rer’s operator account reads Lodge; a person makes changes', 403)
+    await admitRerOperator(env.DB, session as unknown as Session)
+  }
   return session as unknown as Session
 }
 
-/** rer's own operator account (`rer signin --as operator`): a member at a reserved address that never receives mail, signed in by email link. */
-export const RER_OPERATOR_EMAIL = 'operator@rer.invalid'
 const rerOperator = (session: { kind: string; operator: { email: string; role: string } }) =>
   session.kind === 'native' && session.operator.role === 'member' && session.operator.email.toLowerCase() === RER_OPERATOR_EMAIL
 

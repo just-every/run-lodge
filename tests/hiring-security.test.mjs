@@ -261,7 +261,9 @@ test('Lodge security through native sessions and real D1', async t => {
     const operator = await h.signIn('operator@rer.invalid')
     const seen = await send('/api/lodge/state', undefined, operator)
     assert.deepEqual([seen.status, seen.value.actor?.roles], [200, ['compliance']], JSON.stringify(seen.value).slice(0, 300))
-    assert.equal((await send('/api/lodge/command/vacancy', { title: 'Operator write', manager: 'operator@rer.invalid' }, operator)).status, 403)
+    const kept = (await h.db.prepare('SELECT COUNT(*) AS n FROM l_records').first()).n
+    for (const [op, input] of [['vacancy', { title: 'Operator write', manager: 'operator@rer.invalid' }], ['apply-internal', { vacancy: vacancy.id }], ['referral-alerts', { enabled: true }]]) assert.equal((await send('/api/lodge/command/' + op, input, operator)).status, 403, op)
+    assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM l_records').first()).n, kept, 'the operator writes nothing')
     assert.equal((await send('/api/lodge/state', undefined, await h.signIn('norole@example.test'))).status, 403)
   })
 

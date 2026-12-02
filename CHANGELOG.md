@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- rer's operator account (operator@rer.invalid, signed in by `rer signin --as operator`) joins with the Compliance read role on its first sign-in to a set-up business instead of being refused "Active Lodge membership required"; it cannot change hiring records. No migrations.
+- rer's operator account (operator@rer.invalid, signed in by `rer signin --as operator`) joins with the Compliance read role on its first sign-in to a set-up business instead of being refused "Active Lodge membership required". It reads only: every write door refuses it, and it gets no referral portal or job alerts. No migrations.
 
 ## 0.1.4 (2 Dec 2026)
 

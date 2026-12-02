@@ -1,12 +1,12 @@
 import type { State } from '../core/state'
 import { canSeeApplication, canSeeContact, isAgency, managesVacancy } from '../core/access'
-import { Fault, scope, type Actor, type Data } from '../core/types'
+import { Fault, RER_OPERATOR_EMAIL, scope, type Actor, type Data } from '../core/types'
 import { listings } from '../records/posts'
 import { mergeRule } from '../records/sources'
 
 const absent = () => new Fault(404, 'Referral not found')
-/** An active human member of the employer (not an agent or an agency) may use the referral portal. */
-export const referringMember = (me: Data | undefined) => !!me?.active && !me.agent && !me.roles?.includes('agency') && (!!me.owner || !!me.roles?.length)
+/** An active human member of the employer (not an agent, an agency or rer's operator account) may use the referral portal. */
+export const referringMember = (me: Data | undefined) => !!me?.active && !me.agent && !me.roles?.includes('agency') && me.email !== RER_OPERATOR_EMAIL && (!!me.owner || !!me.roles?.length)
 export function employee(s: State, a: Actor) {
   const me = s.find('member', scope(a))
   if (a.agent || isAgency(a) || !me || !referringMember(me)) throw absent()
