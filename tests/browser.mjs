@@ -246,12 +246,13 @@ try {
   assert.match(mailOff, /MAIL_PROVIDER=none[^\n]*rer(?:\.mjs)? signin/)
   assert.doesNotMatch(mailOff, /production sign-in mail:/)
   for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']) assert.ok(mailOff.includes(name), mailOff)
-  for (const name of Object.keys(applicantInputs)) assert.match(mailOff, new RegExp(`^\\s*- ${name}$`, 'm'))
+  const missingBinding = name => new RegExp(`^\\s*- (?:${name}$|[^\\n]*\\(${name}\\):)`, 'm')
+  for (const name of Object.keys(applicantInputs)) assert.match(mailOff, missingBinding(name))
   await writeFile(join(root, deployEnv), noCredentials + settings(applicantInputs) + 'MAIL_PROVIDER=resend\nMAIL_FROM=auth@example.test\nMAIL_API_KEY=test-only-offline-plan\n', { mode: 0o600 })
   const configured = await command(root, ['deploy', '--dry-run', '--env-file', deployEnv])
   for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']) assert.ok(configured.includes(name), configured)
   assert.doesNotMatch(configured, /production sign-in mail:[^\n]*MAIL_API_KEY/, 'the configured mail input satisfies the sign-in prerequisite')
-  for (const name of Object.keys(applicantInputs)) assert.doesNotMatch(configured, new RegExp(`^\\s*- ${name}$`, 'm'))
+  for (const name of Object.keys(applicantInputs)) assert.doesNotMatch(configured, missingBinding(name))
   await assert.rejects(readFile(join(root, '.rer/deploy/production.json')), { code: 'ENOENT' })
 
   // Whole-installation archive: refused into a non-empty checkout, restored into a fresh one.
