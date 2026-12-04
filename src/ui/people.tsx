@@ -15,7 +15,8 @@ const ROLES = [['admin', 'Hiring admin'], ['manager', 'Hiring manager'], ['inter
 
 /** IANA zones from the browser, plus UTC and the current zone, which may be an alias. */
 function zones(current: string) {
-  return [...new Set(['UTC', current, ...Intl.supportedValuesOf('timeZone')])].sort().map(z => ({ value: z, label: z.replace(/_/g, ' ') }))
+  const known = Intl.supportedValuesOf?.('timeZone') ?? []
+  return [...new Set(['UTC', current, ...known])].sort().map(z => ({ value: z, label: z.replace(/_/g, ' ') }))
 }
 
 export function BusinessForm({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {

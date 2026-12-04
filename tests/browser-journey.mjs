@@ -97,6 +97,19 @@ export async function applicantSettingsJourney(owner, origin, business, widths) 
   }
 
   await refuse('applicant privacy notice, accommodation contact, applicant data retention period')
+  const legacyPage = await context.newPage()
+  try {
+    await legacyPage.addInitScript(() => { delete Intl.supportedValuesOf })
+    for (const width of widths) {
+      await legacyPage.setViewportSize({ width, height: 900 })
+      await legacyPage.goto(origin + '/app')
+      await tab(legacyPage, 'People')
+      const chooser = legacyPage.getByLabel('Time zone your business works in', { exact: false })
+      assert.equal(await chooser.inputValue(), business.timeZone, `Saved zone stays selected without zone enumeration at ${width}px`)
+      await chooser.selectOption('UTC')
+      assert.equal(await chooser.inputValue(), 'UTC', `UTC is selectable without zone enumeration at ${width}px`)
+    }
+  } finally { await legacyPage.close() }
   await tab(page, 'People')
   await noticeField.fill(noticeUrl)
   for (const width of widths) {
