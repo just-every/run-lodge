@@ -1,8 +1,8 @@
 {
-  "version": "0.1.5",
-  "publicReleaseNotes": "Company setup writes the supplied vacancies as installer drafts. The owner reviews the terms and approves and publishes through the existing workflow. The public jobs board shows only published roles. The RER operator account can join with the Compliance read role.",
-  "previousVersion": "0.1.4",
+  "version": "0.1.6",
+  "publicReleaseNotes": "Lodge pins rer 0.2.190 and refreshes the recruiting coordinator's five scoped MCP tools. Company answers name the hiring workspace and can supply the owner's first vacancy drafts. Agent instructions cover setup, deployment and adopting updates.",
+  "previousVersion": "0.1.5",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up first and preserve src/branding.json and src/first-run.json. Install the tagged source with rer 0.2.179, then run rer setup locally or rer deploy for hosted use. No database migrations are required."
+  "agentUpdateInstructions": "Back up first and merge the release tag while preserving company branding, src/first-run.json and local changes. Use the exact rer 0.2.190 pin. Rehearse against restored data and check owner sign-in, draft vacancies and the agent door before updating production. No database migrations are required."
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6 — 2026-12-04
+
+- Pins `@runeditrun/rer` 0.2.190 and refreshes the recruiting coordinator's MCP door from its Base release. The five scoped tools cover hiring reads and unsent drafts for human review.
+- Company setup supports a named workspace and optional first vacancy drafts. A workspace can also start with no vacancies.
+- Inherits Base's agent instructions for company setup, deployment, verification and taking updates over local changes.
+
 ## 0.1.5 — 2026-12-02
 
 Company setup writes the supplied vacancies as installer drafts. The owner reviews the terms and approves and publishes through the existing workflow. The public jobs board shows only published roles.

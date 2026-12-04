@@ -12,8 +12,8 @@ rer dev
 ```
 
 Use the setup prompt instead of the owner-email flag when entering the real
-mailbox. Follow the newest ordinary sign-in message in the printed local
-outbox; no external email is sent. Stop `dev` with
+mailbox. Use the private `RER_OPEN` link from `rer dev` for owner sign-in.
+Run `rer dev --as EMAIL` for an invited member. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
 

@@ -59,7 +59,7 @@ jobs have applications, Lodge opens on the job board instead.
 ## Stop and start again
 
 `rer dev --stop` stops Lodge. `rer dev` starts it again with everything as you
-left it. To sign in again later, open `/signin`, ask for a sign-in link and
-read it with `rer outbox`: on your own computer no email leaves the machine.
+left it. To sign in again, open the private `RER_OPEN` link from `rer dev`.
+For an invited member, use the link from `rer dev --as EMAIL`.
 
 Next, [create your first vacancy](first-vacancy.md).

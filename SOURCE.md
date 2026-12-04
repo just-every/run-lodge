@@ -83,3 +83,9 @@ policy, pause, audit and idempotency. See [Agent access](docs/agent-access.md).
 **Agent door refresh (26 November 2026).** The agent-door and Business settings
 source copies move to Base `c2efb501cbc148c2aee4d5e1107ebdba81469006`.
 Migrations 0025–0026 advance the existing agent-door and Business settings tables.
+
+**Agent door refresh (4 December 2026).** `src/modules/agent-door` tracks Base
+`125433419f539aba1f49128403c7529ee4e62c25` (rer-v0.2.190). The applied
+`0024_agent_door.sql` stays with Lodge's migration history. It was copied at
+Base `2135c394939f4a737adabdc8003b0e667b31ac5a`, and its existing forward
+migration `0025_agent_door_relay_upgrade.sql` supplies the schema deltas.

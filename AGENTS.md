@@ -1,106 +1,89 @@
-# Run it locally
+# Lodge: agent instructions
 
-```sh
-rer install
-rer setup --owner-email you@example.com
-rer dev
-```
+Lodge is a Run Edit Run seed at just-every/run-lodge with the run site run-lodge.com.
+Run commands from the seed root. Use the exact `@runeditrun/rer` version in
+`package.json` for package-mode seeds. For example, run
+`npx -y --cache .rer-home/npm @runeditrun/rer@PIN dev` with the recorded pin.
 
-Open the `RER_OPEN` URL that `dev` prints (it signs you in as the owner; treat
-it as a credential). `rer verify` is the full local wall;
-`pnpm test:lodge` runs the flow tests and `pnpm typecheck` the typecheck.
-[RUN-LOCALLY.md](RUN-LOCALLY.md) has every flag; [SEED-COMMAND-CONTRACT.md](SEED-COMMAND-CONTRACT.md)
-the shared command contract.
+## Launch for review
 
-# Working on Lodge
+Run `rer dev` for a local look. It sets up a fresh checkout on its own.
+Share the ready address and keep `RER_OPEN`, a sign-in credential, private to
+the owner. Stop with `rer dev --stop` before building or verifying.
 
-Lodge is a hiring and applicant-tracking edition: one business, occasional
-hiring, structured human decisions. Read [CONTRACT.md](CONTRACT.md) for what
-must keep working and [ACCEPTANCE.md](ACCEPTANCE.md) for what is proven.
+## Set up for a company
 
-## Where things live
+Run `rer install`, then `rer setup --answers PATH --non-interactive` with
+a private mode-0600 JSON file keyed by `rer-setup.json`. Use the company's
+approved details and owner mailbox. Keep answers, credentials and sign-in
+links out of Git and logs. Use `rer dev` to check setup and sign-in locally.
+Follow [bring-it-up](https://github.com/runeditrun/agent-harness/blob/main/skills/bring-it-up/SKILL.md)
+for handover and owner approvals.
 
-- `src/lodge/core`: record store (`store.ts`, `state.ts`), access rules
-  (`access.ts`) and validation (`types.ts`).
-- `src/lodge/records`: one module per responsibility: people, vacancies,
-  approvals, candidates, intake (the public application), documents, pipeline,
-  interviews, scorecards, messages, offers, retention.
-- `src/lodge/agents`: proposals (agent-native workflows) and coordination facts.
-- `src/lodge/views`: the scoped workspace projection, search and exports.
-- `src/lodge/move-in`: the Workable kit (ZIP, CSV, mapping) and the Base
-  import-kit D1 target.
-- `src/lodge/http`: private JSON API (`api.ts`) and applicant pages (`public.ts`).
-- `src/ui`: the `/app` workspace (TanStack Start route `src/routes/app.tsx`).
-- `src/site` and `docs/`: the run site (run-lodge.com) that `rer build --site`
-  writes to `dist/site`: the landing (`src/site/landing`, its exact copy in
-  `copy.ts`), Base's Run page at `/run`, and the guides rendered from
-  `docs/*.md` in the order `docs/site.json` gives. A broken link between guides
-  fails the build. `rer dev` serves it as `RER_SITE`. The installed `/` stays the
-  Lobby.
-- `public/rer-theme.css`: the `--rer-*` theme tokens and the faces, the only things
-  Base's theme grammar allows there (the installer reads it); `public/fonts/fonts.css`:
-  every other colour, radius and shadow, and the rules that dress Base's pages. Each is
-  defined once; `public/lodge.css` (the app) and the site read those tokens.
-- `migrations/core`: Base auth, outbox and portability (0001–0005), Base import-kit
-  (0006, 0016), Lodge records (0007), current Base auth, dependency, owner-claim
-  and erasure schemas (0008–0015), owner sign-in and sealed dependency keys
-  (0017–0018), application-mail activation and enterprise SAML transactions
-  (0019–0020). Business settings, stable Business people and the shared agent
-  door add schemas 0022–0024. 0025 adds agent replay custody, the decision relay
-  and policy retirement markers. 0026 adds Business roster retirement.
-  Never edit an applied migration. Add the next one.
-- `src/modules/*`, `src/base`: byte copies of Base at the revision in
-  `base-copies.json` (see SOURCE.md). Refresh them with Base's `refresh-base`;
-  do not edit them in place. The agent-door and Business-settings copies use
-  Base `c2efb501cbc148c2aee4d5e1107ebdba81469006`. Operator-auth and the
-  `@runeditrun/rer` CLI have separate pins. Lodge's native adapters
-  in `src/lodge/agent-door` expose the five tools and nine metadata and draft
-  resource templates in `agent-surface.json` with the tools, resources, policy,
-  pause, audit, idempotency and prompts families. Run normal
-  `rer verify` for their production-build conformance; see
-  [docs/agent-access.md](docs/agent-access.md) for native authority and the
-  undeclared families. Copying source alone never proves an optional family.
+## Change, deploy and prove
 
-## Rules that keep Lodge correct
+Read `CONTRACT.md` and the seed notes below. Change the UI, rules, schema or
+infrastructure to meet the company’s requirements. Run typecheck, the affected
+journeys and `rer build`. Use the owner-approved account and settings for
+`rer deploy`. After an authorized deployment, run `rer smoke` against that
+environment and check the declared job and its cleanup. Use synthetic records
+and local mail sinks during development. The owner handles provider sign-in
+and payments.
 
-- Every record is a typed JSON row with its own revision. A command reads what
-  it depends on through `State.get` or `State.find`; `save` fences each of those revisions
-  and the actor's live session in the same D1 batch. Reading a dependency with
-  `all()` does not fence it: use `get` for anything a decision relies on.
-- Capabilities come from the saved member record and the native session, never
-  from a request body. Add a new view through `views/workspace.ts` so search,
-  exports and agent reads inherit the same scope.
-- Restricted material (right-to-work papers, accommodation and voluntary
-  monitoring answers) is visible to the owner and hiring admins only.
-- Approvals bind to a hash of the exact terms (`records/approvals.ts`). Any
-  change to those terms makes the approval stale.
-- No simulated AI, no pretend delivery: messages download as `.eml`, calendar
-  invitations as `.ics`; agents propose, people approve.
-- Imported data is inert history. It never grants access, sends anything or
-  becomes an open vacancy.
+## Take an update
 
-## Tests
+Follow [take-update](https://github.com/runeditrun/agent-harness/blob/main/skills/take-update/SKILL.md)
+to merge the release tag and rehearse schema changes on restored data.
+For a rer pin move, run `node /path/to/base/foundation/pin-move.mjs --to VERSION`
+from the seed root. Review the reported migrations and run the door tests.
+Regenerate the edition source lock after the last source or documentation change.
 
-`tests/hiring-{candidates,offers,security,reports}.test.mjs`, `tests/agents.test.mjs` and `tests/move-in.test.mjs`
-drive the real Worker and D1 (Miniflare) through HTTP, one subtest per contract
-clause. `tests/browser.mjs` runs the fresh-clone journeys at 1440 and 390 wide
-through `rer`. Keep one test per clause; no pin tests.
+## Agent door and data
 
-## Owner decisions still open
+Keep the shared [agent door](https://github.com/runeditrun/base/blob/main/modules/agent-door/ADOPTING.md)
+and its declared conformance journey current with the rer pin. Enforce live
+authority, scoped grants and consent at the server. Require native human
+approval when the door declares it. Preserve audit and erasure guarantees.
 
-Name clearance and public release; first jurisdiction (default: a US employer,
-with legal review before live intake); provider adapters for phase 2 (email,
-calendar, optional models). Do not deploy, publish or call providers without
-the owner.
+Keep applied migrations byte-for-byte and put schema changes in new numbered
+files. Back up before destructive work and rehearse restore in an empty
+destination. Use the product’s signed-in move-in flow to review and reconcile
+incoming records. Keep exports private and follow
+[backup-and-restore](https://github.com/runeditrun/agent-harness/blob/main/skills/backup-and-restore/SKILL.md).
+List new Markdown in `docs/site.json` as a page or GitHub-only file.
 
-## Lander-Regenerate
+<!-- The sections above are Base's, regenerated from Base's foundation/template/AGENTS.md. Everything below is this seed's own and is kept as it is. -->
 
-After changing a selected legacy status row in CONTRACT.md, run
-`node scripts/contract-docs.mjs write COM-005` and
-`node scripts/contract-docs.mjs check COM-005` (substitute the touched clause ids).
-This incrementally generates those rows in ACCEPTANCE.md and docs/CLAIMS.md,
-preserving unrelated legacy records and existing policy quotations. Stage the
-intentional edits, then regenerate the edition source lock last with
-`node scripts/edition-authoring/cli.mjs lock` and run its `check` command.
+## About Lodge
+
+## Work on Lodge
+
+Lodge handles hiring for one company. The workspace is at `/app`, the
+public board is at `/jobs`, and the owner reviews Workable imports at
+`/app/import`. Read [CONTRACT.md](CONTRACT.md), [API.md](API.md) and
+[OPERATIONS.md](OPERATIONS.md) before changing these flows.
+
+- Set `company.name` and optionally supply `company.vacancies` in the setup
+  answers. Each vacancy takes a title and can carry a location, description
+  and headcount. Setup writes draft vacancies for the owner to review.
+- Hosted settings require `APPLICANT_PRIVACY_NOTICE`, `ACCOMMODATION_CONTACT`
+  and `APPLICANT_RETENTION_DAYS`. Publication depends on the saved Business
+  settings. See [RUN-LOCALLY.md](RUN-LOCALLY.md).
+- Use the native operator session and saved membership to resolve capabilities.
+  Add scoped reads through `src/lodge/views/workspace.ts` so the workspace,
+  search, exports and agent reads use the same grants.
+- Fence records a write depends on with `State.get` or `State.find`.
+  `save` checks those revisions and the actor's live session in one D1 batch.
+- Restrict right-to-work, accommodation and voluntary monitoring material to
+  owners and hiring admins. Treat imports as inert history.
+- Approvals bind to the exact revision of the terms. Agents prepare drafts.
+  People approve and apply them. Messages and invitations can be downloaded as
+  `.eml` and `.ics`.
+- [agent-surface.json](agent-surface.json) declares the recruiting coordinator
+  and its native conformance journey. See [Agent access](docs/agent-access.md)
+  for grants, sponsorship, policy and human decisions.
+- Run `pnpm test:lodge`, `pnpm typecheck` and the affected browser journeys.
+  `rer verify` includes conformance against the built Worker.
+  [tests/README.md](tests/README.md) lists the suite entrypoints and budget.
 
 Lander-Regenerate: node scripts/contract-docs.mjs write BASE-AGENT-001 BASE-AGENT-002 BASE-AGENT-003 BASE-AGENT-004 BASE-AGENT-005 BASE-AGENT-006 BASE-AGENT-007 BASE-AGENT-008 BASE-AGENT-009 BASE-AGENT-010 BASE-AGENT-011 BASE-AGENT-012 BASE-AGENT-013
