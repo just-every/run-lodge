@@ -50,7 +50,7 @@ export async function setup(root, port, company) {
     APPLICANT_RETENTION_DAYS: String(BUSINESS.retentionDays),
     ...(company ? { company } : {}),
   }), { mode: 0o600 })
-  await command(root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--answers', answers, '--non-interactive'])
+  return command(root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--answers', answers, '--non-interactive'])
 }
 
 export async function start(root, port, mode = 'dev') {

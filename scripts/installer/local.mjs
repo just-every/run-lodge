@@ -10,7 +10,9 @@ import * as model from './ui/seed.mjs';
 export { selectLocalState };
 const lifecycle = operatorInstaller({
  database: 'lodge', features: model.features,
- async prepare({ root, input, store }) {
+ async prepare({ root, input, manifest, store }) {
+  const tokenHelp = manifest?.fields.find(field => field.name === 'SETUP_TOKEN')?.help;
+  if (tokenHelp) store.report(tokenHelp);
   // export and import run prepare without answers; the saved branding stays.
   if (input.APP_NAME === undefined && input.PRIMARY_COLOR === undefined) return;
   await store.step('Saving application branding');

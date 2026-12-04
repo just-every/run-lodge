@@ -70,6 +70,7 @@
     {
       "name": "SETUP_TOKEN",
       "label": "Setup token",
+      "help": "Rer generates SETUP_TOKEN for the first owner claim. Leave it out of setup answers and deploy environment settings.",
       "kind": "secret",
       "required": true,
       "ownerVisible": true,

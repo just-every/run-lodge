@@ -2,8 +2,8 @@ import { browserWidths } from './browser-widths.mjs'
 // Narrow committed journeys for builder landings; the full fresh-install journey remains in browser.mjs.
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
-import { mkdir, rm } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { fresh, command, setup, freePort, start } from './browser-runtime.mjs'
 import { api, applicantSettingsJourney, current, journey, session } from './browser-journey.mjs'
 import { BUSINESS } from './harness.mjs'
@@ -17,12 +17,26 @@ try {
   await command(clone.root, ['install'])
   const port = await freePort()
   if (process.argv.includes('LDG-003')) {
-    const missing = await command(clone.root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--non-interactive'], { expected: 3 })
-    for (const name of ['APPLICANT_PRIVACY_NOTICE', 'ACCOMMODATION_CONTACT', 'APPLICANT_RETENTION_DAYS']) {
-      assert.match(missing, new RegExp(`Missing or invalid active setup fields:[^\n]*\\b${name}\\b`))
+    const applicantInputs = ['APPLICANT_PRIVACY_NOTICE', 'ACCOMMODATION_CONTACT', 'APPLICANT_RETENTION_DAYS']
+    const blankAnswers = '.cache/blank-applicant-answers.json'
+    await mkdir(join(clone.root, '.cache'), { recursive: true })
+    await writeFile(join(clone.root, blankAnswers), JSON.stringify(Object.fromEntries(applicantInputs.map(name => [name, '']))), { mode: 0o600 })
+    const missing = await command(clone.root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port), '--answers', blankAnswers, '--non-interactive'], { expected: 3 })
+    for (const name of applicantInputs) {
+      assert.match(missing, new RegExp(`Headless setup needs these answers:[^\n]*\\b${name}\\b`))
     }
+    assert.doesNotMatch(missing, /\bSETUP_TOKEN\b/)
   }
-  await setup(clone.root, port)
+  const setupOutput = await setup(clone.root, port)
+  if (process.argv.includes('LDG-003')) {
+    assert.match(setupOutput, /Rer generates SETUP_TOKEN for the first owner claim/)
+    const envFile = '.cache/offline-deploy.env'
+    await writeFile(join(clone.root, envFile), 'CLOUDFLARE_ACCOUNT_ID=\nCLOUDFLARE_API_TOKEN=\nMAIL_PROVIDER=none\n', { mode: 0o600 })
+    const plan = await command(clone.root, ['deploy', '--dry-run', '--env-file', envFile])
+    assert.match(plan, /Supplied by rer, so do not put these in --env-file:\n(?: {4}[^\n]+\n)* {4}SETUP_TOKEN \(generated fresh for this deploy, retired after the owner claims the app\)/)
+    assert.doesNotMatch(plan, /^\s*- SETUP_TOKEN\b/m)
+    console.log('LDG-003: rer setup and offline deploy identify the generated setup token')
+  }
   server = await start(clone.root, port)
   browser = await chromium.launch({ headless: true, executablePath: process.env.LODGE_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'] })
   const owner = await session(browser, clone.root, server.origin, 'owner', 1440)

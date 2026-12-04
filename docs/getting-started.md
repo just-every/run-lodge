@@ -48,9 +48,10 @@ Lodge then opens on **Welcome to Lodge**. Save your business:
   change becomes a new version, and every application records the version the
   applicant saw.
 
-The one-line start fills the privacy notice, accommodation contact and
-retention period with local placeholders; replace them with your company's own.
-`rer setup` asks for all three, and a hosted deploy needs them. Press **Save
+Rer supplies local placeholders for any privacy notice, accommodation contact
+or retention period you leave out. Replace them with your company's own before
+hosted deployment. Rer generates `SETUP_TOKEN` for the first owner claim. Leave
+it out of setup answers and deploy settings. Press **Save
 business settings** and the **Overview** opens with your **Getting started**
 steps. You can draft a vacancy while any of the three is missing; publishing
 waits until the owner has saved all three under **People → Business**. Once your

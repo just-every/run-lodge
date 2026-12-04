@@ -69,6 +69,9 @@ public board is at `/jobs`, and the owner reviews Workable imports at
 - Hosted settings require `APPLICANT_PRIVACY_NOTICE`, `ACCOMMODATION_CONTACT`
   and `APPLICANT_RETENTION_DAYS`. Publication depends on the saved Business
   settings. See [RUN-LOCALLY.md](RUN-LOCALLY.md).
+- Rer generates `SETUP_TOKEN` for the first owner claim. Leave it out of setup
+  answers, the environment and deploy `--env-file` files. The offline
+  `rer deploy --dry-run` plan lists it under inputs supplied by rer.
 - Use the native operator session and saved membership to resolve capabilities.
   Add scoped reads through `src/lodge/views/workspace.ts` so the workspace,
   search, exports and agent reads use the same grants.

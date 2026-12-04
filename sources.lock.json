@@ -155,7 +155,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "2ca8730783beb67cc89283872634c373cff6301e69964c4aef52c53cc3c2d6af",
+      "sha256": "00acf45a306d85f4e52619e8a6a9fa7d40c6bf72f96cc4bb4597e4156fa79db7",
       "executable": false
     },
     "API.md": {
@@ -231,7 +231,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "d3a455328e01f32d4ab83abb70f28338e77c123fbff6ded118c4a18cb4aaaccd",
+      "sha256": "6f31163b53bc9090ea2fa05734517d799602661b191e099cca3a064a37e036fb",
       "executable": false
     },
     "docs/interviews-and-scorecards.md": {
@@ -507,7 +507,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "99416505ebdd48ee8f0904ee968b5e7753fb75c1655245c037bc46e43d832aad",
+      "sha256": "8f06d7446f6588dea33a8199cab5002568334135af5b51f577398bcf1c331f73",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -779,15 +779,15 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "0919a84063527c31976665e53399987494b463cd801580f083fc03fc58afb07a",
+      "sha256": "0e1a5599000b118053bf85126ee10f33bcc75e82e1f17745334fb7a822316e81",
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "d98e0d9f1ea2d430b9e83893b288881dccdd81424a8895650d8007b1dfc19c4d",
+      "sha256": "b6d06d7f854d25cedb3f0f973e5f469e0fc8456a6c4ac1a85930d62802e33100",
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "9eb134a89de7e93da025a2c80853850b3922a07794148961bc65242464664614",
+      "sha256": "de2e87e2498091051f6039b3bdcd4dbaa5d216c29381173f87df049f7bf31122",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -963,7 +963,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "d29637fc717e56b7cdf93360376cd22110bff1f0581ea399878132588c6459b8",
+      "sha256": "332e571b049fb2c53522abf91e860dd34f4c8bd17834229df15d53c1a31e9861",
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
@@ -4891,7 +4891,7 @@
       "executable": false
     },
     "tests/browser-runtime.mjs": {
-      "sha256": "5bf1dc99e08756928db9433ef77442f26bce72ffd84c4f4f348626b10636283b",
+      "sha256": "59fda56d4b44eea8a9371dfd2eab6d863ea7cb219a0acbd8c82682266054fd38",
       "executable": false
     },
     "tests/browser-widths.mjs": {
@@ -4955,7 +4955,7 @@
       "executable": false
     },
     "tests/clause-browser.mjs": {
-      "sha256": "1c8e38300850cbdc1fc1d4f6b56985da09f869594d4fbf045a777c2245fddaaa",
+      "sha256": "dbc95f124dd039e2fb227d3695dce0926b8624b5ab83757557f78b2aca8a1c0e",
       "executable": false
     },
     "tests/cohort-report-browser.mjs": {
