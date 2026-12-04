@@ -5,6 +5,11 @@ and 2025-11-25. Discovery and canonical OAuth metadata describe the installed
 registry. `/agents` is the native person's policy, Pause, review and audit page.
 Business policy and access use the installation's existing owner-claim key ring.
 
+A paired Business agent uses `rer business call app.access` with this installation and
+the scopes its task needs. Use the returned bearer only at its resource, keep it in
+memory, and request a fresh one after expiry. Scheduled work must recheck its
+authority for each run. [The door](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/operate/SKILL.md#the-door) · [Scheduled authority](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/manage-on-schedule/SKILL.md#scheduled-authority)
+
 The supported tool surface follows Lodge's current native agent authority:
 
 | Tool | Native action | Class | Clauses |

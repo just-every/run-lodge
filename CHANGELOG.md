@@ -2,7 +2,8 @@
 
 ## 0.1.6 — 2026-12-04
 
-- Pins `@runeditrun/rer` 0.2.190 and refreshes the recruiting coordinator's MCP door from its Base release. The five scoped tools cover hiring reads and unsent drafts for human review.
+- Pins `@runeditrun/rer` 0.2.191 and refreshes the recruiting coordinator's MCP door from its Base release. The five scoped tools cover hiring reads and unsent drafts for human review.
+- The deployment smoke check uses Lodge’s ordinary sign-in mail sender. Explicit mail-off is reported as skipped.
 - Company setup supports a named workspace and optional first vacancy drafts. A workspace can also start with no vacancies.
 - Inherits Base's agent instructions for company setup, deployment, verification and taking updates over local changes.
 
