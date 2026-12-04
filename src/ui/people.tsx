@@ -13,10 +13,9 @@ import { FairChanceSettings } from './fair-chance'
 
 const ROLES = [['admin', 'Hiring admin'], ['manager', 'Hiring manager'], ['interviewer', 'Interviewer'], ['approver', 'Approver'], ['employee', 'Employee referrals'], ['compliance', 'Compliance reviewer']]
 
-/** Every zone this browser knows, with the one already chosen (or this computer's, for a new business) among them. */
+/** IANA zones from the browser, plus UTC and the current zone, which may be an alias. */
 function zones(current: string) {
-  const known = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? []
-  return [...new Set([current, ...known])].sort().map(z => ({ value: z, label: z.replace(/_/g, ' ') }))
+  return [...new Set(['UTC', current, ...Intl.supportedValuesOf('timeZone')])].sort().map(z => ({ value: z, label: z.replace(/_/g, ' ') }))
 }
 
 export function BusinessForm({ w, mutate }: Pick<PageProps, 'w' | 'mutate'>) {

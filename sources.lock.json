@@ -4607,7 +4607,7 @@
       "executable": false
     },
     "src/ui/people.tsx": {
-      "sha256": "84f25de28d3a2be7c636d355a51633cc72c6135b01518b1095744ad3e4773ddc",
+      "sha256": "0540d9a1f3f46e132fb54c90b5d9295a768a0fd297315beae1bd4f878662526b",
       "executable": false
     },
     "src/ui/pipeline/activity.tsx": {
@@ -4887,7 +4887,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "9a41b767745b62eeafa3bdbea07e4f30fc1565ffcf75f60d706e18f5cd562dd7",
+      "sha256": "cde899408cb2e09309b57d58ab844baaa950e8d5df9e892226ad08b5913b2b94",
       "executable": false
     },
     "tests/browser-runtime.mjs": {
