@@ -1,5 +1,4 @@
 import type { Bindings } from '../../auth.server'
-// @ts-expect-error Base's JavaScript mail facade does not publish declarations for its event verifier.
 import { verifyWebhook } from '../../modules/mail/index.mjs'
 import { load, save } from '../core/store'
 import type { Data } from '../core/types'

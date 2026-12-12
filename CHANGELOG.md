@@ -1,8 +1,9 @@
 # Changelog
 
-## 0.1.6 — 2026-12-04
+## 0.1.6 — 2026-12-12
 
-- Pins `@runeditrun/rer` 0.2.190 and refreshes the recruiting coordinator's MCP door from its Base release. The five scoped tools cover hiring reads and unsent drafts for human review.
+- Business can verify the active owner and revoke individual agent tokens. Four forward migrations add owner mailbox and local mail authority records, installer grant storage and access denials. Installer issuance stays disabled.
+- Pins `@runeditrun/rer` 0.2.241 and refreshes the recruiting coordinator's MCP door from its Base release. The five scoped tools cover hiring reads and unsent drafts for human review.
 - Company setup supports a named workspace and optional first vacancy drafts. A workspace can also start with no vacancies.
 - Inherits Base's agent instructions for company setup, deployment, verification and taking updates over local changes.
 

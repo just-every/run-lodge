@@ -1,8 +1,13 @@
 {
   "version": "0.1.6",
-  "publicReleaseNotes": "Lodge pins rer 0.2.190 and refreshes the recruiting coordinator's five scoped MCP tools. Company answers name the hiring workspace and can supply the owner's first vacancy drafts. Agent instructions cover setup, deployment and adopting updates.",
+  "publicReleaseNotes": "Business can verify the active Lodge owner and revoke one agent access token. Company setup accepts a workspace name and optional vacancy drafts. The recruiting coordinator keeps five scoped tools. Includes UTC in Business settings and consistent interview timestamps. Uses rer 0.2.241.",
   "previousVersion": "0.1.5",
-  "migrations": [],
+  "migrations": [
+    "migrations/core/0027_owner_mailboxes.sql",
+    "migrations/core/0028_local_mail_authority.sql",
+    "migrations/core/0029_agent_installer_grants.sql",
+    "migrations/core/0030_agent_access_revocations.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up first and merge the release tag while preserving company branding, src/first-run.json and local changes. Use the exact rer 0.2.190 pin. Rehearse against restored data and check owner sign-in, draft vacancies and the agent door before updating production. No database migrations are required."
+  "agentUpdateInstructions": "Back up first. Merge the tag with local changes and preserve branding, settings, resource IDs and first-run content. Use rer 0.2.241. Rehearse the listed migrations on restored data before applying them in order. Preserve active access denials and leave installer grants local. Check owner sign-in, vacancy drafts and agent access. For code recovery keep the forward schema and migration ledger."
 }

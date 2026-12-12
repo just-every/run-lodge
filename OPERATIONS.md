@@ -48,6 +48,11 @@ after restore; the restored owner then signs in again. Each first-party seed ver
 export/import/export equivalence across its supported resources. Remote transfer
 is available only when the adapter declares complete resource coverage.
 
+Keep agent-access revocations in same-installation backups. Before restoring
+older data, preserve every unexpired denial from the current installation or
+keep Business bearer access closed until those denials expire. Installer grants
+stay with the installation that issued them.
+
 Preserve ambiguous state and applied migration history. Never place a remote
 credential, owner secret or local resource ID in source. A schema change needs
 a forward migration and verified transition/recovery.
