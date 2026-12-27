@@ -1,13 +1,9 @@
 import type { State } from '../core/state'
 import { canSeeApplication, canSeeContact, isAdmin, managesVacancy, requireAdmin, requireApplication, requireManages } from '../core/access'
 import { canonical, list, now, requireThat, sha256, text, type Actor, type Data } from '../core/types'
+import { itineraryCopy, itineraryTiming, itineraryWords } from './itinerary-preview'
 
-/** Every word in the candidate projection is reviewed separately from booking permission. */
-export const itineraryCopy: Record<string, Record<string, string>> = {
-  en: { heading: 'Your interview itinerary', zone: 'Time zone', applyZone: 'Show times', download: 'Download calendar', scheduled: 'Scheduled', rescheduled: 'Rescheduled', cancelled: 'Canceled', minutes: 'minutes', back: 'Your application', boundary: 'Native schedule only. No confirmation, update, cancellation or reminder has been delivered by this page. Connected calendars and video meetings are not verified.' },
-  es: { heading: 'Tu itinerario de entrevistas', zone: 'Zona horaria', applyZone: 'Mostrar horarios', download: 'Descargar calendario', scheduled: 'Programada', rescheduled: 'Reprogramada', cancelled: 'Cancelada', minutes: 'minutos', back: 'Tu solicitud', boundary: 'Solo horario local. Esta página no ha enviado confirmaciones, actualizaciones, cancelaciones ni recordatorios. Los calendarios y las reuniones de vídeo conectados no están verificados.' },
-}
-export const itineraryWords = Object.keys(itineraryCopy.en)
+export { candidateCalendar, itineraryCopy, itineraryWords } from './itinerary-preview'
 
 function candidate(s: State, app: Data): Data {
   let c = s.get('candidate', app.candidate)
@@ -84,7 +80,10 @@ export async function itinerarySettings(s: State, a: Actor, app: Data) {
   const v = s.get('vacancy', app.vacancy), c = candidate(s, app)
   if (a.agent || !isAdmin(a) || !managesVacancy(a, v) || !canSeeContact(s, a, c)) return null
   const fingerprint = await source(s, app), review = app.candidateItinerary
-  return { application: app.id, source: fingerprint, version: review?.version ?? 0, enabled: !!review?.enabled, current: !!review?.enabled && review.source === fingerprint, language: app.language ?? 'en', copy: review?.language === (app.language ?? 'en') ? review.copy : itineraryCopy[app.language ?? 'en'], sessions: sessions(s, app).filter(eligible).map(iv => ({ id: iv.id, title: iv.title, location: iv.location, start: iv.start, durationMinutes: iv.durationMinutes, status: iv.status, reviewed: review?.sessions?.find((x: Data) => x.interview === iv.id), panel: iv.participants.map((id: string) => { const m = s.get('member', id); return { member: id, name: m.name, active: m.active && !m.agent } }) })) }
+  // Offer new labels for the next review. Existing itineraries keep only their saved wording.
+  const language = app.language ?? 'en'
+  const copy = { ...itineraryCopy[language], ...(review?.language === language ? review.copy : {}) }
+  return { application: app.id, source: fingerprint, version: review?.version ?? 0, enabled: !!review?.enabled, current: !!review?.enabled && review.source === fingerprint, language, copy, sessions: sessions(s, app).filter(eligible).map(iv => ({ id: iv.id, title: iv.title, location: iv.location, ...itineraryTiming(iv), status: iv.status, reviewed: review?.sessions?.find((x: Data) => x.interview === iv.id), panel: iv.participants.map((id: string) => { const m = s.get('member', id); return { member: id, name: m.name, active: m.active && !m.agent } }) })) }
 }
 
 /** A positive allowlist is the sole source for both page and calendar bytes. */
@@ -97,24 +96,7 @@ export async function ownItinerary(s: State, app: Data) {
   const shared = review.sessions.map((item: Data) => {
     const iv = s.get('interview', item.interview)
     requireThat(iv.application === app.id && eligible(iv), 'This page is not available', 404)
-    const state = iv.status === 'cancelled' ? 'cancelled' : iv.candidateBookings?.at(-1)?.from ? 'rescheduled' : 'scheduled'
-    return { id: iv.id, title: item.title, location: item.location, panel: item.panel.map((p: Data) => ({ name: p.name, title: p.title })), start: iv.start, durationMinutes: iv.durationMinutes, state }
-  }).sort((a: Data, b: Data) => a.start.localeCompare(b.start))
-  return { version: review.version, language: review.language, copy: review.copy, sessions: shared }
-}
-
-const icsText = (v: string) => v.replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/[;,]/g, c => '\\' + c)
-const icsTime = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
-function fold(line: string) {
-  const result: string[] = []; let part = '', bytes = 0
-  for (const char of line) { const n = new TextEncoder().encode(char).length; if (bytes + n > 75) { result.push(part); part = ' '; bytes = 1 }; part += char; bytes += n }
-  return [...result, part].join('\r\n')
-}
-
-/** No staff calendar reuse: no attendee, organizer, internal URL or feedback. */
-export function candidateCalendar(view: Data, zone: string) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Lodge//Candidate itinerary//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-TIMEZONE:${zone}`]
-  for (const iv of view.sessions) lines.push('BEGIN:VEVENT', `UID:${iv.id}.candidate-itinerary`, `SEQUENCE:${view.version}`, `DTSTAMP:${icsTime(now())}`, `DTSTART:${icsTime(iv.start)}`, `DTEND:${icsTime(new Date(Date.parse(iv.start) + iv.durationMinutes * 60000).toISOString())}`, `STATUS:${iv.state === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`, `SUMMARY:${icsText(iv.title)}`, `LOCATION:${icsText(iv.location)}`, `DESCRIPTION:${icsText([view.copy[iv.state], `${iv.durationMinutes} ${view.copy.minutes}`, ...iv.panel.map((p: Data) => `${p.name} — ${p.title}`)].join('\n'))}`, 'END:VEVENT')
-  lines.push('END:VCALENDAR')
-  return lines.map(fold).join('\r\n') + '\r\n'
+    return { id: iv.id, title: item.title, location: item.location, panel: item.panel.map((p: Data) => ({ name: p.name, title: p.title })), ...itineraryTiming(iv) }
+  })
+  return { version: review.version, at: review.at, language: review.language, copy: review.copy, sessions: shared }
 }

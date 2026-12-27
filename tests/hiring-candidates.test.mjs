@@ -1383,6 +1383,10 @@ test('Native take-home custody, candidate identity, deadlines and independent gr
   await (await import('./take-home-flow.mjs')).checkTakeHome()
 })
 
+test('CAL-004 local itinerary and offline calendar agree after a move and cancellation in two zones', async () => {
+  await (await import('./candidate-itinerary-flow.mjs')).checkLocalItinerary()
+})
+
 test('CAL-004 reviewed native candidate itineraries preserve scope, current times and private calendar bytes', async () => {
   await (await import('./candidate-itinerary-flow.mjs')).checkCandidateItinerary()
 })

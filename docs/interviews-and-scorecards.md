@@ -32,6 +32,26 @@ its history. Turning booking off stops further candidate bookings.
 These are times recorded in Lodge. Connected-calendar availability and delivered
 calendar invitations are separate capabilities.
 
+## Read a revised itinerary
+
+In **Candidate itinerary settings**, review the times in the business time
+zone. Keep a canceled session checked if it should appear in the itinerary
+and calendar copy. After a change, review the revised schedule and labels
+again. Existing itineraries keep their reviewed wording until that review.
+
+In **Your interview itinerary**, enter a time zone such as `America/New_York`
+or `America/Los_Angeles` and choose **Show times**. Read **Sessions to attend**
+first. A moved session shows its new time and, when recorded, its previous
+start in the same zone. Canceled sessions are listed separately and do not
+count toward attendance.
+
+**Download calendar** saves a local copy. Each session keeps its calendar ID
+when moved or canceled. The file records the itinerary revision, stores the
+times in UTC and shows the selected local times in the event descriptions.
+Downloading the same revision in the same zone gives the same file. Compare
+earlier entries yourself. The download sends no notices and does not update
+an existing calendar.
+
 ## Write a scorecard
 
 Each interviewer rates every criterion of the application's rubric from 1 to 4

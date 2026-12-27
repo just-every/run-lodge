@@ -4,6 +4,8 @@ import { careersJob } from './careers-driver.mjs'
 import { languageJob, spanishText } from './languages-driver.mjs'
 import { address, candidateSession, form } from './take-home-flow.mjs'
 
+const starts = ['2027-03-14T06:30:00.000Z', '2027-03-14T07:30:00.000Z', '2027-03-14T15:00:00.000Z']
+
 export async function itineraryFixture() {
   let outbound = 0
   const h = await businessHarness({ clock: '2027-03-01T12:00:00Z', outboundService: () => { outbound++; return new Response('No provider authorized', { status: 503 }) } })
@@ -16,7 +18,6 @@ export async function itineraryFixture() {
     for (const email of [candidateEmail, otherEmail]) assert.equal((await h.send('/jobs/' + job.slug, form({ name: email === candidateEmail ? 'Synthetic itinerary candidate' : 'Synthetic other candidate', email, noticeVersion: '1', consent: 'yes' }))).status, 200)
     const w = await h.state(), person = w.candidates.find(c => c.email === candidateEmail), app = w.applications.find(a => a.candidate === person.id), receipt = w.receipts.find(r => r.application === app.id)
     const other = w.applications.find(a => a.candidate === w.candidates.find(c => c.email === otherEmail).id)
-    const starts = ['2027-03-14T06:30:00.000Z', '2027-03-14T07:30:00.000Z', '2027-03-14T15:00:00.000Z']
     const interviews = []
     for (const [i, start] of starts.entries()) {
       const iv = await h.command('interview', { application: app.id, planItem: job.plan[0].id, participants: panellists, durationMinutes: [30, 45, 60][i], slots: [start, '2027-03-15T16:00:00.000Z'], location: i === 2 ? 'https://example.test/synthetic-lodge-room' : 'Synthetic room ' + (i + 1) })
@@ -47,6 +48,51 @@ export function parseCalendar(bytes) {
   assert.match(unfolded, /\r\nEND:VCALENDAR\r\n$/)
   for (const line of bytes.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75, 'calendar lines fold by UTF-8 octets')
   return events
+}
+
+export async function checkLocalItinerary() {
+  const { itineraryCopy, itineraryTiming, itineraryPreview, candidateCalendar } = await import('../src/lodge/candidate/itinerary-preview.ts')
+  const meetings = starts.slice(0, 2).map((start, i) => ({
+    id: 'session-' + (i + 1), title: 'Session ' + (i + 1), location: 'Room ' + (i + 1),
+    start, durationMinutes: [30, 45][i], status: 'scheduled',
+  }))
+  const snapshot = (version, at) => ({
+    version, at, language: 'en', copy: itineraryCopy.en,
+    sessions: meetings.map(iv => ({ id: iv.id, title: iv.title, location: iv.location, panel: [], ...itineraryTiming(iv) })),
+  })
+  const initial = snapshot(1, '2027-03-01T12:00:00.000Z')
+  const original = parseCalendar(candidateCalendar(initial, 'America/New_York'))
+  assert.deepEqual(original.map(e => [e.UID, e.DTSTART, e.STATUS, e.SEQUENCE]), [
+    ['session-1.candidate-itinerary', '20270314T063000Z', 'CONFIRMED', '1'],
+    ['session-2.candidate-itinerary', '20270314T073000Z', 'CONFIRMED', '1'],
+  ])
+
+  const start = '2027-03-15T16:00:00.000Z'
+  meetings[0].candidateBookings = [{ from: meetings[0].start, start, at: '2027-03-01T13:00:00.000Z' }]
+  meetings[0].start = start
+  meetings[1].status = 'cancelled'
+  const revised = snapshot(2, '2027-03-01T13:30:00.000Z')
+  for (const [zone, current, previous] of [
+    ['America/New_York', 'Mon, Mar 15, 2027 · 12:00 PM EDT', 'Sun, Mar 14, 2027 · 1:30 AM EST'],
+    ['America/Los_Angeles', 'Mon, Mar 15, 2027 · 9:00 AM PDT', 'Sat, Mar 13, 2027 · 10:30 PM PST'],
+  ]) {
+    const html = itineraryPreview(revised, zone, '/itinerary')
+    assert.match(html, /Sessions to attend \(1\).*Session 1.*Rescheduled.*Room 1.*Previous start.*Canceled \(1\).*Session 2/s)
+    assert.ok(html.includes('/calendar.ics?zone=' + encodeURIComponent(zone)))
+    const bytes = candidateCalendar(revised, zone)
+    assert.equal(bytes, candidateCalendar(JSON.parse(JSON.stringify(revised)), zone))
+    assert.ok(bytes.includes('X-WR-TIMEZONE:' + zone + '\r\n'))
+    const events = parseCalendar(bytes)
+    assert.deepEqual(events.map(e => e.SUMMARY), ['Session 1', 'Canceled · Session 2'])
+    assert.deepEqual(events.map(e => [e.UID, e.DTSTART, e.DTEND, e.SEQUENCE, e.DTSTAMP, e.STATUS, e.TRANSP]), [
+      [original[0].UID, '20270315T160000Z', '20270315T163000Z', '2', '20270301T133000Z', 'CONFIRMED', 'OPAQUE'],
+      [original[1].UID, '20270314T073000Z', '20270314T081500Z', '2', '20270301T133000Z', 'CANCELLED', 'TRANSPARENT'],
+    ])
+    for (const text of [current, previous, 'Itinerary revision 2', 'send no confirmations']) {
+      assert.ok(html.includes(text), text)
+      assert.ok(events[0].DESCRIPTION.replace(/\\,/g, ',').includes(text), text)
+    }
+  }
 }
 
 /** One public-door sanity journey: actual records, exact disclosed bytes, both sides of privacy and lifecycle. */
@@ -104,11 +150,15 @@ export async function checkCandidateItinerary() {
     await h.command('cancel-interview', { interview: interviews[2].id, reason: 'Synthetic internal cancellation detail' })
     await unavailable()
     await h.command('candidate-itinerary-review', await f.reviewInput())
-    assert.match((await read()).text, /Canceled/)
+    const updatedPage = await read()
+    assert.match(updatedPage.text, /Canceled/)
+    assert.match(updatedPage.text, /Sessions to attend \(2\).*Previous start.*Canceled \(1\)/s)
     const cancelled = await read('/calendar.ics')
     changed = parseCalendar(cancelled.text)
     assert.equal(changed.find(e => e.UID.startsWith(interviews[2].id)).STATUS, 'CANCELLED')
     assert.ok(!cancelled.text.includes('Synthetic internal cancellation detail'))
+    const revision = updatedPage.text.match(/Itinerary revision (\d+)/)?.[1]
+    assert.ok(revision && changed.every(e => e.SEQUENCE === revision))
     const adminAddress = address(716), admin = await h.member(adminAddress, ['admin'], 'Synthetic sharing reviewer')
     await h.command('candidate-itinerary-review', await f.reviewInput(), admin)
     assert.equal((await read()).status, 200)
