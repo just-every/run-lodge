@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.7 — 2026-12-27
+
+Show original start times for moved interviews, keep cancellations distinct, and make downloaded calendars agree with saved itinerary revisions.
+
+No new migrations. Keep rer 0.2.241 and existing installation settings.
+
+To go back, serve v0.1.6 again on the same data and settings. Interviews, cancellations and saved itinerary revisions stay. The earlier start times and the separate list of cancelled interviews leave the itinerary until you return. A calendar file someone already downloaded does not change by itself, so download it again after either switch.
+
 ## 0.1.6 — 2026-12-12
 
 - Business can verify the active owner and revoke individual agent tokens. Four forward migrations add owner mailbox and local mail authority records, installer grant storage and access denials. Installer issuance stays disabled.
