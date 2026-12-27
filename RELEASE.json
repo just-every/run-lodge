@@ -1,10 +1,10 @@
 {
-  "version": "0.1.7",
-  "publicReleaseNotes": "Show original start times for moved interviews, keep cancellations distinct, and make downloaded calendars agree with saved itinerary revisions.",
-  "previousVersion": "0.1.6",
+  "version": "0.1.8",
+  "publicReleaseNotes": "Draft interview days show each session’s length, both its start and end, the break it was planned with and the room’s business time when the zones differ. The date and zone appear at both ends when a session crosses midnight or a clock change. Constraint explanations list the proposed starts beside the room’s declared hours and busy times. The entry fields still cannot tell the two passes of a repeated autumn hour apart, so choose a time outside that hour. The reasons cover the whole search and are not tied to one start. Drafts reserve nothing and send nothing.",
+  "previousVersion": "0.1.7",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up v0.1.6 and retain local settings and changes. Keep rer 0.2.241 and the existing migration ledger. Compare the candidate view and calendar file for a moved interview and a cancellation in two time zones. To go back, serve v0.1.6 again on the same data and settings. Interviews, cancellations and saved itinerary revisions stay. The earlier start times and the separate list of cancelled interviews leave the itinerary until you return. A calendar file someone already downloaded does not change by itself, so download it again after either switch.",
+  "agentUpdateInstructions": "Back up v0.1.7 and retain local settings and changes. Keep rer 0.2.241 and the existing migration ledger. In a test job, draft the same day with a 15-minute and a 16-minute candidate break, check that each draft shows its own break, and compare the times in both zones. To go back, serve v0.1.7 again on the same data and settings. Interviewer pools, room declarations, drafts and reviews stay. The session length, the break, the business time and the room times under the explanations go away until you update again.",
   "date": "2026-12-27",
   "contractChanges": {},
   "extensionPointChanges": []

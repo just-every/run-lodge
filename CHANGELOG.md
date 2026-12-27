@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.8 — 2026-12-27
+
+Draft interview days show each session’s length, both its start and end, the break it was planned with and the room’s business time when the zones differ. The date and zone appear at both ends when a session crosses midnight or a clock change. Constraint explanations list the proposed starts beside the room’s declared hours and busy times.
+
+The entry fields still cannot tell the two passes of a repeated autumn hour apart, so choose a time outside that hour. The reasons cover the whole search and are not tied to one start. Drafts reserve nothing and send nothing.
+
+Keep rer 0.2.241 and existing installation settings. No new migrations.
+
+To go back, serve v0.1.7 again on the same data and settings. Interviewer pools, room declarations, drafts and reviews stay. The session length, the break, the business time and the room times under the explanations go away until you update again.
+
 ## 0.1.7 — 2026-12-27
 
 Show original start times for moved interviews, keep cancellations distinct, and make downloaded calendars agree with saved itinerary revisions.
