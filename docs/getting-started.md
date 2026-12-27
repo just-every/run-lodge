@@ -39,8 +39,9 @@ Lodge then opens on **Welcome to Lodge**. Save your business:
 - **Accommodation contact**, the email or phone applicants use to ask for
   adjustments.
 - **Time zone your business works in**, filled in with your computer's zone.
-  Interview times, history and applicant receipts read in this zone wherever
-  Lodge is opened, so a Thursday panel is Thursday for everyone.
+  Room hours, history and applicant receipts use this zone. A draft or
+  itinerary can show a different local date for the same session.
+  [Compare room times in a draft](interviews-and-scorecards.md#compare-room-times-in-a-draft).
 - **Applicant data retention period (days)**, the number of days your company
   keeps applicant records. See [Retention and deletion](retention.md).
 - **Jurisdiction note**, where you hire, for your own legal review.

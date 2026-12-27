@@ -45,6 +45,12 @@ first. A moved session shows its new time and, when recorded, its previous
 start in the same zone. Canceled sessions are listed separately and do not
 count toward attendance.
 
+If an older tab is open, reload the itinerary. Compare the **Itinerary
+revision** and current times in both zones. If the revision changes between
+views, start again with the newer one. Older copies can lack a revision
+label. Use the current itinerary and compare the dates, times and rooms
+directly. A draft alternative does not change the itinerary.
+
 **Download calendar** saves a local copy. Each session keeps its calendar ID
 when moved or canceled. The file records the itinerary revision, stores the
 times in UTC and shows the selected local times in the event descriptions.
@@ -81,9 +87,6 @@ and any combined score, recommendation or protected-trait reference. It shows
 under **Scorecards** for the people who run the job; edit it, then keep or
 discard it. It never moves the candidate.
 
-Next: [Offers and the hire](offers.md).
-
-
 ## Draft interview days
 
 Under Settings, choose the job in Interviewer pools. Record each member's employer-declared qualifications, time zone, working weekdays and hours, daily session cap, required break and explicitly recorded availability. Give the source of each declaration. Declare room availability and busy times there too. Saving preserves the earlier pool version.
@@ -95,3 +98,44 @@ Lodge checks these declarations and existing native bookings, shows up to five f
 Reviewing an alternative records a human's review of that exact draft. Changes to members, assignments or configuration make it stale and require a new draft. Review grants no interviewer access, changes no independent scorecard assignment, and applies no substitute or production schedule. Restored draft reviews require fresh planning.
 
 Provider and resource availability remain unverified. These drafts make no provider calls, reservations, candidate commitments or notices. Connected calendar checks and real event updates require the separate authorized calendar integration.
+
+## Compare room times in a draft
+
+In **Settings → Interviewer pools**, both **Room availability** and **Room
+busy times** use the business time zone. Enter one pair per line, for example
+`2027-03-15T09:00, 2027-03-15T12:00`. In **Interviews → Build draft
+alternatives**, proposed starts use the **Candidate time zone**.
+
+Read the pool version, time zone and **Candidate break** on the draft you
+are checking. Each alternative shows the duration and both ends of the
+session. For a declared room, a second line shows business time when the
+zones differ. Check the date and zone at each end.
+
+On March 14, 2027,
+1:30 a.m. EST to 3:00 a.m. EDT in New York lasts **30 minutes**. In Los
+Angeles that same session runs from 10:30 to 11:00 p.m. PST on March 13.
+The entry fields cannot distinguish two occurrences of a repeated hour.
+Choose an unambiguous time if the distinction matters.
+
+When **Constraint explanations** appears, open it to check the proposed
+starts against that draft's room declarations. Reasons can come from
+different combinations.
+
+- The whole session must fit. Adjacent availability windows can cover it
+  together, but even a one-minute hole breaks that coverage.
+- A session can end exactly when a busy period begins or start when it
+  ends. Any overlap rules out that room for the session.
+- Count elapsed minutes between sessions, even when switching rooms. If one
+  ends at 10:15 and the break is 15 minutes, a 30-minute session can run
+  from 10:30 to 11:00 before an 11:00 busy period. Starting at 10:29
+  leaves too little break. Starting at 10:31 runs into the busy period.
+
+To compare a longer break, keep the same proposed starts and change only
+**Candidate break** for the next draft. The earlier draft keeps its own
+break. Return to it by checking the pool version, break and times. If room
+hours change, refresh and plan again against the new declaration. An old
+alternative is no guarantee that the room is still free. If you have an
+itinerary open, [check its revision and current times](interviews-and-scorecards.md#read-a-revised-itinerary)
+separately.
+
+Next: [Offers and the hire](offers.md).

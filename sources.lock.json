@@ -231,11 +231,11 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "6f31163b53bc9090ea2fa05734517d799602661b191e099cca3a064a37e036fb",
+      "sha256": "ff14e793c0dbfb5a6d7a94a0fd8eb7232ffcf5b38302a7cf2774b82af23fccf5",
       "executable": false
     },
     "docs/interviews-and-scorecards.md": {
-      "sha256": "d68c59509d59145d0bf75dd1fdb58955515a6a562fb1528b434eb231dd7e5fe1",
+      "sha256": "66e6897e5156558c239c3d82cfaeb92fb9777c9acdc557c60eeeaeee0dc6f32e",
       "executable": false
     },
     "docs/move-in.md": {
@@ -4675,7 +4675,7 @@
       "executable": false
     },
     "src/ui/interview-day.tsx": {
-      "sha256": "e48c7e025baa30c5972778c77b57626c09f22d704bd84c12549fb6da7f0b3dda",
+      "sha256": "f1cdd488ae0ff3f62d2dc1658294d4e064ce82fa830cb8cb234f24c271ddd3ee",
       "executable": false
     },
     "src/ui/interviews.tsx": {
@@ -4840,6 +4840,10 @@
     },
     "src/ui/review-queue.tsx": {
       "sha256": "5eea2007f18a3a187bdb0b31390454095d0e421542f846da33fb510c29ea6a0a",
+      "executable": false
+    },
+    "src/ui/room-times.tsx": {
+      "sha256": "d6cc518864346123ae5e132b713e085f38521f826b1d3afb8c7ca6c64e00c0da",
       "executable": false
     },
     "src/ui/rules.tsx": {
